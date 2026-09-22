@@ -1,0 +1,204 @@
+import type { RestReply } from './worker-client';
+import { restRequest } from './worker-client';
+
+const JSON_TYPE = 'application/json';
+const CONTENT_TYPE = 'content-type';
+
+// only editor-api's own REST calls are intercepted; asset files, the engine and the cdn are not
+const isApi = (url: string) => url.startsWith('/api/') || url.startsWith(`${location.origin}/api/`);
+
+const path = (url: string) => (url.startsWith('/') ? url : url.slice(location.origin.length));
+
+/**
+ * Turns a request body into something structured-cloneable. `FormData` becomes a plain field map
+ * whose file parts carry their bytes, which is what the worker's asset routes read.
+ *
+ * @param body - The body handed to `fetch` or `XMLHttpRequest.send`.
+ * @returns The serialized body.
+ */
+const serialize = async (body: unknown) => {
+    if (!(body instanceof FormData)) {
+        return typeof body === 'string' ? body : undefined;
+    }
+
+    const entries: [string, File | string][] = [];
+    body.forEach((value, key) => entries.push([key, value as File | string]));
+
+    const form: Record<string, unknown> = {};
+    for (const [key, value] of entries) {
+        form[key] =
+            typeof value === 'string'
+                ? value
+                : { filename: value.name, type: value.type, bytes: await value.arrayBuffer() };
+    }
+    return { form };
+};
+
+const text = (reply: RestReply | null) => {
+    const body = reply?.body;
+    return body instanceof ArrayBuffer ? new TextDecoder().decode(body) : JSON.stringify(body ?? null);
+};
+
+/**
+ * An XHR that answers `/api/*` from the demo backend and passes everything else to the real
+ * implementation. `status`, `responseText` and friends are accessors on XMLHttpRequest.prototype,
+ * so shadowing them here is enough for `src/editor-api/ajax.ts` and the engine's `Http` to read
+ * our reply.
+ */
+class ApiXhr extends XMLHttpRequest {
+    #api = false;
+
+    #method = 'GET';
+
+    #url = '';
+
+    #state: number = XMLHttpRequest.UNSENT;
+
+    #reply: RestReply | null = null;
+
+    #type: XMLHttpRequestResponseType = '';
+
+    /**
+     * @param method - The HTTP method.
+     * @param url - The request url.
+     * @param args - The remaining native arguments (async, user, password).
+     */
+    override open(method: string, url: string | URL, ...args: any[]) {
+        this.#api = isApi(String(url));
+        if (!this.#api) {
+            super.open(method, url, ...(args as []));
+            return;
+        }
+        this.#method = method;
+        this.#url = path(String(url));
+        this.#state = XMLHttpRequest.OPENED;
+    }
+
+    /**
+     * @param name - The header name.
+     * @param value - The header value.
+     */
+    override setRequestHeader(name: string, value: string) {
+        if (!this.#api) {
+            super.setRequestHeader(name, value);
+        }
+    }
+
+    /**
+     * @param name - The header name.
+     * @returns The header value, if any.
+     */
+    override getResponseHeader(name: string) {
+        if (!this.#api) {
+            return super.getResponseHeader(name);
+        }
+        return name.toLowerCase() === CONTENT_TYPE ? (this.#reply?.type ?? JSON_TYPE) : null;
+    }
+
+    /**
+     * @returns The response headers.
+     */
+    override getAllResponseHeaders() {
+        return this.#api ? `${CONTENT_TYPE}: ${this.#reply?.type ?? JSON_TYPE}\r\n` : super.getAllResponseHeaders();
+    }
+
+    /**
+     * @param body - The request body.
+     */
+    override send(body?: Document | XMLHttpRequestBodyInit | null) {
+        if (!this.#api) {
+            super.send(body);
+            return;
+        }
+        serialize(body)
+            .then((data) => restRequest(this.#method, this.#url, data))
+            .then((reply) => {
+                this.#reply = reply;
+                this.#state = XMLHttpRequest.DONE;
+                this.dispatchEvent(new Event('readystatechange'));
+                this.dispatchEvent(new ProgressEvent('load'));
+                this.dispatchEvent(new ProgressEvent('loadend'));
+            });
+    }
+
+    override abort() {
+        if (!this.#api) {
+            super.abort();
+        }
+    }
+
+    override get readyState() {
+        return this.#api ? this.#state : super.readyState;
+    }
+
+    override get status() {
+        return this.#api ? (this.#reply?.status ?? 0) : super.status;
+    }
+
+    override get statusText() {
+        if (!this.#api) {
+            return super.statusText;
+        }
+        const status = this.#reply?.status ?? 0;
+        return status >= 200 && status < 300 ? 'OK' : 'Not Found';
+    }
+
+    override get responseType() {
+        return this.#api ? this.#type : super.responseType;
+    }
+
+    override set responseType(value: XMLHttpRequestResponseType) {
+        this.#type = value;
+        if (!this.#api) {
+            super.responseType = value;
+        }
+    }
+
+    override get responseText() {
+        return this.#api ? text(this.#reply) : super.responseText;
+    }
+
+    override get response() {
+        if (!this.#api) {
+            return super.response;
+        }
+
+        const body = this.#reply?.body ?? null;
+        const type = this.#reply?.type ?? JSON_TYPE;
+
+        switch (this.#type) {
+            case 'arraybuffer':
+                return body instanceof ArrayBuffer ? body : new TextEncoder().encode(text(this.#reply)).buffer;
+            case 'blob':
+                return new Blob([body instanceof ArrayBuffer ? body : text(this.#reply)], { type });
+            case 'json':
+                return body instanceof ArrayBuffer ? JSON.parse(text(this.#reply)) : body;
+            default:
+                return text(this.#reply);
+        }
+    }
+}
+
+/**
+ * Routes every `/api/*` request through the demo backend. Nothing under `/api` may reach the
+ * network, since the static server would answer it with html.
+ */
+export const installRestShim = () => {
+    const nativeFetch = globalThis.fetch.bind(globalThis);
+    globalThis.fetch = async (input, init) => {
+        const req = input instanceof Request ? input : null;
+        const url = req ? req.url : String(input);
+        if (!isApi(url)) {
+            return nativeFetch(input, init);
+        }
+        const method = init?.method ?? req?.method ?? 'GET';
+        const body = await serialize(init?.body ?? (req ? await req.text() : null));
+        const { status, body: data, type } = await restRequest(method, path(url), body);
+        return new Response(data instanceof ArrayBuffer ? data : JSON.stringify(data), {
+            status,
+            headers: { 'Content-Type': type ?? JSON_TYPE }
+        });
+    };
+
+    globalThis.XMLHttpRequest = ApiXhr;
+};

@@ -5,7 +5,7 @@
 - TypeScript frontend for the PlayCanvas web-based 3D editor
 - Build: Rollup + SWC | Styles: SASS | Lint: ESLint 9 + Stylelint 16 | Test: Mocha + Chai
 - Node >=22.x (see `.nvmrc`)
-- Commands: `npm run build`, `npm run develop`, `npm run lint`, `npm run fmt`, `npm test`, `npm run typecheck`
+- Commands: `npm run build`, `npm run dev`, `npm run lint`, `npm run fmt`, `npm test`, `npm run typecheck`
 
 ## How the Editor Loads
 
@@ -17,13 +17,15 @@
     - **Projects** — `src/projects/index.ts` → `projects.js` (project/scene selection)
     - **Code Editor** — `src/code-editor/index.ts` → `code-editor.js` (Monaco)
     - **Launch** — `src/launch/index.ts` → `launch.js` (app preview)
+    - **Demo** — `src/editor/index-demo.ts` → `editor.js` and `src/launch/index-demo.ts` → `launch.js` (`--mode demo`: no backend; a ShareDB `Backend` plus a small REST router run in the `demo-backend.worker.js` SharedWorker, shared by all demo pages; `static/index.html` and `static/launch.html` shells, routed by `static/serve.json`)
+- Shared import list: the editor and launch entries are thin wrappers over `index-core.ts` in their own directory, which holds every side-effect import
 
 ## Architecture
 
 - Class hierarchy: `Caller` → `Editor<T>` (`src/common/editor.ts`) → `MainEditor` (`src/editor/editor.ts`)
 - **Caller pattern** — cross-module communication via `this.call('method:name', ...args)` / `this.method('method:name', handler)`
 - **Side-effect imports** — `src/editor/index.ts` registers all modules on import; do not remove imports unless removing a feature
-- **editor-api** — `@playcanvas/editor-api` at `modules/editor-api/`, exposes `api.globals.*` (history, selection, assets, entities, realtime); `editor` global injected via Rollup footer
+- **editor-api** — `@playcanvas/editor-api` at `src/editor-api/`, exposes `api.globals.*` (history, selection, assets, entities, realtime); `editor` global injected via Rollup footer
 
 ## Conventions
 

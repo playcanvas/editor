@@ -50,6 +50,7 @@ export default [
             '.claude/**',
             'src/realtime/share.uncompressed.js', // added when serving
             'src/wasm/**/*.js',
+            'static/js/**', // vendored verbatim from the monorepo shells
             'test/editor-api',
             'test-suite'
         ]

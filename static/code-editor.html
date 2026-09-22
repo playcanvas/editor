@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Demo | Code Editor</title>
+
+    <meta name='robots' content='noindex' />
+    <meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no' />
+
+    <link href='/css/code-editor.css' rel='stylesheet' />
+    <link rel='icon' type='image/png' href='//playcanvas.com/static-assets/images/icons/favicon_code.png' />
+    <link rel="stylesheet" data-name="vs/editor/editor.main" href="/js/monaco-editor/min/vs/editor/editor.main.css"/>
+
+    <link rel="prefetch" href="/js/esm-script.worker.js">
+</head>
+<body class="code-editor">
+    <!-- monaco -->
+    <script>
+        var require = { paths: { vs: '/js/monaco-editor/min/vs' } };
+    </script>
+    <script src="/js/monaco-editor/min/vs/loader.js"></script>
+    <script src="/js/monaco-editor/min/vs/editor/editor.main.nls.js"></script>
+    <script src="/js/monaco-editor/min/vs/editor/editor.main.js"></script>
+
+    <!-- config and document.title are set by src/code-editor/demo/bootstrap.ts, not injected by a server -->
+    <script src='/js/code-editor.js'></script>
+</body>
+</html>

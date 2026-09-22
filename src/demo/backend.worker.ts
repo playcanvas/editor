@@ -1,0 +1,318 @@
+import ShareDB from 'sharedb';
+import StreamSocket from 'sharedb/lib/stream-socket';
+
+import type { Form, ParseResult } from './assets';
+import {
+    assetCreate,
+    assetDelete,
+    assetFile,
+    assetGet,
+    assetList,
+    assetMove,
+    assetScriptAttrs,
+    assetUpdate,
+    entityScriptDefaults,
+    initAssets
+} from './assets';
+import {
+    BRANCH_ID,
+    PROJECT_ID,
+    PROJECT_NAME,
+    PROJECT_SETTINGS,
+    PROJECT_SETTINGS_ID,
+    SCENE_ID,
+    SCENE_NAME,
+    SCENE_UNIQUE_ID,
+    USERNAME,
+    USER_ID,
+    schema
+} from './config-base';
+import { createSeed } from './seed';
+
+type Reply = { status: number; body: unknown; type?: string };
+
+type RestRequest = { type: 'rest'; id: number; method: string; url: string; body?: unknown };
+
+// tags a port as the messenger's; every later string on it is a messenger frame, not a sharedb one
+type MessengerTag = { type: 'messenger' };
+
+const NOT_FOUND: Reply = { status: 404, body: { error: 'not available in demo' } };
+
+const ok = (body: unknown): Reply => ({ status: 200, body });
+
+const form = (body: unknown) => ((body as { form?: Form })?.form ?? {}) as Form;
+
+const ids = (body: unknown) => {
+    const data = (typeof body === 'string' ? JSON.parse(body) : body) as { assets?: unknown[] };
+    return (data?.assets ?? []).map(Number);
+};
+
+const CREATED = new Date().toISOString();
+
+const scene = {
+    id: SCENE_ID,
+    uniqueId: SCENE_UNIQUE_ID,
+    name: SCENE_NAME,
+    projectId: PROJECT_ID,
+    branchId: BRANCH_ID,
+    created: CREATED,
+    modified: CREATED
+};
+
+// field names are snake_case here, matching the REST project payload `picker-project.ts` reads
+// (not the camelCase `config.project` the shell injects)
+const project = {
+    id: PROJECT_ID,
+    name: PROJECT_NAME,
+    description: '',
+    owner_id: USER_ID,
+    access_level: 'admin',
+    private: true,
+    primary_app_url: '',
+    fork_count: 0,
+    views: 0,
+    size: { total: 0 },
+    thumbnails: {},
+    masterBranch: BRANCH_ID,
+    settings: { ...PROJECT_SETTINGS, id: PROJECT_SETTINGS_ID }
+};
+
+const user = {
+    id: USER_ID,
+    username: USERNAME,
+    fullName: USERNAME,
+    email: '',
+    plan: { id: 0, type: 'personal' },
+    limits: { seats: 1 },
+    size: 0,
+    diskAllowance: Number.MAX_SAFE_INTEGER
+};
+
+const branch = {
+    id: BRANCH_ID,
+    projectId: PROJECT_ID,
+    userId: USER_ID,
+    name: 'main',
+    createdAt: CREATED,
+    closed: false,
+    permanent: true,
+    latestCheckpointId: ''
+};
+
+// the REST surface the pages need to boot, to open their pickers and to manage assets; anything
+// else 404s, which every caller already handles. add a row to extend. GET rows match the path on
+// its own, every other method matches `<METHOD> <path>`
+type Handler = (req: RestRequest, m: RegExpMatchArray) => Reply | Promise<Reply>;
+
+const ROUTES: [RegExp, Handler][] = [
+    [/^\/api\/projects\/\d+\/assets/, () => assetList()],
+    [/^\/api\/projects\/\d+\/scenes/, () => ok({ result: [scene] })],
+    [/^\/api\/projects\/\d+\/branches/, () => ok({ result: [branch], pagination: { hasMore: false } })],
+    [/^\/api\/projects\/\d+(\?|$)/, () => ok(project)],
+    [/^\/api\/scenes\/\d+/, () => ok(scene)],
+    [/^\/api\/users\/\d+/, () => ok(user)],
+    // the asset inspector reads this on every link() to label a store asset's license. no demo asset
+    // comes from the store, so the empty list hosted returns for no licenses is the whole answer
+    [/^\/api\/store\/licenses/, () => ok({ result: [] })],
+    // the launch page's asset urls carry the id in the query, the editor's in the path
+    [/^\/api\/assets\/files\/.*[?&]id=(\d+)/, (req, m) => assetFile(Number(m[1]))],
+    [/^\/api\/assets\/(\d+)\/file\//, (req, m) => assetFile(Number(m[1]))],
+    [/^\/api\/assets\/(\d+)(\?|$)/, (req, m) => assetGet(Number(m[1]))],
+    [/^POST \/api\/assets(\?|$)/, (req) => assetCreate(form(req.body))],
+    [/^PUT \/api\/assets\/(\d+)/, (req, m) => assetUpdate(Number(m[1]), form(req.body))],
+    [/^DELETE \/api\/assets\/(\d+)/, (req, m) => assetDelete([Number(m[1])])],
+    [/^DELETE \/api\/assets(\?|$)/, (req) => assetDelete(ids(req.body))]
+];
+
+const route = (req: RestRequest) => {
+    const target = req.method === 'GET' ? req.url : `${req.method} ${req.url}`;
+    const row = ROUTES.find(([re]) => re.test(target));
+    return row ? row[1](req, target.match(row[0])) : NOT_FOUND;
+};
+
+const backend = new ShareDB({ db: new ShareDB.MemoryDB() });
+
+/**
+ * Creates the documents the editor expects to find. Runs on its own connection so the pages' own
+ * connections only ever see existing docs.
+ */
+const seed = async () => {
+    const connection = backend.connect();
+    await Promise.all(
+        createSeed(schema).map(
+            ({ collection, id, data }) =>
+                new Promise<void>((resolve, reject) => {
+                    connection.get(collection, id).create(data, (err) => (err ? reject(err) : resolve()));
+                })
+        )
+    );
+    connection.close();
+};
+
+const seeded = seed();
+
+const messengers = new Set<MessagePort>();
+
+/**
+ * Pushes a message to every connected page, the way the hosted messenger service does after a REST
+ * mutation. `src/common/messenger.ts` parses it and re-emits it under `msg.name`.
+ *
+ * @param name - The message name, e.g. `asset.new`.
+ * @param data - The message payload.
+ */
+const broadcast = (name: string, data: unknown) => {
+    const msg = JSON.stringify({ name, data });
+    for (const port of messengers) {
+        port.postMessage(msg);
+    }
+};
+
+initAssets(backend.connect(), broadcast);
+
+/**
+ * Answers the messenger protocol `src/common/messenger.ts` speaks: an `authenticate` message
+ * acknowledged with `welcome`, then a `ping`/`pong` keepalive. Watch messages need no reply.
+ *
+ * @param port - The messenger port.
+ * @param msg - The raw frame.
+ */
+const messenger = (port: MessagePort, msg: string) => {
+    // `Messenger._ping` sends the bare string, so it arrives JSON-encoded
+    if (msg === '"ping"') {
+        port.postMessage('pong');
+        return;
+    }
+
+    if (JSON.parse(msg).name === 'authenticate') {
+        port.postMessage(JSON.stringify({ name: 'welcome' }));
+    }
+};
+
+/**
+ * Applies the `fs` realtime message the asset panel sends for drag-moves and deletes. The hosted
+ * collab server turns these into pipeline jobs; here they are the same document ops the REST
+ * routes submit.
+ *
+ * @param body - The message payload, i.e. everything after the `fs` prefix.
+ */
+const fs = async (body: string) => {
+    const { op, ids: targets, to } = JSON.parse(body) as { op: string; ids: number[]; to: number | null };
+
+    if (op === 'delete') {
+        await assetDelete(targets);
+    } else if (op === 'move') {
+        await assetMove(targets, to);
+    }
+};
+
+/**
+ * Runs the `pipeline` realtime messages the script parser and `entities.addScript()` send. Hosted,
+ * each queues a job whose completion the caller is blocked on, so dropping one hangs it: the parse
+ * task stores the asset's attributes, its sibling fills in the entity's attribute defaults.
+ *
+ * @param body - The message payload, i.e. everything after the `pipeline` prefix.
+ */
+const pipeline = async (body: string) => {
+    const { name, data } = JSON.parse(body) as {
+        name: string;
+        data: {
+            script_task_type: string;
+            asset_id: number;
+            job_id: string;
+            parse_result: ParseResult;
+            script_added_to_ent: string;
+            dst_scene_id: string | number;
+            dst_ent_ids: string[];
+        };
+    };
+
+    if (name !== 'script-attributes') {
+        return;
+    }
+
+    let message: string | void;
+
+    if (data.script_task_type === 'handle_parsed_script') {
+        message = await assetScriptAttrs(Number(data.asset_id), data.parse_result).catch(String);
+    } else if (data.script_task_type === 'set_entity_defaults') {
+        message = await entityScriptDefaults(`${data.dst_scene_id}`, data.script_added_to_ent, data.dst_ent_ids).catch(
+            String
+        );
+    } else {
+        return;
+    }
+
+    // the shape `exceptionHandlerWrap` sends, since `jobs.finish` callbacks read `status`. a
+    // failure has to be reported too, or the caller's promise never settles
+    broadcast(`scriptAttrsFinished:${data.job_id}`, {
+        status: message ? 'error' : 'success',
+        message,
+        project_id: PROJECT_ID,
+        branch_id: BRANCH_ID
+    });
+};
+
+/**
+ * Serves one page over its port, speaking the realtime server's wire protocol: an `auth{...}`
+ * handshake, then JSON ShareDB messages. `StreamSocket` is sharedb's own in-process socket, so the
+ * JSON parse/stringify edge is exactly the one a hosted client talks to.
+ *
+ * @param port - The port handed over by `onconnect`.
+ */
+const attach = (port: MessagePort) => {
+    let socket: StreamSocket | null = null;
+
+    port.onmessage = (e: MessageEvent<string | RestRequest | MessengerTag>) => {
+        const msg = e.data;
+
+        if (typeof msg !== 'string') {
+            if (msg.type === 'messenger') {
+                messengers.add(port);
+                return;
+            }
+            Promise.resolve(route(msg))
+                .catch((err: unknown) => ({ status: 500, body: { error: String(err) } }))
+                .then((reply) => port.postMessage({ type: 'rest', id: msg.id, ...reply }));
+            return;
+        }
+
+        if (messengers.has(port)) {
+            messenger(port, msg);
+            return;
+        }
+
+        // reply before opening, so the client has created its sharedb connection by the time the
+        // agent's own init message arrives
+        if (msg.startsWith('auth')) {
+            port.postMessage('auth{}');
+        }
+
+        if (!socket) {
+            socket = new StreamSocket();
+            socket.onmessage = ({ data }) => port.postMessage(data);
+            backend.listen(socket.stream);
+            socket._open();
+        }
+
+        if (msg.startsWith('fs{')) {
+            fs(msg.slice(2)).catch((err: unknown) => console.error('demo fs failed', err));
+            return;
+        }
+
+        if (msg.startsWith('pipeline{')) {
+            pipeline(msg.slice(8)).catch((err: unknown) => console.error('demo pipeline failed', err));
+            return;
+        }
+
+        // the remaining app messages (selection:, cubemap:clear:, doc:save:, ...) have no
+        // relay to carry them, and are not sharedb's to parse
+        if (msg.startsWith('{')) {
+            socket.send(msg);
+        }
+    };
+};
+
+(self as unknown as SharedWorkerGlobalScope).onconnect = (e) => {
+    const [port] = e.ports;
+    seeded.then(() => attach(port)).catch((err: unknown) => console.error('demo seed failed', err));
+};

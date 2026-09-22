@@ -8,6 +8,9 @@ import type { CodeEditorConfig, EditorBlankConfig, EditorConfig, LaunchConfig } 
 import type * as pcuiConstants from './src/pcui/constants';
 
 declare global {
+    // build-time flag: true in the backendless demo build (see vite.config.mjs)
+    const __DEMO__: boolean;
+
     // config type (injected into HTML)
     let config: EditorBlankConfig | EditorConfig | CodeEditorConfig | LaunchConfig;
 
@@ -62,6 +65,32 @@ declare global {
         pcx: typeof pcx;
         pcBootstrap: typeof pcBootstrap;
         relay: typeof relay;
+    }
+}
+
+// the vendored schema catalog; declared rather than resolved so tsc never has to infer a type for
+// 600 KB of JSON
+declare module '@/json/editor-schema.json' {
+    const schema: Record<string, unknown>;
+    export default schema;
+}
+
+// sharedb's own in-process socket, used by the demo backend worker to speak the realtime server's
+// wire protocol; @types/sharedb does not cover it
+declare module 'sharedb/lib/stream-socket' {
+    import type { Duplex } from 'stream';
+
+    export default class StreamSocket {
+        readyState: number;
+        /** the server half, handed to `backend.listen()` */
+        stream: Duplex;
+        onmessage: (e: { data: string }) => void;
+        onclose: (reason?: string) => void;
+        onerror: (err: unknown) => void;
+        onopen: () => void;
+        _open(): void;
+        send(data: string): void;
+        close(reason?: string): void;
     }
 }
 

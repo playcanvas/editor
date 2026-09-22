@@ -50,6 +50,33 @@ const STATIC_ASSETS = [
     { src: 'node_modules/@playcanvas/attribute-parser/dist/libs.d.ts', dest: 'dist/types/libs.d.ts' }
 ];
 
+// page entries, and the backendless variants swapped in for `--mode demo`
+const DEMO_ENTRIES = {
+    'src/editor/index.ts': 'src/editor/index-demo.ts',
+    'src/launch/index.ts': 'src/launch/index-demo.ts',
+    'src/code-editor/index.ts': 'src/code-editor/index-demo.ts'
+};
+
+// the demo shells, plus the launch page's canvas bootstrap, vendored from the monorepo
+const DEMO_ASSETS = [
+    { src: 'static/index.html', dest: 'dist/index.html' },
+    { src: 'static/launch.html', dest: 'dist/launch.html' },
+    { src: 'static/code-editor.html', dest: 'dist/code-editor.html' },
+    { src: 'static/js/pc-bootstrap.js', dest: 'dist/js/pc-bootstrap.js' }
+];
+
+// which shell answers each hosted route, since the demo has no server to render them
+/** @type {[RegExp, string][]} */
+const DEMO_SHELLS = [
+    [/^\/editor\/code\//, '/code-editor.html'],
+    [/^\/editor\/(scene|project)\//, '/index.html'],
+    [/^\/launch\//, '/launch.html']
+];
+
+// `assets-mapping.ts` registers the service worker at its hosted path and claims the root scope
+const DEMO_SW_ROUTE = '/editor/scene/js/url-map.sw.js';
+const DEMO_SW_FILE = '/js/url-map.sw.js';
+
 const STUBBED_NODE_MODULES = ['worker_threads', 'path', 'fs'];
 // the font-generate worker bundles msdfgen-wasm, whose node-only branches pull these in
 const WORKER_STUBBED_NODE_MODULES = [...STUBBED_NODE_MODULES, 'module', 'crypto', 'url'];
@@ -303,7 +330,8 @@ const shared = {
     target: production ? 'chrome63' : undefined,
     tsconfig: 'tsconfig.json',
     define: {
-        'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'development')
+        'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'development'),
+        __DEMO__: 'false'
     },
     logLevel: 'warning'
 };
@@ -403,6 +431,31 @@ const configs = [
 ];
 
 /**
+ * Retargets the build for demo mode: the editor and launch pages bundle their backendless entries,
+ * `__DEMO__` flips to true so esbuild drops the socket branches, and the demo backend SharedWorker
+ * is added. Every other target is untouched.
+ *
+ * @param {BuildOptions[]} targets - The esbuild configs.
+ * @returns {BuildOptions[]} The retargeted configs.
+ */
+const withDemo = (targets) => [
+    ...targets.map((config) => ({
+        ...config,
+        entryPoints: [DEMO_ENTRIES[config.entryPoints[0]] ?? config.entryPoints[0]],
+        define: { ...config.define, __DEMO__: 'true' }
+    })),
+    {
+        ...shared,
+        // sharedb's server needs the node `stream` and `util` polyfills, same as the page bundles
+        entryPoints: ['src/demo/backend.worker.ts'],
+        outfile: 'dist/js/demo-backend.worker.js',
+        format: /** @type {const} */ ('esm'),
+        plugins: [stubNodeBuiltins, polyfillNode()],
+        define: { ...shared.define, __DEMO__: 'true' }
+    }
+];
+
+/**
  * Provides a virtual empty module to satisfy Rollup's input requirement
  * while esbuild handles the real bundling.
  *
@@ -431,9 +484,11 @@ const virtualEmptyPlugin = () => ({
  * runs one-shot builds; in watch mode it starts esbuild's incremental
  * file watchers for fast rebuilds.
  *
+ * @param {boolean} demo - Whether to build the backendless demo editor.
  * @returns {Plugin} The esbuild bundle plugin.
  */
-const esbuildBundlePlugin = () => {
+const esbuildBundlePlugin = (demo) => {
+    const targets = demo ? withDemo(configs) : configs;
     let isWatch = false;
     const contexts = [];
     /** @type {fs.FSWatcher | null} */
@@ -454,7 +509,7 @@ const esbuildBundlePlugin = () => {
                 return;
             }
 
-            copy(STATIC_ASSETS);
+            copy(demo ? [...STATIC_ASSETS, ...DEMO_ASSETS] : STATIC_ASSETS);
 
             const t0 = performance.now();
 
@@ -466,7 +521,7 @@ const esbuildBundlePlugin = () => {
             const firstBuildDone = [];
 
             const results = await Promise.all(
-                configs.map(async (config) => {
+                targets.map(async (config) => {
                     const input = config.entryPoints[0];
                     const output = /** @type {string} */ (config.outfile || config.outdir);
                     const existing = config.plugins || [];
@@ -568,9 +623,56 @@ const esbuildBundlePlugin = () => {
     };
 };
 
+/**
+ * Routes the hosted url shapes to the demo shells on the preview server, standing in for the
+ * backend's template rendering. Runs before vite's own spa fallback, and leaves `/api/*` and any
+ * request for a real file alone so they 404 rather than answering with html.
+ *
+ * @param {boolean} demo - Whether the demo shells are being served.
+ * @returns {Plugin} The routing plugin.
+ */
+const demoRoutingPlugin = (demo) => ({
+    name: 'demo-routing',
+    configurePreviewServer(server) {
+        if (!demo) {
+            return;
+        }
+        server.middlewares.use((req, res, next) => {
+            const [pathname] = (req.url || '').split('?');
+
+            if (pathname === DEMO_SW_ROUTE) {
+                req.url = DEMO_SW_FILE;
+                res.setHeader('Service-Worker-Allowed', '/');
+                next();
+                return;
+            }
+
+            // vite's spa fallback would answer a navigation to /api/* with index.html, and the
+            // demo's rest shim expects anything that escapes it to fail, not to parse as json
+            if (pathname.startsWith('/api/')) {
+                res.statusCode = 404;
+                res.end();
+                return;
+            }
+
+            const wantsHtml = req.method === 'GET' && (req.headers.accept || '').includes('text/html');
+            if (!wantsHtml || path.extname(pathname)) {
+                next();
+                return;
+            }
+
+            const shell = DEMO_SHELLS.find(([re]) => re.test(pathname));
+            if (shell) {
+                req.url = shell[1];
+            }
+            next();
+        });
+    }
+});
+
 // vite orchestrates the build lifecycle; rollup is fed a no-op input
 // while esbuildBundlePlugin does the actual bundling via esbuild contexts
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
     build: {
         outDir: 'dist',
         emptyOutDir: false,
@@ -594,5 +696,5 @@ export default defineConfig({
         strictPort: true,
         cors: true
     },
-    plugins: [virtualEmptyPlugin(), esbuildBundlePlugin()]
-});
+    plugins: [virtualEmptyPlugin(), esbuildBundlePlugin(mode === 'demo'), demoRoutingPlugin(mode === 'demo')]
+}));

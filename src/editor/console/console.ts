@@ -198,7 +198,9 @@ editor.on('load', () => {
     }
 
     // log frontend usage
-    if (!config.url.frontend.startsWith('/editor/scene')) {
+    if (__DEMO__) {
+        editor.call('console:log', 'Running in demo mode');
+    } else if (!config.url.frontend.startsWith('/editor/scene')) {
         editor.call('console:log', 'Using local frontend');
     }
 
