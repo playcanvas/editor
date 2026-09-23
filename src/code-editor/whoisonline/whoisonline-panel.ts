@@ -16,7 +16,10 @@ editor.once('load', () => {
 
     const createItem = function (id: string) {
         const link = document.createElement('a');
-        link.target = '_blank';
+        if (!__LITE__) {
+            link.href = `/${id}`;
+            link.target = '_blank';
+        }
 
         const img = new Image();
         img.onload = function () {
@@ -34,9 +37,8 @@ editor.once('load', () => {
         wioPanel.append(item);
 
         editor.call('users:loadOne', id, (user: { id: string; name: string; color: string }) => {
-            const { pages } = backend();
-            if (pages) {
-                link.href = pages.user(user.username);
+            if (!__LITE__) {
+                link.href = `/user/${user.username}`;
             }
 
             tooltips[id] = tooltipSimpleItem({

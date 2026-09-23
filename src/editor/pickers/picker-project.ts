@@ -574,6 +574,8 @@ editor.once('load', () => {
         editor.call('projects:getOne', id, (res) => {
             currentProject = res;
             refreshUI();
+            select(fallback(option));
+            sync();
 
             // signed out there's no one to load
             if (!ownerId) {
@@ -586,8 +588,6 @@ editor.once('load', () => {
                 overlay.hidden = false;
             });
         });
-        select(fallback(option));
-        sync();
     });
 
     // switches the open picker to a section, or to the view's default when it doesn't show that one

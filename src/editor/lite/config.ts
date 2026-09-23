@@ -9,26 +9,11 @@ import {
     SCENE_ID,
     SCENE_UNIQUE_ID,
     SCHEMA,
+    TIPS,
     URL_BASE,
     USERNAME,
     USER_ID
 } from '@/lite/config-base';
-
-// every intro guide is marked seen: the tour points at toolbar entries lite mode hides, and
-// `guide-intro.ts` persists a dismissal over REST. note `store` is forced on when falsy, so it
-// has to be truthy here or its highlighter shows on its own
-const TIPS = {
-    assets: true,
-    controls: true,
-    dashboard: true,
-    entityInspector: true,
-    hierarchy: true,
-    howdoi: true,
-    launch: true,
-    mainMenu: true,
-    soundComponent: true,
-    store: true
-};
 
 // ProjectSettings has no `id`, but the editor reads `config.project.settings.id`
 const settings = { ...PROJECT_SETTINGS, id: PROJECT_SETTINGS_ID } as unknown as EditorConfig['project']['settings'];
@@ -39,7 +24,7 @@ export const DEFAULT_CONFIG: EditorConfig = {
         id: USER_ID,
         username: USERNAME,
         // `guide-intro.ts` indexes into flags.tips; every other read is a truthiness check
-        flags: { tips: TIPS },
+        flags: { tips: { ...TIPS } },
         branch: {
             id: BRANCH_ID,
             name: 'main',
@@ -83,8 +68,7 @@ export const DEFAULT_CONFIG: EditorConfig = {
         store: '',
         howdoi: '',
         static: '',
-        images: '',
-        relay: { http: '', ws: '' }
+        images: ''
     },
     engineVersions: ENGINE_VERSIONS,
     sentry: { enabled: false },

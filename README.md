@@ -56,6 +56,25 @@ To initialize a local development environment for the Editor Frontend, ensure yo
 > [!NOTE]
 > This query parameter is also supported in the code editor and launch page
 
+## Lite mode
+
+Run `npm run dev:lite` and open `http://localhost:3487` to use the editor, launch page and code editor without a backend. Tabs share one temporary in-memory project. Closing the last lite tab discards the session. Close every lite tab after changing worker code so the next tab starts the updated worker.
+
+For a production build, run `npm run build:lite`, then `npx vite preview --mode lite`. Lite mode requires HTTPS or localhost for its service worker and still loads the launch engine from the PlayCanvas CDN.
+
+The Vite preview plugin supplies the routes; a plain static host needs equivalent rewrites:
+
+- `/editor/code/*` → `/code-editor.html`
+- `/editor/scene/*` and `/editor/project/*` → `/index.html`
+- `/launch/*` → `/launch.html`
+- `/editor/scene/js/url-map.sw.js` → `/js/lite-api.sw.js`, with the response header `Service-Worker-Allowed: /` (this rule takes priority over the scene shell).
+
+Missing `/api/*` requests must return 404, rather than an HTML fallback. The service worker forwards browser asset loads to an open lite page, which connects to the SharedWorker.
+
+The standalone backend implements the same REST, ShareDB, messenger and relay protocols as the hosted services. Add behavior behind those contracts so both modes keep using the same frontend feature code. Disable a feature only when its backend behavior cannot be supported locally.
+
+Chat and scene/document presence use the existing `RelayServer` client. Its request and response types live in `src/common/relay-protocol.ts`; `src/lite/relay.ts` implements rooms in memory. The contract covers membership, broadcasts, direct messages and keepalive. `test/lite/relay.test.ts` checks delivery, room isolation, identity and disconnect behavior. All standalone tabs currently share one local user; chat messages are live and are not replayed to newly opened tabs.
+
 ## Library integration testing
 
 The Editor is built on the following open source libraries:

@@ -17,7 +17,7 @@
     - **Projects** — `src/projects/index.ts` → `projects.js` (project/scene selection)
     - **Code Editor** — `src/code-editor/index.ts` → `code-editor.js` (Monaco)
     - **Launch** — `src/launch/index.ts` → `launch.js` (app preview)
-    - **Lite** — `src/editor/index-lite.ts` → `editor.js` and `src/launch/index-lite.ts` → `launch.js` (`--mode lite`: no backend; a ShareDB `Backend` plus a small REST router run in the `lite-backend.worker.js` SharedWorker, shared by all lite pages; `static/index.html` and `static/launch.html` shells, routed by `static/serve.json`)
+    - **Lite** — `src/editor/index-lite.ts`, `src/launch/index-lite.ts` and `src/code-editor/index-lite.ts` (`--mode lite`: no backend; a ShareDB `Backend` plus a small REST router run in the `lite-backend.worker.js` SharedWorker, shared by all lite pages; the `static/*.html` shells are routed by the Vite preview plugin in `vite.config.mjs`)
 - Shared import list: the editor and launch entries are thin wrappers over `index-core.ts` in their own directory, which holds every side-effect import
 
 ## Architecture

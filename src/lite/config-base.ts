@@ -1,6 +1,8 @@
 import { Schema } from '@/editor-api/schema';
 import SCHEMA from '@/json/editor-schema.json';
 
+import { devDependencies } from '../../package.json';
+
 // the single in-memory project/scene/user; these ids also spell the sharedb doc ids in ./seed
 export const PROJECT_ID = 1;
 export const USER_ID = 1;
@@ -16,17 +18,30 @@ export const PROJECT_USER_SETTINGS_ID = `project_${PROJECT_ID}_${USER_ID}`;
 export const PROJECT_PRIVATE_SETTINGS_ID = `project-private_${PROJECT_ID}`;
 export const USER_DATA_ID = `${SCENE_UNIQUE_ID}_${USER_ID}`;
 
+export const TIPS = {
+    assets: false,
+    controls: false,
+    dashboard: true,
+    entityInspector: false,
+    hierarchy: false,
+    howdoi: true,
+    launch: false,
+    mainMenu: true,
+    soundComponent: true,
+    store: true
+};
+
 // mirrors the scene document version the backend stamps on new scenes
 export const SCENE_VERSION = 31;
 
-// mirrors the pinned playcanvas devDependency; also the engine the launch shell loads
-export const ENGINE_VERSION = '2.22.3';
+export const ENGINE_VERSION = devDependencies.playcanvas;
 
 // the urls handed to `new WebSocket()`; installLocalSocket() answers both with a SharedWorker port
 export const REALTIME_URL = 'local:realtime';
 export const MESSENGER_URL = 'local:messenger';
+export const RELAY_URL = 'local:relay';
 
-/** The vendored schema catalog, generated from the monorepo by `scripts/gen-editor-schema.mjs`. */
+/** The vendored schema catalog. */
 export const schema = new Schema(SCHEMA);
 
 export { SCHEMA };
@@ -53,10 +68,11 @@ export const URL_BASE = {
     // intellisense read it, the editor viewport runs the bundled engine
     engine: `https://code.playcanvas.com/playcanvas-${ENGINE_VERSION}.min.js`,
     realtime: { http: REALTIME_URL },
-    messenger: { http: '', ws: MESSENGER_URL }
+    messenger: { http: '', ws: MESSENGER_URL },
+    relay: { http: '', ws: RELAY_URL }
 };
 
 export const ENGINE_VERSIONS = {
-    current: { version: ENGINE_VERSION, description: 'Current' },
-    force: { version: ENGINE_VERSION, description: 'Current' }
+    current: { version: ENGINE_VERSION, description: `${ENGINE_VERSION} (Current)` },
+    force: { version: ENGINE_VERSION, description: `${ENGINE_VERSION} (Current)` }
 };

@@ -25,20 +25,25 @@ import {
     PROJECT_SETTINGS,
     PROJECT_SETTINGS_ID,
     SCENE_ID,
+    TIPS,
     SCENE_NAME,
     SCENE_UNIQUE_ID,
     USERNAME,
     USER_ID,
     schema
 } from './config-base';
+import { Relay } from './relay';
 import { createSeed } from './seed';
 
 type Reply = { status: number; body: unknown; type?: string };
 
 type RestRequest = { type: 'rest'; id: number; method: string; url: string; body?: unknown };
 
-// tags a port as the messenger's; every later string on it is a messenger frame, not a sharedb one
-type MessengerTag = { type: 'messenger' };
+// selects the port's protocol or closes its relay connection
+type SocketTag = { type: 'messenger' } | { type: 'relay' } | { type: 'relay:close' };
+
+const MAX_RELAY_MESSAGE = 10000;
+const ENCODER = new TextEncoder();
 
 const NOT_FOUND: Reply = { status: 404, body: { error: 'not available in lite mode' } };
 
@@ -76,7 +81,8 @@ const project = {
     fork_count: 0,
     views: 0,
     size: { total: 0 },
-    thumbnails: {},
+    // null until an image is uploaded; `picker-project.ts` treats any object as having one
+    thumbnails: null as Record<string, string> | null,
     masterBranch: BRANCH_ID,
     settings: { ...PROJECT_SETTINGS, id: PROJECT_SETTINGS_ID }
 };
@@ -85,6 +91,7 @@ const user = {
     id: USER_ID,
     username: USERNAME,
     fullName: USERNAME,
+    flags: { tips: { ...TIPS } },
     email: '',
     plan: { id: 0, type: 'personal' },
     limits: { seats: 1 },
@@ -109,11 +116,37 @@ const branch = {
 type Handler = (req: RestRequest, m: RegExpMatchArray) => Reply | Promise<Reply>;
 
 const ROUTES: [RegExp, Handler][] = [
+    [
+        /^POST \/editor\/scene\/(\d+)\/tips\/([^/?]+)(\?|$)/,
+        (_req, m) => {
+            if (m[1] !== SCENE_ID) {
+                return NOT_FOUND;
+            }
+            const tip = m[2];
+            if (tip === 'reset') {
+                user.flags.tips = { ...TIPS };
+            } else if (Object.hasOwn(TIPS, tip)) {
+                user.flags.tips[tip] = true;
+            } else {
+                return { status: 400, body: { error: 'Invalid tip' } };
+            }
+            return ok(null);
+        }
+    ],
     [/^\/api\/projects\/\d+\/assets/, () => assetList()],
     [/^\/api\/projects\/\d+\/scenes/, () => ok({ result: [scene] })],
     [/^\/api\/projects\/\d+\/branches/, () => ok({ result: [branch], pagination: { hasMore: false } })],
     [/^\/api\/projects\/\d+(\?|$)/, () => ok(project)],
+    [/^PUT \/api\/projects\/\d+(\?|$)/, (req) => projectUpdate(req.body)],
+    [/^POST \/api\/projects\/\d+\/image(\?|$)/, (req) => projectImage(req.body)],
     [/^\/api\/scenes\/\d+/, () => ok(scene)],
+    [
+        new RegExp(`^/api/users/${USER_ID}/thumbnail(\\?|$)`),
+        async () => {
+            const res = await fetch('/static/img/playcanvas.jpg');
+            return { status: res.status, body: await res.arrayBuffer(), type: 'image/jpeg' };
+        }
+    ],
     [/^\/api\/users\/\d+/, () => ok(user)],
     // the asset inspector reads this on every link() to label a store asset's license. no lite asset
     // comes from the store, so the empty list hosted returns for no licenses is the whole answer
@@ -129,6 +162,64 @@ const ROUTES: [RegExp, Handler][] = [
     [/^DELETE \/api\/assets\/(\d+)/, (req, m) => assetDelete([Number(m[1])])],
     [/^DELETE \/api\/assets(\?|$)/, (req) => assetDelete(ids(req.body))]
 ];
+
+/**
+ * Applies a `PUT /api/projects/:id` the settings panel sends, and announces the fields the pages
+ * listen for over the messenger, as the hosted backend does.
+ *
+ * @param body - The JSON body.
+ * @returns The updated project.
+ */
+const projectUpdate = (body: unknown) => {
+    const data = JSON.parse(body as string) as {
+        name?: string;
+        description?: string;
+        private?: boolean;
+        image_url?: string;
+    };
+
+    if (data.name !== undefined) {
+        project.name = data.name;
+        broadcast('project.name', { project: { id: PROJECT_ID, name: project.name } });
+    }
+    if (data.description !== undefined) {
+        project.description = data.description;
+    }
+    if (data.private !== undefined && data.private !== project.private) {
+        project.private = data.private;
+        broadcast('project.private', { project: { id: PROJECT_ID, private: project.private } });
+    }
+    if (data.image_url !== undefined) {
+        // 'blank' clears it; every size is the one uploaded image
+        const url = data.image_url;
+        project.thumbnails = url === 'blank' ? null : { s: url, m: url, l: url, xl: url };
+        broadcast('project.image', { project: { id: PROJECT_ID, thumbnails: project.thumbnails ?? {} } });
+    }
+
+    return ok(project);
+};
+
+/**
+ * Answers a project image upload with a data url, so the thumbnail renders without a native load
+ * under `/api`, which only reaches the backend through `api.sw.ts`.
+ *
+ * @param body - The multipart body.
+ * @returns The image url, as `images.ts` reads it.
+ */
+const projectImage = (body: unknown) => {
+    const file = form(body).file as { type: string; bytes: ArrayBuffer } | undefined;
+    // an image type only; anything else could break out of the css `url("...")` it lands in
+    if (!file || !/^image\/[\w.+-]+$/.test(file.type)) {
+        return { status: 400, body: { error: 'not an image' } };
+    }
+
+    const bytes = new Uint8Array(file.bytes);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return ok({ url: `data:${file.type};base64,${btoa(bin)}` });
+};
 
 const route = (req: RestRequest) => {
     const target = req.method === 'GET' ? req.url : `${req.method} ${req.url}`;
@@ -171,6 +262,8 @@ const seed = async () => {
 const seeded = seed();
 
 const messengers = new Set<MessagePort>();
+const relays = new Set<MessagePort>();
+const relay = new Relay(PROJECT_ID);
 
 /**
  * Pushes a message to every connected page, the way the hosted messenger service does after a REST
@@ -281,7 +374,7 @@ const pipeline = async (body: string) => {
 const attach = (port: MessagePort) => {
     let socket: StreamSocket | null = null;
 
-    port.onmessage = (e: MessageEvent<string | RestRequest | MessengerTag>) => {
+    port.onmessage = (e: MessageEvent<string | RestRequest | SocketTag>) => {
         const msg = e.data;
 
         if (typeof msg !== 'string') {
@@ -289,9 +382,31 @@ const attach = (port: MessagePort) => {
                 messengers.add(port);
                 return;
             }
+            if (msg.type === 'relay') {
+                relays.add(port);
+                relay.connect(port, USER_ID);
+                return;
+            }
+            if (msg.type === 'relay:close') {
+                relay.disconnect(port);
+                relays.delete(port);
+                return;
+            }
             Promise.resolve(route(msg))
                 .catch((err: unknown) => ({ status: 500, body: { error: String(err) } }))
                 .then((reply) => port.postMessage({ type: 'rest', id: msg.id, ...reply }));
+            return;
+        }
+
+        if (relays.has(port)) {
+            Promise.resolve()
+                .then(() => {
+                    if (ENCODER.encode(msg).length > MAX_RELAY_MESSAGE) {
+                        throw new Error('Message too long');
+                    }
+                    relay.receive(port, JSON.parse(msg));
+                })
+                .catch(() => port.postMessage(JSON.stringify({ error: 'Invalid message' })));
             return;
         }
 

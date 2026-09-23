@@ -1,6 +1,6 @@
-import type { Button, Container } from '@playcanvas/pcui';
+import type { Button, Container, Element } from '@playcanvas/pcui';
 
-import type { TooltipHandle } from '@/common/tooltips';
+import { TooltipHandle } from '@/common/tooltips';
 import { config } from '@/editor/config';
 
 const MSG = 'Not available in lite mode';
@@ -21,8 +21,8 @@ const PICKERS = [
 const PROJECT_MENUS = ['builds-publish', 'version control', 'team'];
 
 const PROJECT_PICKER = 'picker-project';
-const HOME_ICON = '\uE140';
-const VC_ICON = '\uE399';
+const EXPORT_BTN = '[data-action="project-export"]';
+const PROJECTS_BTN = '.project-cms-button';
 const STORE_BTN = '.pcui-asset-panel-btn-store';
 const VERSION_BTN = '.pcui-button.version';
 const REPO_URL = 'https://github.com/playcanvas/editor';
@@ -33,7 +33,8 @@ type WithUi<T> = HTMLElement & { ui?: T };
 // subscribe to 'loaded', which fires after every 'load' handler has built its toolbar
 document.addEventListener('DOMContentLoaded', () =>
     editor.once('loaded', () => {
-        // a TooltipHandle is only owned by the module that attached it, so find it by the hover it answers
+        // a TooltipHandle is only owned by the module that attached it, so find it by the hover it
+        // answers, and give the element one of its own if it has none
         const retitle = (dom: HTMLElement) => {
             dom.dispatchEvent(new MouseEvent('mouseover'));
             const tip = document.querySelector<WithUi<TooltipHandle>>('.pcui-tooltip:not(.pcui-hidden)');
@@ -41,24 +42,32 @@ document.addEventListener('DOMContentLoaded', () =>
             if (tip?.ui) {
                 tip.ui.text = MSG;
             } else {
-                dom.title = MSG;
+                TooltipHandle.attach({ target: dom, text: MSG, align: 'bottom' });
             }
         };
 
-        const off = (dom: WithUi<Button> | null | undefined) => {
-            const button = dom?.ui;
-            if (!button) {
+        const off = (el: Element | null | undefined) => {
+            if (!el) {
                 return;
             }
-            retitle(button.dom);
-            button.enabled = false;
+            retitle(el.dom);
+            el.enabled = false;
+
+            // the project picker re-enables its buttons on every open
+            el.on('enable', () => {
+                el.enabled = false;
+            });
         };
 
-        off(document.querySelector<WithUi<Button>>('[data-toolbar-id="publish"]'));
+        const button = (dom: WithUi<Button> | null | undefined) => off(dom?.ui);
+
+        button(document.querySelector<WithUi<Button>>('[data-toolbar-id="publish"]'));
 
         const strip: Container | null = editor.call('layout.toolbar.scene');
-        off(strip?.dom.querySelector<WithUi<Button>>(`[data-icon="${HOME_ICON}"]`));
-        off(strip?.dom.querySelector<WithUi<Button>>(`[data-icon="${VC_ICON}"]`));
+        button(strip?.dom.querySelector<WithUi<Button>>('[data-action="project-home"]'));
+        button(strip?.dom.querySelector<WithUi<Button>>('[data-action="version-control"]'));
+        button(document.querySelector<WithUi<Button>>(EXPORT_BTN));
+        button(document.querySelector<WithUi<Button>>(PROJECTS_BTN));
 
         // the store is unreachable rather than merely disabled, and its tooltip is the shared legacy one
         const store = document.querySelector<WithUi<Button>>(STORE_BTN)?.ui;

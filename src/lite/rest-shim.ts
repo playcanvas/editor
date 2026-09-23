@@ -6,7 +6,10 @@ const JSON_TYPE = 'application/json';
 const CONTENT_TYPE = 'content-type';
 
 // only editor-api's own REST calls are intercepted; asset files, the engine and the cdn are not
-const isApi = (url: string) => url.startsWith('/api/') || url.startsWith(`${location.origin}/api/`);
+const isApi = (url: string) => {
+    const local = url.startsWith(location.origin) ? url.slice(location.origin.length) : url;
+    return local.startsWith('/api/') || /^\/editor\/scene\/\d+\/tips\/[^/?]+(?:\?|$)/.test(local);
+};
 
 const path = (url: string) => (url.startsWith('/') ? url : url.slice(location.origin.length));
 

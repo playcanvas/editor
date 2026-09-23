@@ -341,12 +341,16 @@ editor.once('load', () => {
     exportProjectButtonContainer.append(exportProjectButton);
     exportProjectButton.dom.dataset.action = 'project-export';
 
-    const exportable = !!(backend().projectExport && backend().jobs);
-    if (!exportable) {
-        TooltipHandle.attach({ target: exportProjectButton.dom, ...UNSUPPORTED_TIP, align: 'bottom' });
-    }
+    const loader = new Element({
+        class: ['loader', 'xsmall', 'white']
+    });
+    loader.style.display = 'none';
+    exportProjectButtonContainer.append(loader);
 
-    exportProjectButton.on('click', () => exportProject());
+    exportProjectButton.on('click', () => {
+        toggleLoader(true);
+        exportProject();
+    });
 
     // CONTROLLERS
 

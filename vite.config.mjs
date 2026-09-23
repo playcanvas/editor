@@ -518,6 +518,14 @@ const esbuildBundlePlugin = (lite) => {
 
             copy(lite ? [...STATIC_ASSETS, ...LITE_ASSETS] : STATIC_ASSETS);
 
+            if (lite) {
+                const html = fs.readFileSync('static/launch.html', 'utf8');
+                fs.writeFileSync(
+                    'dist/launch.html',
+                    html.replaceAll('__ENGINE_VERSION__', pkg.devDependencies.playcanvas)
+                );
+            }
+
             const t0 = performance.now();
 
             // compile sass in parallel with esbuild contexts
@@ -599,7 +607,7 @@ const esbuildBundlePlugin = (lite) => {
                 // on Vercel, generate a redirect index.html so visiting the
                 // deployment URL sends users to the editor with the correct
                 // use_local_frontend query parameter for this branch.
-                if (process.env.VERCEL) {
+                if (process.env.VERCEL && !lite) {
                     const owner = (process.env.VERCEL_GIT_REPO_OWNER || 'playcanvas').toLowerCase();
                     const branch = process.env.VERCEL_GIT_COMMIT_REF || 'main';
                     const query = new URLSearchParams({ use_local_frontend: `${owner}:${branch}` });

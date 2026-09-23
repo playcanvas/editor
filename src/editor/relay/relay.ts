@@ -3,7 +3,7 @@ import { backend } from '@/common/backend';
 editor.on('start', () => {
     const relay = backend().relay;
 
-    if (!__LITE__ && editor.call('permissions:read')) {
+    if (editor.call('permissions:read')) {
         relay.connect(config.url.relay.ws);
     }
 

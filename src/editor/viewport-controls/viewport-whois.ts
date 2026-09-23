@@ -40,6 +40,8 @@ editor.once('load', () => {
         button.style.backgroundImage = `url(${config.url.api}/users/${id}/thumbnail?size=28)`;
         panel.append(button);
 
+        let clickHandle = button.on('click', () => !__LITE__ && window.open(`/${id}`, '_blank'));
+
         const tooltip = TooltipHandle.attach({
             target: button.dom,
             text: '',
@@ -50,10 +52,8 @@ editor.once('load', () => {
         userMap.set(id, { button, tooltip });
 
         editor.call('users:loadOne', id, (user: { username: string; id: number }) => {
-            const { pages } = backend();
-            if (pages) {
-                button.on('click', () => window.open(pages.user(user.username), '_blank'));
-            }
+            clickHandle.unbind();
+            clickHandle = button.on('click', () => !__LITE__ && window.open(`/user/${user.username}`, '_blank'));
             tooltip.text = user.username;
             button.style.backgroundColor = editor.call('users:color', user.id, 'hex');
         });

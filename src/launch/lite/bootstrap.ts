@@ -14,6 +14,7 @@ import {
     USER_ID
 } from '@/lite/config-base';
 import { installLocalSocket } from '@/lite/local-socket';
+import { installProjectSync } from '@/lite/project';
 import { installRestShim } from '@/lite/rest-shim';
 
 // /launch/<sceneId>
@@ -60,3 +61,4 @@ window.config = {
 
 installLocalSocket();
 installRestShim();
+installProjectSync('Launch');

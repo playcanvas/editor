@@ -11,6 +11,7 @@ import {
     USER_ID
 } from '@/lite/config-base';
 import { installLocalSocket } from '@/lite/local-socket';
+import { installProjectSync } from '@/lite/project';
 import { installRestShim } from '@/lite/rest-shim';
 
 // /editor/code/<projectId>
@@ -50,8 +51,7 @@ window.config = {
     url: {
         ...URL_BASE,
         launch: `${location.origin}/launch/`,
-        autocomplete: '',
-        relay: { http: '', ws: '' }
+        autocomplete: ''
     },
     sentry: { enabled: false },
     metrics: { env: 'lite', send: false },
@@ -64,3 +64,4 @@ document.title = title;
 
 installLocalSocket();
 installRestShim();
+installProjectSync('Code Editor');

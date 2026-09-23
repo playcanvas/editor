@@ -1,4 +1,6 @@
-import { MESSENGER_URL, REALTIME_URL } from './config-base';
+import { registerSW } from '@/common/service-worker';
+
+import { MESSENGER_URL, REALTIME_URL, RELAY_URL } from './config-base';
 import { connect } from './worker-client';
 
 // tells the worker this port speaks the messenger protocol rather than the realtime one
@@ -109,6 +111,8 @@ class LocalSocket extends EventTarget {
 
     #on: Record<string, Handler> = {};
 
+    #leave = () => this.close();
+
     /**
      * @param url - The url the caller asked for, which picks the protocol the worker speaks.
      */
@@ -122,6 +126,9 @@ class LocalSocket extends EventTarget {
             messengers++;
             this.#port.postMessage(MESSENGER_TAG);
         }
+        if (url === RELAY_URL) {
+            window.addEventListener('pagehide', this.#leave);
+        }
 
         this.#port.onmessage = (e: MessageEvent<string>) => {
             const dispatch = () => this.dispatchEvent(new MessageEvent('message', { data: e.data }));
@@ -133,14 +140,34 @@ class LocalSocket extends EventTarget {
             track(e.data, false);
         };
 
-        // open on a microtask so the caller's listeners are attached first
-        Promise.resolve().then(() => {
-            if (this.readyState !== LocalSocket.CONNECTING) {
-                return;
-            }
-            this.readyState = LocalSocket.OPEN;
-            this.dispatchEvent(new Event('open'));
-        });
+        // presence and chat load avatars through native img requests
+        const ready =
+            url === RELAY_URL
+                ? registerSW('/editor/scene/js/url-map.sw.js').then(({ error, swc }) => {
+                      if (error) {
+                          throw new Error(error);
+                      }
+                      if (!swc.controller) {
+                          return new Promise<void>((resolve) =>
+                              swc.addEventListener('controllerchange', () => resolve(), { once: true })
+                          );
+                      }
+                  })
+                : Promise.resolve();
+
+        // open asynchronously so the caller's listeners are attached first
+        ready
+            .then(() => {
+                if (this.readyState !== LocalSocket.CONNECTING) {
+                    return;
+                }
+                if (url === RELAY_URL) {
+                    this.#port.postMessage({ type: 'relay' });
+                }
+                this.readyState = LocalSocket.OPEN;
+                this.dispatchEvent(new Event('open'));
+            })
+            .catch((error: unknown) => this.dispatchEvent(new ErrorEvent('error', { error })));
     }
 
     #set(name: string, fn: Handler) {
@@ -210,20 +237,26 @@ class LocalSocket extends EventTarget {
         if (this.url === MESSENGER_URL) {
             messengers--;
         }
+        if (this.url === RELAY_URL) {
+            this.#port.postMessage({ type: 'relay:close' });
+            window.removeEventListener('pagehide', this.#leave);
+        }
         this.#port.close();
         this.dispatchEvent(new CloseEvent('close', { code, reason }));
     }
 }
 
 /**
- * Makes `new WebSocket()` return a LocalSocket for the realtime and messenger urls. Every other url
+ * Makes `new WebSocket()` return a LocalSocket for local service urls. Every other url
  * still builds a real socket, and the statics (`WebSocket.OPEN`, ...) stay those of the native class.
  */
 export const installLocalSocket = () => {
     globalThis.WebSocket = new Proxy(globalThis.WebSocket, {
         construct: (Native, args) => {
             const url = String(args[0]);
-            return url === REALTIME_URL || url === MESSENGER_URL ? new LocalSocket(url) : new Native(args[0], args[1]);
+            return url === REALTIME_URL || url === MESSENGER_URL || url === RELAY_URL
+                ? new LocalSocket(url)
+                : new Native(args[0], args[1]);
         }
     });
 };
