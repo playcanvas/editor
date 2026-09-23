@@ -1,3 +1,4 @@
+import { assetLoaded } from './local-socket';
 import type { RestReply } from './worker-client';
 import { restRequest } from './worker-client';
 
@@ -8,6 +9,23 @@ const CONTENT_TYPE = 'content-type';
 const isApi = (url: string) => url.startsWith('/api/') || url.startsWith(`${location.origin}/api/`);
 
 const path = (url: string) => (url.startsWith('/') ? url : url.slice(location.origin.length));
+
+/**
+ * Routes a REST call to the lite backend. A created asset is only handed back once this page has
+ * loaded it, as hosted, where the reply trails the `asset.new` message.
+ *
+ * @param method - The HTTP method.
+ * @param url - The request path.
+ * @param body - The serialized body.
+ * @returns The reply.
+ */
+const request = async (method: string, url: string, body: unknown) => {
+    const reply = await restRequest(method, url, body);
+    if (method === 'POST' && /^\/api\/assets(\?|$)/.test(url) && reply.status === 201) {
+        await assetLoaded(String((reply.body as { id: number }).id));
+    }
+    return reply;
+};
 
 /**
  * Turns a request body into something structured-cloneable. `FormData` becomes a plain field map
@@ -40,7 +58,7 @@ const text = (reply: RestReply | null) => {
 };
 
 /**
- * An XHR that answers `/api/*` from the demo backend and passes everything else to the real
+ * An XHR that answers `/api/*` from the lite backend and passes everything else to the real
  * implementation. `status`, `responseText` and friends are accessors on XMLHttpRequest.prototype,
  * so shadowing them here is enough for `src/editor-api/ajax.ts` and the engine's `Http` to read
  * our reply.
@@ -111,7 +129,7 @@ class ApiXhr extends XMLHttpRequest {
             return;
         }
         serialize(body)
-            .then((data) => restRequest(this.#method, this.#url, data))
+            .then((data) => request(this.#method, this.#url, data))
             .then((reply) => {
                 this.#reply = reply;
                 this.#state = XMLHttpRequest.DONE;
@@ -180,7 +198,7 @@ class ApiXhr extends XMLHttpRequest {
 }
 
 /**
- * Routes every `/api/*` request through the demo backend. Nothing under `/api` may reach the
+ * Routes every `/api/*` request through the lite backend. Nothing under `/api` may reach the
  * network, since the static server would answer it with html.
  */
 export const installRestShim = () => {
@@ -193,7 +211,7 @@ export const installRestShim = () => {
         }
         const method = init?.method ?? req?.method ?? 'GET';
         const body = await serialize(init?.body ?? (req ? await req.text() : null));
-        const { status, body: data, type } = await restRequest(method, path(url), body);
+        const { status, body: data, type } = await request(method, path(url), body);
         return new Response(data instanceof ArrayBuffer ? data : JSON.stringify(data), {
             status,
             headers: { 'Content-Type': type ?? JSON_TYPE }
@@ -201,4 +219,16 @@ export const installRestShim = () => {
     };
 
     globalThis.XMLHttpRequest = ApiXhr;
+
+    // native loads under /api (module imports, `<script src>`) reach `api.sw.ts` instead, which
+    // relays them here
+    navigator.serviceWorker?.addEventListener('message', async (e: MessageEvent) => {
+        if (e.data?.type !== 'lite-fetch') {
+            return;
+        }
+        const res = await globalThis.fetch(e.data.url);
+        const body = await res.arrayBuffer();
+        e.ports[0].postMessage({ status: res.status, body, type: res.headers.get(CONTENT_TYPE) }, [body]);
+    });
+    navigator.serviceWorker?.startMessages();
 };

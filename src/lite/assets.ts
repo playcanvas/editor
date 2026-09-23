@@ -48,6 +48,10 @@ const MIME: Record<string, string> = {
 
 const SCRIPT_DATA = { order: 100, scripts: {}, lastParsedHash: '0' };
 
+// the asset types the code editor opens, each backed by a `documents` doc holding its file as text.
+// mirrors the collab server's `documents.ts`
+const TEXT_TYPES = new Set(['css', 'html', 'json', 'script', 'shader', 'text']);
+
 // the js type a declared attribute default must have to be usable, and the value used when it
 // hasn't one. both mirror `ATTR_DECL_TO_JS_TYPE` / `ATTR_TYPE_TO_DEFAULT` in the monorepo's
 // `script-attrs/script-attr-utils.js`, including the types missing from either map
@@ -130,6 +134,9 @@ export type ParseResult = { scripts: Record<string, ParsedScript>; loading: bool
 
 const assets = new Map<number, Entry>();
 
+// settles once an asset's `documents` doc exists
+const documents = new Map<number, Promise<void>>();
+
 let next = FIRST_ID;
 let conn: Conn;
 let broadcast: (name: string, data: unknown) => void;
@@ -195,6 +202,17 @@ const render = (id: number) => {
 };
 
 const submit = (id: number, op: object[]) => wait((cb) => assets.get(id).doc.submitOp(op, {}, cb));
+
+// the collab server stores documents with LF line endings
+const textOf = (part?: Part) => (part ? new TextDecoder().decode(part.bytes) : '').replace(/\r\n?/g, '\n');
+
+// a document's latest snapshot, since pages submit ops on their own connections
+const fetchDocument = async (id: number) => {
+    await documents.get(id);
+    const doc = conn.get('documents', `${id}`);
+    await wait((cb) => doc.fetch(cb));
+    return doc;
+};
 
 /**
  * Gives the asset store the connection it creates and mutates documents on, plus the channel it
@@ -324,6 +342,67 @@ export const assetFile = (id: number): RestReply => {
 };
 
 /**
+ * Serves an asset's bytes by its virtual path, the folder names then the filename, as launch
+ * builds them in `assets-sync.ts`.
+ *
+ * @param path - The url-encoded path under `/api/assets/files/`.
+ * @returns The file bytes.
+ */
+export const assetFileByPath = (path: string): RestReply => {
+    const names = path.split('/').map(decodeURIComponent);
+    const filename = names.pop();
+    const match = [...assets].find(
+        ([, { doc, part }]) =>
+            part?.filename === filename &&
+            (doc.data.path as number[]).map((id) => assets.get(id)?.doc.data.name).join('/') === names.join('/')
+    );
+    return match ? assetFile(match[0]) : NOT_FOUND;
+};
+
+/**
+ * Creates a text asset's `documents` doc from its file the first time a page fetches or subscribes
+ * to it, as the collab server's `documents.getOrLoad` does. Other ids are left alone.
+ *
+ * @param id - The asset id, which is also the document id.
+ * @returns Settles once the document exists.
+ */
+export const documentLoad = (id: number) => {
+    const entry = assets.get(id);
+    if (!documents.has(id) && entry && TEXT_TYPES.has(entry.doc.data.type)) {
+        const doc = conn.get('documents', `${id}`);
+        const created = wait((cb) => doc.create(textOf(entry.part), 'text', cb));
+
+        // let a later request retry
+        created.catch(() => documents.delete(id));
+        documents.set(id, created);
+    }
+    return documents.get(id);
+};
+
+/**
+ * Writes a document back to its asset's file, standing in for the `document-save` pipeline job:
+ * the bytes are replaced and the asset's `file` gets the new size and hash.
+ *
+ * @param id - The asset id.
+ */
+export const documentSave = async (id: number) => {
+    const entry = assets.get(id);
+    if (!entry || !documents.has(id)) {
+        throw new Error('document not open');
+    }
+
+    const doc = await fetchDocument(id);
+    const bytes = new TextEncoder().encode(doc.data as string).buffer;
+    const d = entry.doc.data;
+    const filename = entry.part?.filename ?? d.name;
+
+    entry.part = { filename, type: entry.part?.type ?? MIME[extension(filename)] ?? 'text/plain', bytes };
+    await submit(id, [
+        { p: ['file'], oi: { filename, size: bytes.byteLength, hash: await digest(bytes) }, od: d.file }
+    ]);
+};
+
+/**
  * Applies a `PUT /api/assets/:id` form: rename (which also renames the file), reparent, and file
  * replacement. Everything lands as sharedb ops, so every page sees it.
  *
@@ -371,6 +450,17 @@ export const assetUpdate = async (id: number, form: Form): Promise<RestReply> =>
 
     if (ops.length) {
         await submit(id, ops);
+    }
+
+    // an open document follows its file, as the upload job's `updateScriptDocument` does
+    if (file && documents.has(id)) {
+        const doc = await fetchDocument(id);
+        const old = doc.data as string;
+        const text = textOf(entry.part);
+        if (old !== text) {
+            const op = [...(old ? [{ d: old.length }] : []), ...(text ? [text] : [])];
+            await wait((cb) => doc.submitOp(op, {}, cb));
+        }
     }
 
     return { status: 200, body: render(id) };
@@ -422,7 +512,7 @@ const convertAttr = (attr: ParsedAttr): StoredAttr => ({
  * Stores a parse result on a script asset, standing in for the `handle_parsed_script` pipeline job:
  * parsed classes replace the stored ones, classes gone from the file are dropped, and `loading`
  * follows the result. Reconciling the entities that already run the script, which the hosted job
- * also does from here, has no demo equivalent; `entityScriptDefaults` only covers the entity a
+ * also does from here, has no lite equivalent; `entityScriptDefaults` only covers the entity a
  * script was just added to.
  *
  * @param id - The script asset id.
@@ -596,7 +686,7 @@ export const entityScriptDefaults = async (sceneId: string, name: string, entIds
     const script = [...assets.values()].map(({ doc }) => doc.data.data?.scripts?.[name]).find(Boolean) as StoredScript;
 
     if (!script) {
-        return `demo pipeline: script '${name}' has not been parsed`;
+        return `lite pipeline: script '${name}' has not been parsed`;
     }
 
     const doc = conn.get('scenes', sceneId);

@@ -3,7 +3,7 @@ import type { Button, Container } from '@playcanvas/pcui';
 import type { TooltipHandle } from '@/common/tooltips';
 import { config } from '@/editor/config';
 
-const MSG = 'Not available in demo';
+const MSG = 'Not available in lite mode';
 
 // pickers backed entirely by hosted REST services. `picker:project` itself stays: it is the shell the
 // scene picker lives in, so its hosted-only menus are hidden instead
@@ -66,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () =>
             store.hidden = true;
         }
 
-        // hosted renders `v<version>` and opens the matching release notes; the demo has no release,
+        // hosted renders `v<version>` and opens the matching release notes; lite mode has no release,
         // so drop the `v` and swap the button for a real link to the repo, keeping its styling
         const badge = document.querySelector<HTMLElement>(VERSION_BTN);
         if (badge) {

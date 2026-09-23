@@ -50,32 +50,32 @@ const STATIC_ASSETS = [
     { src: 'node_modules/@playcanvas/attribute-parser/dist/libs.d.ts', dest: 'dist/types/libs.d.ts' }
 ];
 
-// page entries, and the backendless variants swapped in for `--mode demo`
-const DEMO_ENTRIES = {
-    'src/editor/index.ts': 'src/editor/index-demo.ts',
-    'src/launch/index.ts': 'src/launch/index-demo.ts',
-    'src/code-editor/index.ts': 'src/code-editor/index-demo.ts'
+// page entries, and the backendless variants swapped in for `--mode lite`
+const LITE_ENTRIES = {
+    'src/editor/index.ts': 'src/editor/index-lite.ts',
+    'src/launch/index.ts': 'src/launch/index-lite.ts',
+    'src/code-editor/index.ts': 'src/code-editor/index-lite.ts'
 };
 
-// the demo shells, plus the launch page's canvas bootstrap, vendored from the monorepo
-const DEMO_ASSETS = [
+// the lite shells, plus the launch page's canvas bootstrap, vendored from the monorepo
+const LITE_ASSETS = [
     { src: 'static/index.html', dest: 'dist/index.html' },
     { src: 'static/launch.html', dest: 'dist/launch.html' },
     { src: 'static/code-editor.html', dest: 'dist/code-editor.html' },
     { src: 'static/js/pc-bootstrap.js', dest: 'dist/js/pc-bootstrap.js' }
 ];
 
-// which shell answers each hosted route, since the demo has no server to render them
+// which shell answers each hosted route, since lite mode has no server to render them
 /** @type {[RegExp, string][]} */
-const DEMO_SHELLS = [
+const LITE_SHELLS = [
     [/^\/editor\/code\//, '/code-editor.html'],
     [/^\/editor\/(scene|project)\//, '/index.html'],
     [/^\/launch\//, '/launch.html']
 ];
 
 // `assets-mapping.ts` registers the service worker at its hosted path and claims the root scope
-const DEMO_SW_ROUTE = '/editor/scene/js/url-map.sw.js';
-const DEMO_SW_FILE = '/js/url-map.sw.js';
+const LITE_SW_ROUTE = '/editor/scene/js/url-map.sw.js';
+const LITE_SW_FILE = '/js/lite-api.sw.js';
 
 const STUBBED_NODE_MODULES = ['worker_threads', 'path', 'fs'];
 // the font-generate worker bundles msdfgen-wasm, whose node-only branches pull these in
@@ -331,7 +331,7 @@ const shared = {
     tsconfig: 'tsconfig.json',
     define: {
         'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'development'),
-        __DEMO__: 'false'
+        __LITE__: 'false'
     },
     logLevel: 'warning'
 };
@@ -431,27 +431,34 @@ const configs = [
 ];
 
 /**
- * Retargets the build for demo mode: the editor and launch pages bundle their backendless entries,
- * `__DEMO__` flips to true so esbuild drops the socket branches, and the demo backend SharedWorker
+ * Retargets the build for lite mode: the editor and launch pages bundle their backendless entries,
+ * `__LITE__` flips to true so esbuild drops the socket branches, and the lite backend SharedWorker
  * is added. Every other target is untouched.
  *
  * @param {BuildOptions[]} targets - The esbuild configs.
  * @returns {BuildOptions[]} The retargeted configs.
  */
-const withDemo = (targets) => [
+const withLite = (targets) => [
     ...targets.map((config) => ({
         ...config,
-        entryPoints: [DEMO_ENTRIES[config.entryPoints[0]] ?? config.entryPoints[0]],
-        define: { ...config.define, __DEMO__: 'true' }
+        entryPoints: [LITE_ENTRIES[config.entryPoints[0]] ?? config.entryPoints[0]],
+        define: { ...config.define, __LITE__: 'true' }
     })),
     {
         ...shared,
         // sharedb's server needs the node `stream` and `util` polyfills, same as the page bundles
-        entryPoints: ['src/demo/backend.worker.ts'],
-        outfile: 'dist/js/demo-backend.worker.js',
+        entryPoints: ['src/lite/backend.worker.ts'],
+        outfile: 'dist/js/lite-backend.worker.js',
         format: /** @type {const} */ ('esm'),
         plugins: [stubNodeBuiltins, polyfillNode()],
-        define: { ...shared.define, __DEMO__: 'true' }
+        define: { ...shared.define, __LITE__: 'true' }
+    },
+    {
+        ...shared,
+        entryPoints: ['src/lite/api.sw.ts'],
+        outfile: 'dist/js/lite-api.sw.js',
+        format: /** @type {const} */ ('esm'),
+        plugins: [stubNodeBuiltins]
     }
 ];
 
@@ -484,11 +491,11 @@ const virtualEmptyPlugin = () => ({
  * runs one-shot builds; in watch mode it starts esbuild's incremental
  * file watchers for fast rebuilds.
  *
- * @param {boolean} demo - Whether to build the backendless demo editor.
+ * @param {boolean} lite - Whether to build the backendless lite editor.
  * @returns {Plugin} The esbuild bundle plugin.
  */
-const esbuildBundlePlugin = (demo) => {
-    const targets = demo ? withDemo(configs) : configs;
+const esbuildBundlePlugin = (lite) => {
+    const targets = lite ? withLite(configs) : configs;
     let isWatch = false;
     const contexts = [];
     /** @type {fs.FSWatcher | null} */
@@ -509,7 +516,7 @@ const esbuildBundlePlugin = (demo) => {
                 return;
             }
 
-            copy(demo ? [...STATIC_ASSETS, ...DEMO_ASSETS] : STATIC_ASSETS);
+            copy(lite ? [...STATIC_ASSETS, ...LITE_ASSETS] : STATIC_ASSETS);
 
             const t0 = performance.now();
 
@@ -624,31 +631,31 @@ const esbuildBundlePlugin = (demo) => {
 };
 
 /**
- * Routes the hosted url shapes to the demo shells on the preview server, standing in for the
+ * Routes the hosted url shapes to the lite shells on the preview server, standing in for the
  * backend's template rendering. Runs before vite's own spa fallback, and leaves `/api/*` and any
  * request for a real file alone so they 404 rather than answering with html.
  *
- * @param {boolean} demo - Whether the demo shells are being served.
+ * @param {boolean} lite - Whether the lite shells are being served.
  * @returns {Plugin} The routing plugin.
  */
-const demoRoutingPlugin = (demo) => ({
-    name: 'demo-routing',
+const liteRoutingPlugin = (lite) => ({
+    name: 'lite-routing',
     configurePreviewServer(server) {
-        if (!demo) {
+        if (!lite) {
             return;
         }
         server.middlewares.use((req, res, next) => {
             const [pathname] = (req.url || '').split('?');
 
-            if (pathname === DEMO_SW_ROUTE) {
-                req.url = DEMO_SW_FILE;
+            if (pathname === LITE_SW_ROUTE) {
+                req.url = LITE_SW_FILE;
                 res.setHeader('Service-Worker-Allowed', '/');
                 next();
                 return;
             }
 
             // vite's spa fallback would answer a navigation to /api/* with index.html, and the
-            // demo's rest shim expects anything that escapes it to fail, not to parse as json
+            // lite rest shim expects anything that escapes it to fail, not to parse as json
             if (pathname.startsWith('/api/')) {
                 res.statusCode = 404;
                 res.end();
@@ -661,7 +668,7 @@ const demoRoutingPlugin = (demo) => ({
                 return;
             }
 
-            const shell = DEMO_SHELLS.find(([re]) => re.test(pathname));
+            const shell = LITE_SHELLS.find(([re]) => re.test(pathname));
             if (shell) {
                 req.url = shell[1];
             }
@@ -696,5 +703,5 @@ export default defineConfig(({ mode }) => ({
         strictPort: true,
         cors: true
     },
-    plugins: [virtualEmptyPlugin(), esbuildBundlePlugin(mode === 'demo'), demoRoutingPlugin(mode === 'demo')]
+    plugins: [virtualEmptyPlugin(), esbuildBundlePlugin(mode === 'lite'), liteRoutingPlugin(mode === 'lite')]
 }));

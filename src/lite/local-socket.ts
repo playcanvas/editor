@@ -6,8 +6,88 @@ const MESSENGER_TAG = { type: 'messenger' };
 
 type Handler = ((e: any) => void) | null;
 
+// the frame prefix `broadcast()` gives a new asset announcement
+const ASSET_NEW = '{"name":"asset.new"';
+
+// open messenger sockets; without one no `asset.new` ever arrives
+let messengers = 0;
+
+// asset subscriptions sent while an `asset.new` is dispatched, or null outside one
+let started: Promise<void>[] | null = null;
+
+// resolvers of those subscriptions, keyed by asset doc id, until their reply is dispatched
+const subscribing = new Map<string, () => void>();
+
+// the subscriptions each `asset.new` started, keyed by asset id
+const announced = new Map<string, Promise<unknown>>();
+
+// `assetLoaded` callers still waiting for an `asset.new`
+const awaiting = new Map<string, () => void>();
+
 /**
- * A `WebSocket`-compatible socket over a MessagePort to the demo backend's SharedWorker. The wire
+ * Tracks the asset subscriptions a realtime frame starts or finishes, so `assetLoaded` knows when
+ * the page has loaded an announced asset.
+ *
+ * @param data - A realtime frame.
+ * @param sent - Whether the page sent it.
+ */
+const track = (data: string, sent: boolean) => {
+    if (!(sent ? started : subscribing.size) || !data.includes('"c":"assets"')) {
+        return;
+    }
+    const { a, d } = JSON.parse(data) as { a: string; d: string };
+    if (a !== 's') {
+        return;
+    }
+    if (sent) {
+        started.push(new Promise((resolve) => subscribing.set(d, resolve)));
+    } else {
+        subscribing.get(d)?.();
+        subscribing.delete(d);
+    }
+};
+
+/**
+ * Dispatches a messenger frame, recording the asset subscriptions an `asset.new` starts.
+ *
+ * @param data - The messenger frame.
+ * @param dispatch - Delivers it to the page.
+ */
+const announce = (data: string, dispatch: () => void) => {
+    if (!data.startsWith(ASSET_NEW)) {
+        dispatch();
+        return;
+    }
+    const id = String((JSON.parse(data) as { data: { asset: { id: string } } }).data.asset.id);
+    started = [];
+    dispatch();
+    announced.set(id, Promise.all(started));
+    started = null;
+    awaiting.get(id)?.();
+};
+
+/**
+ * Settles once this page has handled the `asset.new` for an asset and loaded every subscription it
+ * started. Hosted, the create reply trails that message by the file upload, so a page's own asset
+ * list is ready by the time the creator's callback reads it.
+ *
+ * @param id - The asset id.
+ * @returns Settles when the asset is loaded, at once on a page without a messenger.
+ */
+export const assetLoaded = async (id: string) => {
+    if (!messengers) {
+        return;
+    }
+    if (!announced.has(id)) {
+        await new Promise<void>((resolve) => awaiting.set(id, resolve));
+        awaiting.delete(id);
+    }
+    await announced.get(id);
+    announced.delete(id);
+};
+
+/**
+ * A `WebSocket`-compatible socket over a MessagePort to the lite backend's SharedWorker. The wire
  * protocol is the realtime server's, so page code runs unchanged. `on*` are backed by real
  * listeners, because editor-api uses `addEventListener` while the sharedb client and the launch
  * page assign `onmessage`, and both must see every event.
@@ -37,12 +117,20 @@ class LocalSocket extends EventTarget {
 
         this.url = url;
 
-        if (url === MESSENGER_URL) {
+        const messenger = url === MESSENGER_URL;
+        if (messenger) {
+            messengers++;
             this.#port.postMessage(MESSENGER_TAG);
         }
 
         this.#port.onmessage = (e: MessageEvent<string>) => {
-            this.dispatchEvent(new MessageEvent('message', { data: e.data }));
+            const dispatch = () => this.dispatchEvent(new MessageEvent('message', { data: e.data }));
+            if (messenger) {
+                announce(e.data, dispatch);
+                return;
+            }
+            dispatch();
+            track(e.data, false);
         };
 
         // open on a microtask so the caller's listeners are attached first
@@ -103,6 +191,9 @@ class LocalSocket extends EventTarget {
      */
     send(data: string) {
         if (this.readyState === LocalSocket.OPEN) {
+            if (this.url === REALTIME_URL) {
+                track(data, true);
+            }
             this.#port.postMessage(data);
         }
     }
@@ -116,6 +207,9 @@ class LocalSocket extends EventTarget {
             return;
         }
         this.readyState = LocalSocket.CLOSED;
+        if (this.url === MESSENGER_URL) {
+            messengers--;
+        }
         this.#port.close();
         this.dispatchEvent(new CloseEvent('close', { code, reason }));
     }

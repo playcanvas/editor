@@ -5,11 +5,11 @@ import SCHEMA from '@/json/editor-schema.json';
 export const PROJECT_ID = 1;
 export const USER_ID = 1;
 export const USERNAME = 'local';
-export const BRANCH_ID = 'demo';
+export const BRANCH_ID = 'lite';
 export const SCENE_ID = '1';
 export const SCENE_UNIQUE_ID = '1';
 export const SCENE_NAME = 'Untitled';
-export const PROJECT_NAME = 'Demo';
+export const PROJECT_NAME = 'Lite';
 export const PROJECT_SETTINGS_ID = `project_${PROJECT_ID}`;
 export const USER_SETTINGS_ID = `user_${USER_ID}`;
 export const PROJECT_USER_SETTINGS_ID = `project_${PROJECT_ID}_${USER_ID}`;
@@ -43,7 +43,7 @@ export const PROJECT_SETTINGS = {
     useGamepads: false
 };
 
-// the url block every demo page shares. frontend is root-absolute, not './': `scenes-load.ts`
+// the url block every lite page shares. frontend is root-absolute, not './': `scenes-load.ts`
 // pushStates to /editor/scene/<id>, which would otherwise repoint every worker and wasm url
 export const URL_BASE = {
     api: '/api',

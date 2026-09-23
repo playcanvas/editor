@@ -1,3 +1,4 @@
+import type { CodeEditorConfig } from '@/editor-api';
 import {
     BRANCH_ID,
     PROJECT_ID,
@@ -8,10 +9,9 @@ import {
     URL_BASE,
     USERNAME,
     USER_ID
-} from '@/demo/config-base';
-import { installLocalSocket } from '@/demo/local-socket';
-import { installRestShim } from '@/demo/rest-shim';
-import type { CodeEditorConfig } from '@/editor-api';
+} from '@/lite/config-base';
+import { installLocalSocket } from '@/lite/local-socket';
+import { installRestShim } from '@/lite/rest-shim';
 
 // /editor/code/<projectId>
 const projectId = parseInt(location.pathname.split('/').filter(Boolean)[2], 10) || PROJECT_ID;
@@ -54,7 +54,7 @@ window.config = {
         relay: { http: '', ws: '' }
     },
     sentry: { enabled: false },
-    metrics: { env: 'demo', send: false },
+    metrics: { env: 'lite', send: false },
     oneTrustDomainKey: '',
     schema: SCHEMA as CodeEditorConfig['schema']
 } satisfies CodeEditorConfig;

@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title>Demo | Launch</title>
+    <base href="/api/assets/files/" />
+    <title>Lite | Launch</title>
 
     <meta name='robots' content='noindex' />
     <meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover' />
@@ -14,12 +15,39 @@
     <style></style>
 </head>
 <body>
-    <!-- launch.js externalises playcanvas to window.pc, so the engine has to come first -->
-    <script src='https://code.playcanvas.com/playcanvas-2.22.3.min.js'></script>
+    <!-- the esm launch template, which hosted serves once a project has an esm script. it runs
+         classic scripts too, and lite can't tell which a project needs before the page loads -->
+    <script type="importmap">
+        { "imports": { "playcanvas": "https://code.playcanvas.com/playcanvas-2.22.3.min.mjs" } }
+    </script>
 
-    <script src='/js/pc-bootstrap.js'></script>
+    <script type="module">
+        import * as pc from 'playcanvas';
 
-    <!-- config is set by src/launch/demo/bootstrap.ts, not injected by a server -->
-    <script src='/js/launch.js'></script>
+        // ES Modules do not allow mutating imports.
+        // This provides a readable global `pc` which errors if the `pc` is mutated directly
+
+        let hasWarned = false;
+        window.pc = new Proxy(pc, {
+            get(target, prop, receiver) {
+                return Reflect.get(target, prop, receiver);
+            },
+            set(target, prop, value, receiver) {
+                if (!hasWarned) {
+                    console.error(`\n` +
+                    `Writing to the "pc" global is not supported in projects containing ESM Scripts.\n` +
+                    `To fix this, remove the assignment and import directly from 'playcanvas' wherever you need to reference "pc".\n`
+                    );
+                }
+                hasWarned = true;
+                return false;
+            }
+        });
+    </script>
+
+    <script type='module' src='/js/pc-bootstrap.js'></script>
+
+    <!-- config is set by src/launch/lite/bootstrap.ts, not injected by a server -->
+    <script type='module' src='/js/launch.js'></script>
 </body>
 </html>

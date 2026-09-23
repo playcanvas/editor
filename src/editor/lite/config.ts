@@ -1,3 +1,4 @@
+import type { EditorConfig } from '@/editor-api';
 import {
     BRANCH_ID,
     ENGINE_VERSIONS,
@@ -11,10 +12,9 @@ import {
     URL_BASE,
     USERNAME,
     USER_ID
-} from '@/demo/config-base';
-import type { EditorConfig } from '@/editor-api';
+} from '@/lite/config-base';
 
-// every intro guide is marked seen: the tour points at toolbar entries the demo hides, and
+// every intro guide is marked seen: the tour points at toolbar entries lite mode hides, and
 // `guide-intro.ts` persists a dismissal over REST. note `store` is forced on when falsy, so it
 // has to be truthy here or its highlighter shows on its own
 const TIPS = {
@@ -34,7 +34,7 @@ const TIPS = {
 const settings = { ...PROJECT_SETTINGS, id: PROJECT_SETTINGS_ID } as unknown as EditorConfig['project']['settings'];
 
 export const DEFAULT_CONFIG: EditorConfig = {
-    version: 'demo',
+    version: 'lite',
     self: {
         id: USER_ID,
         username: USERNAME,
@@ -88,7 +88,7 @@ export const DEFAULT_CONFIG: EditorConfig = {
     },
     engineVersions: ENGINE_VERSIONS,
     sentry: { enabled: false },
-    metrics: { env: 'demo', send: false },
+    metrics: { env: 'lite', send: false },
     oneTrustDomainKey: '',
     schema: SCHEMA as EditorConfig['schema'],
     wasmModules: []

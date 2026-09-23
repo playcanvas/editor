@@ -1,3 +1,4 @@
+import { type as text } from 'ot-text';
 import ShareDB from 'sharedb';
 import StreamSocket from 'sharedb/lib/stream-socket';
 
@@ -6,11 +7,14 @@ import {
     assetCreate,
     assetDelete,
     assetFile,
+    assetFileByPath,
     assetGet,
     assetList,
     assetMove,
     assetScriptAttrs,
     assetUpdate,
+    documentLoad,
+    documentSave,
     entityScriptDefaults,
     initAssets
 } from './assets';
@@ -36,7 +40,7 @@ type RestRequest = { type: 'rest'; id: number; method: string; url: string; body
 // tags a port as the messenger's; every later string on it is a messenger frame, not a sharedb one
 type MessengerTag = { type: 'messenger' };
 
-const NOT_FOUND: Reply = { status: 404, body: { error: 'not available in demo' } };
+const NOT_FOUND: Reply = { status: 404, body: { error: 'not available in lite mode' } };
 
 const ok = (body: unknown): Reply => ({ status: 200, body });
 
@@ -111,11 +115,13 @@ const ROUTES: [RegExp, Handler][] = [
     [/^\/api\/projects\/\d+(\?|$)/, () => ok(project)],
     [/^\/api\/scenes\/\d+/, () => ok(scene)],
     [/^\/api\/users\/\d+/, () => ok(user)],
-    // the asset inspector reads this on every link() to label a store asset's license. no demo asset
+    // the asset inspector reads this on every link() to label a store asset's license. no lite asset
     // comes from the store, so the empty list hosted returns for no licenses is the whole answer
     [/^\/api\/store\/licenses/, () => ok({ result: [] })],
     // the launch page's asset urls carry the id in the query, the editor's in the path
     [/^\/api\/assets\/files\/.*[?&]id=(\d+)/, (req, m) => assetFile(Number(m[1]))],
+    // a module import has only the virtual path, which hosted `url-map.sw.ts` maps back to the id
+    [/^\/api\/assets\/files\/([^?]+)/, (req, m) => assetFileByPath(m[1])],
     [/^\/api\/assets\/(\d+)\/file\//, (req, m) => assetFile(Number(m[1]))],
     [/^\/api\/assets\/(\d+)(\?|$)/, (req, m) => assetGet(Number(m[1]))],
     [/^POST \/api\/assets(\?|$)/, (req) => assetCreate(form(req.body))],
@@ -130,7 +136,20 @@ const route = (req: RestRequest) => {
     return row ? row[1](req, target.match(row[0])) : NOT_FOUND;
 };
 
+// the code editor's `documents` are plain text
+ShareDB.types.register(text);
+
 const backend = new ShareDB({ db: new ShareDB.MemoryDB() });
+
+// a text asset's document only exists once a page asks for it, as on the collab server
+backend.use('receive', (ctx, next) => {
+    const { a, c, d } = ctx.data;
+    if ((a === 's' || a === 'f') && c === 'documents') {
+        Promise.resolve(documentLoad(Number(d))).then(() => next(), next);
+        return;
+    }
+    next();
+});
 
 /**
  * Creates the documents the editor expects to find. Runs on its own connection so the pages' own
@@ -295,16 +314,29 @@ const attach = (port: MessagePort) => {
         }
 
         if (msg.startsWith('fs{')) {
-            fs(msg.slice(2)).catch((err: unknown) => console.error('demo fs failed', err));
+            fs(msg.slice(2)).catch((err: unknown) => console.error('lite fs failed', err));
             return;
         }
 
         if (msg.startsWith('pipeline{')) {
-            pipeline(msg.slice(8)).catch((err: unknown) => console.error('demo pipeline failed', err));
+            pipeline(msg.slice(8)).catch((err: unknown) => console.error('lite pipeline failed', err));
             return;
         }
 
-        // the remaining app messages (selection:, cubemap:clear:, doc:save:, ...) have no
+        // answered to the saving page only, as the collab server does
+        if (msg.startsWith('doc:save:')) {
+            const id = parseInt(msg.slice('doc:save:'.length), 10);
+            documentSave(id).then(
+                () => port.postMessage(`doc:save:success:${id}`),
+                (err: unknown) => {
+                    console.error('lite save failed', err);
+                    port.postMessage(`doc:save:error:${id}`);
+                }
+            );
+            return;
+        }
+
+        // the remaining app messages (selection:, cubemap:clear:, ...) have no
         // relay to carry them, and are not sharedb's to parse
         if (msg.startsWith('{')) {
             socket.send(msg);
@@ -314,5 +346,5 @@ const attach = (port: MessagePort) => {
 
 (self as unknown as SharedWorkerGlobalScope).onconnect = (e) => {
     const [port] = e.ports;
-    seeded.then(() => attach(port)).catch((err: unknown) => console.error('demo seed failed', err));
+    seeded.then(() => attach(port)).catch((err: unknown) => console.error('lite seed failed', err));
 };

@@ -17,7 +17,7 @@
     - **Projects** — `src/projects/index.ts` → `projects.js` (project/scene selection)
     - **Code Editor** — `src/code-editor/index.ts` → `code-editor.js` (Monaco)
     - **Launch** — `src/launch/index.ts` → `launch.js` (app preview)
-    - **Demo** — `src/editor/index-demo.ts` → `editor.js` and `src/launch/index-demo.ts` → `launch.js` (`--mode demo`: no backend; a ShareDB `Backend` plus a small REST router run in the `demo-backend.worker.js` SharedWorker, shared by all demo pages; `static/index.html` and `static/launch.html` shells, routed by `static/serve.json`)
+    - **Lite** — `src/editor/index-lite.ts` → `editor.js` and `src/launch/index-lite.ts` → `launch.js` (`--mode lite`: no backend; a ShareDB `Backend` plus a small REST router run in the `lite-backend.worker.js` SharedWorker, shared by all lite pages; `static/index.html` and `static/launch.html` shells, routed by `static/serve.json`)
 - Shared import list: the editor and launch entries are thin wrappers over `index-core.ts` in their own directory, which holds every side-effect import
 
 ## Architecture

@@ -198,8 +198,8 @@ editor.on('load', () => {
     }
 
     // log frontend usage
-    if (__DEMO__) {
-        editor.call('console:log', 'Running in demo mode');
+    if (__LITE__) {
+        editor.call('console:log', 'Running in lite mode');
     } else if (!config.url.frontend.startsWith('/editor/scene')) {
         editor.call('console:log', 'Using local frontend');
     }

@@ -26,9 +26,9 @@
     "main": "js/editor/index.js",
     "scripts": {
         "build": "cross-env NODE_ENV=production vite build",
-        "build:demo": "cross-env NODE_ENV=production vite build --mode demo",
+        "build:lite": "cross-env NODE_ENV=production vite build --mode lite",
         "dev": "concurrently --kill-others \"cross-env NODE_ENV=development vite build --watch\" \"vite preview\"",
-        "dev:demo": "concurrently --kill-others \"cross-env NODE_ENV=development vite build --watch --mode demo\" \"vite preview --mode demo\"",
+        "dev:lite": "concurrently --kill-others \"cross-env NODE_ENV=development vite build --watch --mode lite\" \"vite preview --mode lite\"",
         "fmt": "prettier --check .",
         "fmt:fix": "prettier --write .",
         "lint": "stylelint sass && eslint",

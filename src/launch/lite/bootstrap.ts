@@ -1,3 +1,4 @@
+import type { LaunchConfig } from '@/editor-api';
 import {
     BRANCH_ID,
     ENGINE_VERSIONS,
@@ -11,10 +12,9 @@ import {
     URL_BASE,
     USERNAME,
     USER_ID
-} from '@/demo/config-base';
-import { installLocalSocket } from '@/demo/local-socket';
-import { installRestShim } from '@/demo/rest-shim';
-import type { LaunchConfig } from '@/editor-api';
+} from '@/lite/config-base';
+import { installLocalSocket } from '@/lite/local-socket';
+import { installRestShim } from '@/lite/rest-shim';
 
 // /launch/<sceneId>
 const sceneId = location.pathname.split('/').filter(Boolean)[1] ?? '';
@@ -37,13 +37,13 @@ window.config = {
         hasReadAccess: true,
         settings
     },
-    // the demo backend holds one scene, so the path only decides what the tab calls itself
+    // the lite backend holds one scene, so the path only decides what the tab calls itself
     scene: { id: sceneId, uniqueId: SCENE_UNIQUE_ID },
     scenes: [{ name: SCENE_NAME, url: `${location.origin}/launch/${sceneId}` }],
     url: {
         ...URL_BASE,
         engineExtras: '',
-        // 3d physics needs an ammo build to point at, which the demo has no way to serve
+        // 3d physics needs an ammo build to point at, which lite mode has no way to serve
         physics: '',
         webvr: '',
         scriptsBeforeEngine: [],
@@ -51,7 +51,7 @@ window.config = {
     },
     importMap: '',
     sentry: { enabled: false },
-    metrics: { env: 'demo', send: false },
+    metrics: { env: 'lite', send: false },
     oneTrustDomainKey: '',
     schema: SCHEMA as LaunchConfig['schema'],
     engineVersions: ENGINE_VERSIONS,

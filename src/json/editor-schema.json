@@ -1,5 +1,5 @@
 {
-  "_source": "66c34aec7",
+  "_source": "ee04800e8",
   "version": 1,
   "documents": {
     "asset": {
@@ -6121,6 +6121,11 @@
           "type": "boolean",
           "x-scope": "project"
         },
+        "enableGlslTranspilation": {
+          "default": true,
+          "type": "boolean",
+          "x-scope": "project"
+        },
         "enableWebGl2": {
           "default": true,
           "type": "boolean",
@@ -6406,6 +6411,7 @@
         "width",
         "use3dPhysics",
         "enableWebGpu",
+        "enableGlslTranspilation",
         "enableWebGl2",
         "powerPreference",
         "preserveDrawingBuffer",
@@ -16361,6 +16367,11 @@
           "type": "boolean",
           "x-scope": "project"
         },
+        "enableGlslTranspilation": {
+          "default": true,
+          "type": "boolean",
+          "x-scope": "project"
+        },
         "enableWebGl2": {
           "default": true,
           "type": "boolean",
@@ -16681,6 +16692,7 @@
         "width",
         "use3dPhysics",
         "enableWebGpu",
+        "enableGlslTranspilation",
         "enableWebGl2",
         "powerPreference",
         "preserveDrawingBuffer",

@@ -8,8 +8,8 @@ import type { CodeEditorConfig, EditorBlankConfig, EditorConfig, LaunchConfig } 
 import type * as pcuiConstants from './src/pcui/constants';
 
 declare global {
-    // build-time flag: true in the backendless demo build (see vite.config.mjs)
-    const __DEMO__: boolean;
+    // build-time flag: true in the backendless lite build (see vite.config.mjs)
+    const __LITE__: boolean;
 
     // config type (injected into HTML)
     let config: EditorBlankConfig | EditorConfig | CodeEditorConfig | LaunchConfig;
@@ -75,7 +75,7 @@ declare module '@/json/editor-schema.json' {
     export default schema;
 }
 
-// sharedb's own in-process socket, used by the demo backend worker to speak the realtime server's
+// sharedb's own in-process socket, used by the lite backend worker to speak the realtime server's
 // wire protocol; @types/sharedb does not cover it
 declare module 'sharedb/lib/stream-socket' {
     import type { Duplex } from 'stream';
