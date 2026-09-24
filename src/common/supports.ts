@@ -1,5 +1,5 @@
 import type { BackendServices } from './backend';
-import { backend, UNSUPPORTED, UNSUPPORTED_HTML } from './backend';
+import { backend, UNSUPPORTED } from './backend';
 
 /**
  * Whether the backend supplies a service, telling the user when it does not. For the entry points
@@ -12,7 +12,7 @@ export const supports = (name: keyof BackendServices) => {
     if (backend()[name]) {
         return true;
     }
-    editor.call('status:text', UNSUPPORTED_HTML);
+    editor.call('status:text', UNSUPPORTED);
     return false;
 };
 
@@ -26,7 +26,7 @@ export const supports = (name: keyof BackendServices) => {
 export const service = <K extends keyof BackendServices>(name: K) => {
     const svc = backend()[name];
     if (!svc) {
-        editor.call('status:text', UNSUPPORTED_HTML);
+        editor.call('status:text', UNSUPPORTED);
         throw new Error(`${name}: ${UNSUPPORTED}`);
     }
     return svc as NonNullable<BackendServices[K]>;

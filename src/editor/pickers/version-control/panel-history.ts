@@ -189,7 +189,7 @@ export const createHistoryPanel = () => {
         // capture the current branch id so the callback can verify it against `branch`
         const branchId = branch.id;
         const req = handleCallback(
-            service('checkpointHistory').branchCheckpoints({
+            service('checkpoints').branchCheckpoints({
                 branchId,
                 limit: PAGE_SIZE,
                 skip: more ? (skip as unknown as number) : undefined

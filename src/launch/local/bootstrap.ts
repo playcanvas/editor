@@ -1,3 +1,5 @@
+import { local } from '@/backend/local';
+import { selectBackend } from '@/common/backend';
 import type { LaunchConfig } from '@/editor-api';
 import {
     BRANCH_ID,
@@ -12,10 +14,9 @@ import {
     URL_BASE,
     USERNAME,
     USER_ID
-} from '@/lite/config-base';
-import { installLocalSocket } from '@/lite/local-socket';
-import { installProjectSync } from '@/lite/project';
-import { installRestShim } from '@/lite/rest-shim';
+} from '@/local/config-base';
+import { installProjectSync } from '@/local/project';
+import { installRestShim } from '@/local/rest-shim';
 
 // /launch/<sceneId>
 const sceneId = location.pathname.split('/').filter(Boolean)[1] ?? '';
@@ -38,13 +39,13 @@ window.config = {
         hasReadAccess: true,
         settings
     },
-    // the lite backend holds one scene, so the path only decides what the tab calls itself
+    // the local backend holds one scene, so the path only decides what the tab calls itself
     scene: { id: sceneId, uniqueId: SCENE_UNIQUE_ID },
     scenes: [{ name: SCENE_NAME, url: `${location.origin}/launch/${sceneId}` }],
     url: {
         ...URL_BASE,
         engineExtras: '',
-        // 3d physics needs an ammo build to point at, which lite mode has no way to serve
+        // 3d physics needs an ammo build to point at, which local mode has no way to serve
         physics: '',
         webvr: '',
         scriptsBeforeEngine: [],
@@ -52,13 +53,13 @@ window.config = {
     },
     importMap: '',
     sentry: { enabled: false },
-    metrics: { env: 'lite', send: false },
+    metrics: { env: 'local', send: false },
     oneTrustDomainKey: '',
     schema: SCHEMA as LaunchConfig['schema'],
     engineVersions: ENGINE_VERSIONS,
     wasmModules: []
 } satisfies LaunchConfig;
 
-installLocalSocket();
+selectBackend(local);
 installRestShim();
 installProjectSync('Launch');

@@ -17,8 +17,9 @@
     - **Projects** — `src/projects/index.ts` → `projects.js` (project/scene selection)
     - **Code Editor** — `src/code-editor/index.ts` → `code-editor.js` (Monaco)
     - **Launch** — `src/launch/index.ts` → `launch.js` (app preview)
-    - **Lite** — `src/editor/index-lite.ts`, `src/launch/index-lite.ts` and `src/code-editor/index-lite.ts` (`--mode lite`: no backend; a ShareDB `Backend` plus a small REST router run in the `lite-backend.worker.js` SharedWorker, shared by all lite pages; the `static/*.html` shells are routed by the Vite preview plugin in `vite.config.mjs`)
-- Shared import list: the editor and launch entries are thin wrappers over `index-core.ts` in their own directory, which holds every side-effect import
+    - **Local** — the editor, launch and code editor entries built again with the local backend → `editor-local.js`, `launch-local.js`, `code-editor-local.js`, loaded by the `static/*.html` shells (no backend; a ShareDB `Backend` plus a small REST router run in the `local-backend.worker.js` SharedWorker, shared by all local pages; the Vite preview plugin in `vite.config.mjs` routes the shells)
+- Builds: `npm run build`, `npm run dev` and `npm run serve` build or serve both sets in `dist/`; append `-- --mode online` for the hosted bundles alone (the monorepo's image) or `-- --mode offline` for the local pages alone
+- Backend selection is fixed per bundle at build time: every entry's first import is `@/backend/active`, which `vite.config.mjs` resolves to `src/backend/use-online.ts` for the hosted bundles and to `src/*/local/bootstrap.ts` for the local ones
 
 ## Architecture
 
@@ -26,6 +27,7 @@
 - **Caller pattern** — cross-module communication via `this.call('method:name', ...args)` / `this.method('method:name', handler)`
 - **Side-effect imports** — `src/editor/index.ts` registers all modules on import; do not remove imports unless removing a feature
 - **editor-api** — `@playcanvas/editor-api` at `src/editor-api/`, exposes `api.globals.*` (history, selection, assets, entities, realtime); `editor` global injected via Rollup footer
+- **Backend** — `src/common/backend.ts`: `backend().transport` for every backend request and socket (editor-api reads `api.globals.transport`); optional feature services (`backend().publishing`, `.branches`, ...) are absent when unsupported, so gate controls and Caller entry points on them (`supports()` in `src/common/supports.ts`) and call their operations instead of `api.globals.rest` for those features
 
 ## Conventions
 
@@ -44,5 +46,6 @@
 - Don't add heavy synchronous work to the main thread — use Web Workers
 - Don't introduce circular dependencies
 - Don't hardcode URLs or config values — use `window.config`
+- Don't call `fetch`, `new XMLHttpRequest` or `new WebSocket` for backend traffic — use the backend transport; frontend files and third-party APIs stay native
 
 When in doubt, look at similar existing code or ask.

@@ -1,6 +1,6 @@
 import { Button } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED_TIP } from '@/common/backend';
+import { backend, UNSUPPORTED } from '@/common/backend';
 import { TooltipHandle } from '@/common/tooltips';
 import { PROJECTS_OPENED_KEY } from '@/core/constants';
 import { config } from '@/editor/config';
@@ -37,12 +37,12 @@ editor.once('load', () => {
         editor.call('localStorage:set', PROJECTS_OPENED_KEY, Object.fromEntries(kept));
     }
 
-    // the projects page has its own tab, so this one keeps the open project. it needs the backend's project list
-    const listed = !!backend().projectList;
-    const seeAll = new Button({ class: 'project-cms-button', text: 'See all projects', enabled: listed });
+    // the projects page has its own tab, so this one keeps the open project. it needs the backend's project management
+    const managed = !!backend().projectManagement;
+    const seeAll = new Button({ class: 'project-cms-button', text: 'See all projects', enabled: managed });
     leftPanel.append(seeAll);
-    if (!listed) {
-        TooltipHandle.attach({ target: seeAll.dom, ...UNSUPPORTED_TIP, align: 'bottom' });
+    if (!managed) {
+        TooltipHandle.attach({ target: seeAll.dom, text: UNSUPPORTED, align: 'bottom' });
     }
     seeAll.on('click', () => openProjects());
 

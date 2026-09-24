@@ -45,7 +45,7 @@ type SocketTag = { type: 'messenger' } | { type: 'relay' } | { type: 'relay:clos
 const MAX_RELAY_MESSAGE = 10000;
 const ENCODER = new TextEncoder();
 
-const NOT_FOUND: Reply = { status: 404, body: { error: 'not available in lite mode' } };
+const NOT_FOUND: Reply = { status: 404, body: { error: 'not available in local mode' } };
 
 const ok = (body: unknown): Reply => ({ status: 200, body });
 
@@ -148,7 +148,7 @@ const ROUTES: [RegExp, Handler][] = [
         }
     ],
     [/^\/api\/users\/\d+/, () => ok(user)],
-    // the asset inspector reads this on every link() to label a store asset's license. no lite asset
+    // the asset inspector reads this on every link() to label a store asset's license. no local asset
     // comes from the store, so the empty list hosted returns for no licenses is the whole answer
     [/^\/api\/store\/licenses/, () => ok({ result: [] })],
     // the launch page's asset urls carry the id in the query, the editor's in the path
@@ -429,12 +429,12 @@ const attach = (port: MessagePort) => {
         }
 
         if (msg.startsWith('fs{')) {
-            fs(msg.slice(2)).catch((err: unknown) => console.error('lite fs failed', err));
+            fs(msg.slice(2)).catch((err: unknown) => console.error('local fs failed', err));
             return;
         }
 
         if (msg.startsWith('pipeline{')) {
-            pipeline(msg.slice(8)).catch((err: unknown) => console.error('lite pipeline failed', err));
+            pipeline(msg.slice(8)).catch((err: unknown) => console.error('local pipeline failed', err));
             return;
         }
 
@@ -444,7 +444,7 @@ const attach = (port: MessagePort) => {
             documentSave(id).then(
                 () => port.postMessage(`doc:save:success:${id}`),
                 (err: unknown) => {
-                    console.error('lite save failed', err);
+                    console.error('local save failed', err);
                     port.postMessage(`doc:save:error:${id}`);
                 }
             );
@@ -461,5 +461,5 @@ const attach = (port: MessagePort) => {
 
 (self as unknown as SharedWorkerGlobalScope).onconnect = (e) => {
     const [port] = e.ports;
-    seeded.then(() => attach(port)).catch((err: unknown) => console.error('lite seed failed', err));
+    seeded.then(() => attach(port)).catch((err: unknown) => console.error('local seed failed', err));
 };

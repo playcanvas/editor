@@ -3,7 +3,6 @@ import { Container, TextAreaInput } from '@playcanvas/pcui';
 import { backend, UNSUPPORTED_TIP } from '@/common/backend';
 import { createLog } from '@/common/sentry';
 import { service } from '@/common/supports';
-import { TooltipHandle } from '@/common/tooltips';
 import { config } from '@/editor/config';
 
 import { diffCreate } from '../../messenger/jobs';

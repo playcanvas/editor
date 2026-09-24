@@ -18,6 +18,7 @@ import {
 } from '@playcanvas/pcui';
 import type { GridViewItemArgs, PanelArgs } from '@playcanvas/pcui';
 
+import { backend } from '@/common/backend';
 import { CLASS_ERROR } from '@/common/pcui/constants';
 import { AssetThumbnail } from '@/common/pcui/element/element-asset-thumbnail';
 import type { DropManager } from '@/common/pcui/element/element-drop-manager';
@@ -621,11 +622,12 @@ class AssetPanel extends Panel {
         this._btnClearSearch.parent = this._searchInput;
         this._btnClearSearch.on('click', this._onClickClearSearch.bind(this));
 
-        // Show asset store
+        // Show asset store, when the backend has one
         const btnStore = new Button({
             text: 'ASSET STORE',
             icon: 'E244',
-            class: [CLASS_BTN_STORE, CLASS_HIDE_ON_COLLAPSE]
+            class: [CLASS_BTN_STORE, CLASS_HIDE_ON_COLLAPSE],
+            hidden: !backend().storeCatalog
         });
         btnStore.on('click', this._onClickStore.bind(this));
         btnStore.on('hover', () => {

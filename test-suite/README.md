@@ -9,7 +9,7 @@ Use Node >= 22. From the repository root:
 
 ```sh
 npm ci
-npm run build                 # or npm run develop for a watched build
+npm run build                 # or npm run dev for a watched build
 cd test-suite
 npm ci
 npx playwright install chromium

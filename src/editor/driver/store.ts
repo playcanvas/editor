@@ -130,11 +130,11 @@ driver.method('store:myassets:clone', async (id, _name, folder) => {
     if (denied) {
         return denied;
     }
-    const { storeImport } = backend();
-    if (!storeImport) {
+    const { userAssets } = backend();
+    if (!userAssets) {
         return { error: UNSUPPORTED };
     }
-    const data = await storeImport
+    const data = await userAssets
         .assetClone(String(id), {
             scope: {
                 type: 'project',

@@ -1,7 +1,7 @@
 /**
- * Stands in for `src/sw/url-map.sw.ts` in lite mode. Native loads under `/api/` (module imports
+ * Stands in for `src/sw/url-map.sw.ts` in local mode. Native loads under `/api/` (module imports
  * and `<script src>`) never reach the page's fetch shim, so they are relayed to the page, which
- * answers them from the lite backend. Nothing needs mapping, since the backend resolves asset files
+ * answers them from the local backend. Nothing needs mapping, since the backend resolves asset files
  * by path.
  */
 const worker = self as unknown as ServiceWorkerGlobalScope;
@@ -15,8 +15,7 @@ type Reply = { status: number; body: ArrayBuffer; type: string | null };
  * @returns The page's reply.
  */
 const relay = async (event: FetchEvent) => {
-    const client =
-        (await worker.clients.get(event.clientId)) ?? (await worker.clients.matchAll({ type: 'window' }))[0];
+    const client = (await worker.clients.get(event.clientId)) ?? (await worker.clients.matchAll({ type: 'window' }))[0];
     if (!client) {
         return new Response(null, { status: 404 });
     }
@@ -25,7 +24,7 @@ const relay = async (event: FetchEvent) => {
     const reply = new Promise<Reply>((resolve) => {
         port1.onmessage = (e: MessageEvent<Reply>) => resolve(e.data);
     });
-    client.postMessage({ type: 'lite-fetch', url: event.request.url }, [port2]);
+    client.postMessage({ type: 'local-fetch', url: event.request.url }, [port2]);
 
     const { status, body, type } = await reply;
     return new Response(body, { status, headers: type ? { 'Content-Type': type } : {} });

@@ -1,7 +1,7 @@
-// the lite backend runs in a SharedWorker so the editor, launch and code editor tabs all talk to
+// the local backend runs in a SharedWorker so the editor, launch and code editor tabs all talk to
 // one ShareDB instance. name + url identify it, so every page joins the same worker
-const WORKER_URL = '/js/lite-backend.worker.js';
-const WORKER_NAME = 'lite-backend';
+const WORKER_URL = '/js/local-backend.worker.js';
+const WORKER_NAME = 'local-backend';
 
 // `body` is an ArrayBuffer for file replies, in which case `type` carries its mime type
 export type RestReply = { status: number; body: unknown; type?: string };
@@ -13,7 +13,7 @@ let nextId = 0;
 const pending = new Map<number, (reply: RestReply) => void>();
 
 /**
- * Opens a port to the lite backend. Each port gets its own ShareDB agent, so callers that need an
+ * Opens a port to the local backend. Each port gets its own ShareDB agent, so callers that need an
  * independent realtime session must not share one. The port only starts once `onmessage` is set,
  * which the caller is expected to do synchronously.
  *
@@ -22,7 +22,7 @@ const pending = new Map<number, (reply: RestReply) => void>();
 export const connect = () => new SharedWorker(WORKER_URL, { name: WORKER_NAME }).port;
 
 /**
- * Routes a REST call through the lite backend's router.
+ * Routes a REST call through the local backend's router.
  *
  * @param method - The HTTP method.
  * @param url - The request url, e.g. `/api/projects/1/scenes`.

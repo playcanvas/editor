@@ -28,15 +28,11 @@ class HomeEditor extends Caller<EditorMethods> {
         const none = (name: string) => () => {
             throw new Error(`${name} is not available on the projects home page`);
         };
-        initBackend(
-            globals.rest,
-            {
-                realtime: none('realtime'),
-                messenger: (transport) => new MessengerClient(transport),
-                relay: none('relay')
-            },
-            config.unsupported
-        );
+        initBackend(globals.rest, {
+            realtime: none('realtime'),
+            messenger: (transport) => new MessengerClient(transport),
+            relay: none('relay')
+        });
         globals.messenger = new Messenger(backend().messenger);
 
         this.method('visibility', () => document.visibilityState === 'visible');

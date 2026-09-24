@@ -351,7 +351,7 @@ editor.once('load', () => {
             return;
         }
 
-        handleCallback(service('branchList').homeBranch(), (status, data) => {
+        handleCallback(service('branches').homeBranch(), (status, data) => {
             if (data && data.id !== config.self.branch.id) {
                 console.log('Branch switched while refreshing. Reloading page...');
                 refresh();

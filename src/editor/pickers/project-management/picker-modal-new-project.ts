@@ -1,8 +1,6 @@
 import { BooleanInput, Container, Element, Label, SelectInput, TextAreaInput, TextInput } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED_TIP } from '@/common/backend';
 import { service } from '@/common/supports';
-import { TooltipHandle } from '@/common/tooltips';
 import { config } from '@/editor/config';
 
 import { button } from './components/button';

@@ -1,8 +1,7 @@
 import { Element, Label, Button, Menu, MenuItem, Container, TextInput } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED_TIP } from '@/common/backend';
+import { backend } from '@/common/backend';
 import { supports } from '@/common/supports';
-import { TooltipHandle } from '@/common/tooltips';
 
 const ACCESS_LEVEL_LABELS = new Map([
     ['admin', 'Admin'],
@@ -287,7 +286,13 @@ editor.once('load', () => {
     });
 
     // register panel with project popup
-    editor.call('picker:project:registerMenu', 'team', 'Team', panel, 'Team');
+    editor.call(
+        backend().teamManagement ? 'picker:project:registerMenu' : 'picker:project:registerPanel',
+        'team',
+        'Team',
+        panel,
+        'Team'
+    );
 
     // hide button if the user doesn't have the right permissions
     if (!editor.call('permissions:read')) {
@@ -714,7 +719,7 @@ editor.once('load', () => {
 
     // show the project management picker
     editor.method('picker:team:management', () => {
-        if (!supports('teamList')) {
+        if (!supports('teamManagement')) {
             return;
         }
         editor.call('picker:project', 'team');

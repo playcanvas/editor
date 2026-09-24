@@ -1,7 +1,6 @@
 import { Button } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED_TIP } from '@/common/backend';
-import { TooltipHandle } from '@/common/tooltips';
+import { backend } from '@/common/backend';
 import { config } from '@/editor/config';
 
 import { inPlace } from '../picker-url';

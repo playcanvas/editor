@@ -512,7 +512,7 @@ const convertAttr = (attr: ParsedAttr): StoredAttr => ({
  * Stores a parse result on a script asset, standing in for the `handle_parsed_script` pipeline job:
  * parsed classes replace the stored ones, classes gone from the file are dropped, and `loading`
  * follows the result. Reconciling the entities that already run the script, which the hosted job
- * also does from here, has no lite equivalent; `entityScriptDefaults` only covers the entity a
+ * also does from here, has no local equivalent; `entityScriptDefaults` only covers the entity a
  * script was just added to.
  *
  * @param id - The script asset id.
@@ -686,7 +686,7 @@ export const entityScriptDefaults = async (sceneId: string, name: string, entIds
     const script = [...assets.values()].map(({ doc }) => doc.data.data?.scripts?.[name]).find(Boolean) as StoredScript;
 
     if (!script) {
-        return `lite pipeline: script '${name}' has not been parsed`;
+        return `local pipeline: script '${name}' has not been parsed`;
     }
 
     const doc = conn.get('scenes', sceneId);

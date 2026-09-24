@@ -7,11 +7,12 @@ import { devDependencies } from '../../package.json';
 export const PROJECT_ID = 1;
 export const USER_ID = 1;
 export const USERNAME = 'local';
+// kept from the lite naming: the console worker stores log history in IndexedDB by branch id
 export const BRANCH_ID = 'lite';
 export const SCENE_ID = '1';
 export const SCENE_UNIQUE_ID = '1';
 export const SCENE_NAME = 'Untitled';
-export const PROJECT_NAME = 'Lite';
+export const PROJECT_NAME = 'Local';
 export const PROJECT_SETTINGS_ID = `project_${PROJECT_ID}`;
 export const USER_SETTINGS_ID = `user_${USER_ID}`;
 export const PROJECT_USER_SETTINGS_ID = `project_${PROJECT_ID}_${USER_ID}`;
@@ -36,7 +37,7 @@ export const SCENE_VERSION = 31;
 
 export const ENGINE_VERSION = devDependencies.playcanvas;
 
-// the urls handed to `new WebSocket()`; installLocalSocket() answers both with a SharedWorker port
+// the urls the socket clients open; the local transport answers each with a SharedWorker port
 export const REALTIME_URL = 'local:realtime';
 export const MESSENGER_URL = 'local:messenger';
 export const RELAY_URL = 'local:relay';
@@ -58,7 +59,7 @@ export const PROJECT_SETTINGS = {
     useGamepads: false
 };
 
-// the url block every lite page shares. frontend is root-absolute, not './': `scenes-load.ts`
+// the url block every local page shares. frontend is root-absolute, not './': `scenes-load.ts`
 // pushStates to /editor/scene/<id>, which would otherwise repoint every worker and wasm url
 export const URL_BASE = {
     api: '/api',

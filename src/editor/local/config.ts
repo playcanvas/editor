@@ -13,13 +13,15 @@ import {
     URL_BASE,
     USERNAME,
     USER_ID
-} from '@/lite/config-base';
+} from '@/local/config-base';
+
+import { version } from '../../../package.json';
 
 // ProjectSettings has no `id`, but the editor reads `config.project.settings.id`
 const settings = { ...PROJECT_SETTINGS, id: PROJECT_SETTINGS_ID } as unknown as EditorConfig['project']['settings'];
 
 export const DEFAULT_CONFIG: EditorConfig = {
-    version: 'lite',
+    version,
     self: {
         id: USER_ID,
         username: USERNAME,
@@ -72,7 +74,7 @@ export const DEFAULT_CONFIG: EditorConfig = {
     },
     engineVersions: ENGINE_VERSIONS,
     sentry: { enabled: false },
-    metrics: { env: 'lite', send: false },
+    metrics: { env: 'local', send: false },
     oneTrustDomainKey: '',
     schema: SCHEMA as EditorConfig['schema'],
     wasmModules: []

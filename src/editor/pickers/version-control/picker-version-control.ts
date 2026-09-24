@@ -1,10 +1,9 @@
 import { Button, Container, Overlay } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED_TIP } from '@/common/backend';
+import { backend } from '@/common/backend';
 import { installEllipsisTooltips } from '@/common/ellipsis-tooltip';
 import { createLog } from '@/common/sentry';
 import { supports, service } from '@/common/supports';
-import { TooltipHandle } from '@/common/tooltips';
 import { handleCallback } from '@/common/utils';
 import { config } from '@/editor/config';
 
@@ -74,7 +73,13 @@ editor.once('load', () => {
     // ---- layout ----
     const panel = new Container({ class: ['picker-version-control', 'picker-vc'], flex: true });
     installEllipsisTooltips(panel.dom);
-    editor.call('picker:project:registerMenu', 'version control', 'Version Control', panel, 'Version control');
+    editor.call(
+        backend().branches ? 'picker:project:registerMenu' : 'picker:project:registerPanel',
+        'version control',
+        'Version Control',
+        panel,
+        'Version control'
+    );
 
     if (!editor.call('permissions:read')) {
         editor.call('picker:project:toggleMenu', 'version control', false);
@@ -1124,7 +1129,7 @@ editor.once('load', () => {
 
     // ---- public methods (preserved) ----
     editor.method('picker:versioncontrol', () => {
-        if (!supports('branchList')) {
+        if (!supports('branches')) {
             return;
         }
         editor.call('picker:project', 'version control');

@@ -54,7 +54,7 @@ By participating in this project, you are expected to uphold our Code of Conduct
 5. **Start the development server**:
 
     ```bash
-    npm run develop
+    npm run dev
     ```
 
 6. **Test the local build** by visiting PlayCanvas Editor with the query parameter:
@@ -242,17 +242,11 @@ When reporting bugs or requesting features:
 ### Useful Commands
 
 ```bash
-# Development with hot reload
-npm run develop
+# Watch, rebuild and serve the hosted and local pages
+npm run dev
 
-# Build for production
+# Build for production (append `-- --mode online` or `-- --mode offline` for one set)
 npm run build
-
-# Watch and rebuild CSS only
-npm run watch:css
-
-# Watch and rebuild JavaScript only
-npm run watch:js
 
 # Run linting
 npm run lint
@@ -263,7 +257,7 @@ npm run fmt
 # Type checking
 npm run typecheck
 
-# Serve built files
+# Serve the production build
 npm run serve
 ```
 

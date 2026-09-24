@@ -87,7 +87,7 @@ editor.once('load', () => {
         if (skip) {
             params.skip = skip;
         }
-        handleCallback(service('branchList').projectBranches(params), (err, data) => {
+        handleCallback(service('branches').projectBranches(params), (err, data) => {
             if (err) {
                 overlay.setLoading(false);
                 log.error(err);

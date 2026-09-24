@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <base href="/api/assets/files/" />
-    <title>Lite | Launch</title>
+    <title>Local | Launch</title>
 
     <meta name='robots' content='noindex' />
     <meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover' />
@@ -16,7 +16,7 @@
 </head>
 <body>
     <!-- the esm launch template, which hosted serves once a project has an esm script. it runs
-         classic scripts too, and lite can't tell which a project needs before the page loads -->
+         classic scripts too, and local mode can't tell which a project needs before the page loads -->
     <script type="importmap">
         { "imports": { "playcanvas": "https://code.playcanvas.com/playcanvas-__ENGINE_VERSION__.min.mjs" } }
     </script>
@@ -47,7 +47,7 @@
 
     <script type='module' src='/js/pc-bootstrap.js'></script>
 
-    <!-- config is set by src/launch/lite/bootstrap.ts, not injected by a server -->
-    <script type='module' src='/js/launch.js'></script>
+    <!-- config is set by src/launch/local/bootstrap.ts, not injected by a server -->
+    <script type='module' src='/js/launch-local.js'></script>
 </body>
 </html>

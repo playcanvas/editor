@@ -198,9 +198,7 @@ editor.on('load', () => {
     }
 
     // log frontend usage
-    if (__LITE__) {
-        editor.call('console:log', 'Running in lite mode');
-    } else if (!config.url.frontend.startsWith('/editor/scene')) {
+    if (!config.url.frontend.startsWith('/editor/scene')) {
         editor.call('console:log', 'Using local frontend');
     }
 

@@ -1,8 +1,6 @@
 import { Overlay, Label, Button, Container, BooleanInput, Panel, Progress, TextInput } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED_TIP } from '@/common/backend';
 import { supports } from '@/common/supports';
-import { TooltipHandle } from '@/common/tooltips';
 import { bytesToHuman } from '@/common/utils';
 
 import { AssetsStore } from '../../store/assetsStore';

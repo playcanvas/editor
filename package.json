@@ -26,13 +26,12 @@
     "main": "js/editor/index.js",
     "scripts": {
         "build": "cross-env NODE_ENV=production vite build",
-        "build:lite": "cross-env NODE_ENV=production vite build --mode lite",
-        "dev": "concurrently --kill-others \"cross-env NODE_ENV=development vite build --watch\" \"vite preview\"",
-        "dev:lite": "concurrently --kill-others \"cross-env NODE_ENV=development vite build --watch --mode lite\" \"vite preview --mode lite\"",
+        "dev": "concurrently --kill-others -P \"cross-env NODE_ENV=development vite build --watch {@}\" \"vite preview {@}\" --",
         "fmt": "prettier --check .",
         "fmt:fix": "prettier --write .",
         "lint": "stylelint sass && eslint",
         "lint:fix": "stylelint sass --fix && eslint --fix",
+        "serve": "vite preview",
         "test": "mocha",
         "test:api": "rollup -c test/editor-api/rollup.test.config.mjs && karma start test/editor-api/karma.conf.cjs --single-run",
         "typecheck": "tsc"

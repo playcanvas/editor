@@ -1811,7 +1811,7 @@ editor.once('load', () => {
 
     // method to display panel
     editor.method('picker:project:cms', () => {
-        if (!supports('projectList')) {
+        if (!supports('projectManagement')) {
             return;
         }
 

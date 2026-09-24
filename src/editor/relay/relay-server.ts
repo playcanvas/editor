@@ -1,6 +1,7 @@
 import { Events } from '@playcanvas/observer';
 
 import type { RelayRequest, RelayResponse, RoomAuthentication } from '@/common/relay-protocol';
+import type { Transport } from '@/editor-api';
 
 const RELAY_RECONNECT_DELAY = 1000;
 const RELAY_PING_DELAY = 10000;

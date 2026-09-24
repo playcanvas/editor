@@ -89,8 +89,9 @@ export const assetLoaded = async (id: string) => {
 };
 
 /**
- * A `WebSocket`-compatible socket over a MessagePort to the lite backend's SharedWorker. The wire
- * protocol is the realtime server's, so page code runs unchanged. `on*` are backed by real
+ * A `WebSocket`-compatible socket over a MessagePort to the local backend's SharedWorker. The wire
+ * protocol is the realtime server's, so the existing clients run unchanged. Each socket owns its
+ * port, so every realtime client keeps an independent ShareDB agent. `on*` are backed by real
  * listeners, because editor-api uses `addEventListener` while the sharedb client and the launch
  * page assign `onmessage`, and both must see every event.
  */
@@ -247,16 +248,16 @@ class LocalSocket extends EventTarget {
 }
 
 /**
- * Makes `new WebSocket()` return a LocalSocket for local service urls. Every other url
- * still builds a real socket, and the statics (`WebSocket.OPEN`, ...) stay those of the native class.
+ * Opens a socket for the local transport: a LocalSocket for the local service urls, and a real
+ * socket for anything else, such as the MCP bridge.
+ *
+ * @param url - The socket url.
+ * @param protocols - The sub-protocols, for a real socket.
+ * @returns The socket.
  */
-export const installLocalSocket = () => {
-    globalThis.WebSocket = new Proxy(globalThis.WebSocket, {
-        construct: (Native, args) => {
-            const url = String(args[0]);
-            return url === REALTIME_URL || url === MESSENGER_URL || url === RELAY_URL
-                ? new LocalSocket(url)
-                : new Native(args[0], args[1]);
-        }
-    });
+export const localSocket = (url: string | URL, protocols?: string | string[]) => {
+    const target = String(url);
+    return target === REALTIME_URL || target === MESSENGER_URL || target === RELAY_URL
+        ? (new LocalSocket(target) as unknown as WebSocket)
+        : new WebSocket(url, protocols);
 };

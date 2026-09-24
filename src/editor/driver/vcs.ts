@@ -12,7 +12,7 @@ const MERGE_WAIT_MS = 60_000;
 const currentBranchId = () => config.self.branch.id;
 
 // a version control service, failing the call like any other error when the backend lacks it
-const svc = <K extends 'branchList' | 'branches' | 'checkpointHistory' | 'checkpoints' | 'merges'>(name: K) => {
+const svc = <K extends 'branches' | 'checkpoints' | 'merges'>(name: K) => {
     const service = backend()[name];
     if (!service) {
         throw new Error(UNSUPPORTED);
@@ -67,7 +67,7 @@ driver.method('vcs:status', () => {
 
 driver.method('vcs:branch:list', async (opts: any = {}) => {
     try {
-        const res: any = await svc('branchList')
+        const res: any = await svc('branches')
             .projectBranches({
                 limit: opts.limit,
                 skip: opts.cursor,
@@ -110,7 +110,7 @@ driver.method('vcs:branch:checkout', async (branchId: string) => {
 
 driver.method('vcs:checkpoint:list', async (opts: any = {}) => {
     try {
-        const res: any = await svc('checkpointHistory')
+        const res: any = await svc('checkpoints')
             .branchCheckpoints({
                 branchId: opts.branchId ?? currentBranchId(),
                 limit: opts.limit,
@@ -168,9 +168,7 @@ driver.method('vcs:checkpoint:hardreset', async (opts: any = {}) => {
 
 driver.method('vcs:checkpoint:get', async (opts: any = {}) => {
     try {
-        const checkpoint = await svc('checkpointHistory')
-            .checkpointGet({ checkpointId: opts.checkpointId })
-            .promisify();
+        const checkpoint = await svc('checkpoints').checkpointGet({ checkpointId: opts.checkpointId }).promisify();
         return { data: checkpoint };
     } catch (e: any) {
         return { error: e.message };

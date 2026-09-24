@@ -78,11 +78,11 @@ const payload = async (options: Options, format = 'playcanvas') => {
 driver.method('builds:list', async (options: { limit?: number; cursor?: string; filters?: Filters } = {}) => {
     const limit = options.limit ?? 50;
     const offset = Number(options.cursor || 0);
-    const { builds } = backend();
-    if (!builds) {
+    const { publishing } = backend();
+    if (!publishing) {
         return { error: UNSUPPORTED };
     }
-    const data = await builds.projectBuilds(limit, offset, options.filters).promisify();
+    const data = await publishing.projectBuilds(limit, offset, options.filters).promisify();
     const total = data.pagination?.total ?? data.result.length;
     const end = offset + data.result.length;
     log(`Listed builds (${data.result.length}/${total})`);
@@ -98,13 +98,13 @@ driver.method('builds:list', async (options: { limit?: number; cursor?: string; 
 });
 
 driver.method('builds:get', async (id) => {
-    const { builds } = backend();
-    if (!builds) {
+    const { publishing } = backend();
+    if (!publishing) {
         return { error: UNSUPPORTED };
     }
     let offset = 0;
     while (true) {
-        const data = await builds.projectBuilds(BUILD_PAGE_SIZE, offset).promisify();
+        const data = await publishing.projectBuilds(BUILD_PAGE_SIZE, offset).promisify();
         const build = data.result.find((item) => Number(item.id) === Number(id));
         if (build) {
             return { data: build };
@@ -146,11 +146,11 @@ driver.method('builds:delete', async (id) => {
     if (!editor.call('permissions:write')) {
         return { error: 'Write permission is required to delete a build.' };
     }
-    const { buildDeletion } = backend();
-    if (!buildDeletion) {
+    const { publishing } = backend();
+    if (!publishing) {
         return { error: UNSUPPORTED };
     }
-    const data = await buildDeletion.projectBuildDelete(Number(id)).promisify();
+    const data = await publishing.projectBuildDelete(Number(id)).promisify();
     log(`Deleted build(${id})`);
     return { data };
 });

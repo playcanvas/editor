@@ -1,3 +1,5 @@
+import { local } from '@/backend/local';
+import { selectBackend } from '@/common/backend';
 import type { CodeEditorConfig } from '@/editor-api';
 import {
     BRANCH_ID,
@@ -9,10 +11,9 @@ import {
     URL_BASE,
     USERNAME,
     USER_ID
-} from '@/lite/config-base';
-import { installLocalSocket } from '@/lite/local-socket';
-import { installProjectSync } from '@/lite/project';
-import { installRestShim } from '@/lite/rest-shim';
+} from '@/local/config-base';
+import { installProjectSync } from '@/local/project';
+import { installRestShim } from '@/local/rest-shim';
 
 // /editor/code/<projectId>
 const projectId = parseInt(location.pathname.split('/').filter(Boolean)[2], 10) || PROJECT_ID;
@@ -54,7 +55,7 @@ window.config = {
         autocomplete: ''
     },
     sentry: { enabled: false },
-    metrics: { env: 'lite', send: false },
+    metrics: { env: 'local', send: false },
     oneTrustDomainKey: '',
     schema: SCHEMA as CodeEditorConfig['schema']
 } satisfies CodeEditorConfig;
@@ -62,6 +63,6 @@ window.config = {
 // the shell has no server to render the title, so do what the hosted inline script does
 document.title = title;
 
-installLocalSocket();
+selectBackend(local);
 installRestShim();
 installProjectSync('Code Editor');

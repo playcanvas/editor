@@ -1,9 +1,8 @@
 import { Container, Label, Menu, MenuItem, Button } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED_TIP } from '@/common/backend';
+import { backend } from '@/common/backend';
 import { installEllipsisTooltips } from '@/common/ellipsis-tooltip';
 import { supports, service } from '@/common/supports';
-import { TooltipHandle } from '@/common/tooltips';
 import { bytesToHuman, convertDatetime, countToHuman } from '@/common/utils';
 import { config } from '@/editor/config';
 
@@ -310,7 +309,7 @@ editor.once('load', () => {
         loadingMore = true;
         skip += APP_LIMIT;
         const gen = loadGen;
-        service('builds')
+        service('publishing')
             .projectBuilds(APP_LIMIT, skip, getServerFilters())
             .on('load', (status, data) => {
                 loadingMore = false;
@@ -439,7 +438,14 @@ editor.once('load', () => {
     };
 
     // register panel with project popup
-    editor.call('picker:project:registerMenu', 'builds-publish', 'Builds', panel, 'Builds & Publish');
+    // without the backend's publishing service the menu is registered hidden, like a panel
+    editor.call(
+        backend().publishing ? 'picker:project:registerMenu' : 'picker:project:registerPanel',
+        'builds-publish',
+        'Builds',
+        panel,
+        'Builds & Publish'
+    );
     editor.call('picker:project:registerPanel', 'build-detail', 'Build Details', detailPanel);
 
     // hide button if the user doesn't have the right permissions
@@ -477,7 +483,7 @@ editor.once('load', () => {
 
         const fetched = [];
         const fetchPage = function (skip: number) {
-            service('builds')
+            service('publishing')
                 .projectApps(APP_INDEX_PAGE, skip)
                 .on('load', (status, data) => {
                     const page = data?.result || [];
@@ -1237,7 +1243,7 @@ editor.once('load', () => {
         editor.call('picker:confirm', 'Are you sure you want to delete this build?');
         editor.once('picker:confirm:yes', () => {
             if (app.build_job_id) {
-                service('buildDeletion').projectBuildDelete(app.build_job_id);
+                service('publishing').projectBuildDelete(app.build_job_id);
             } else {
                 service('publishing').appDelete(Number(app.app_id));
             }
@@ -1572,7 +1578,7 @@ editor.once('load', () => {
         }
 
         loadAppIndex(() => {
-            service('builds')
+            service('publishing')
                 .projectBuilds(limit, 0, getServerFilters())
                 .on('load', (status, data) => {
                     if (gen !== loadGen) {
@@ -1793,7 +1799,7 @@ editor.once('load', () => {
             return;
         }
         primaryFallbackId = id;
-        service('builds')
+        service('publishing')
             .appGet(id)
             .on('load', (status, data) => {
                 if (config.project.primaryApp !== id || !data) {
@@ -2000,7 +2006,7 @@ editor.once('load', () => {
 
     // open publishing popup
     editor.method('picker:builds-publish', (options: { reload?: boolean } = {}) => {
-        if (!supports('builds')) {
+        if (!supports('publishing')) {
             return;
         }
         reloadOnNextShow = !!options.reload;

@@ -1,6 +1,6 @@
 import { Element, Container, Label, TextInput, TextAreaInput, BooleanInput } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED_TIP } from '@/common/backend';
+import { backend, UNSUPPORTED } from '@/common/backend';
 import { TooltipHandle } from '@/common/tooltips';
 import { config } from '@/editor/config';
 
@@ -340,6 +340,11 @@ editor.once('load', () => {
     const exportProjectButton = button({ kind: 'secondary', icon: 'E228', text: getExportButtonText() });
     exportProjectButtonContainer.append(exportProjectButton);
     exportProjectButton.dom.dataset.action = 'project-export';
+
+    const exportable = !!(backend().projectExport && backend().jobs);
+    if (!exportable) {
+        TooltipHandle.attach({ target: exportProjectButton.dom, text: UNSUPPORTED, align: 'bottom' });
+    }
 
     const loader = new Element({
         class: ['loader', 'xsmall', 'white']
