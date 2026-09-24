@@ -47,7 +47,19 @@ type SocketTag = { type: 'messenger' } | { type: 'relay' } | { type: 'relay:clos
 const MAX_RELAY_MESSAGE = 10000;
 const ENCODER = new TextEncoder();
 
-const NOT_FOUND: Reply = { status: 404, body: { error: 'not available in local mode' } };
+const UNAVAILABLE = 'not available in local mode';
+
+const NOT_FOUND: Reply = { status: 404, body: { error: UNAVAILABLE } };
+
+// the messenger message each hosted job finishes with, which its caller waits on
+const JOB_REPLIES: Record<string, string> = {
+    'template-instance': 'template.instance',
+    'template-apply': 'template.apply',
+    'template-apply-override': 'template.apply',
+    'entities-copy': 'entity.copy',
+    'entities-duplicate': 'entity.copy',
+    'entities-delete': 'entity.delete'
+};
 
 const ok = (body: unknown): Reply => ({ status: 200, body });
 
@@ -364,6 +376,7 @@ const pipeline = async (body: string) => {
             script_task_type: string;
             asset_id: number;
             job_id: string;
+            jobId?: string;
             parse_result: ParseResult;
             script_added_to_ent: string;
             dst_scene_id: string | number;
@@ -372,6 +385,12 @@ const pipeline = async (body: string) => {
     };
 
     if (name !== 'script-attributes') {
+        const reply = JOB_REPLIES[name];
+
+        // hosted finishes every job on its channel; without a reply the caller waits forever
+        if (reply) {
+            broadcast(reply, { job_id: data.jobId, status: 'error', message: UNAVAILABLE, multTaskResults: [] });
+        }
         return;
     }
 
