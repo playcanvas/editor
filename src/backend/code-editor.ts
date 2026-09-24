@@ -1,5 +1,6 @@
 import {
     BRANCH_ID,
+    PROJECT,
     PROJECT_ID,
     PROJECT_NAME,
     PROJECT_SETTINGS,
@@ -41,7 +42,7 @@ window.config = {
         name: PROJECT_NAME,
         // self must be an admin or every write path is gated off
         permissions: { admin: [USER_ID], read: [], write: [] },
-        private: true,
+        private: PROJECT.private,
         primaryApp: 0,
         playUrl: '',
         settings

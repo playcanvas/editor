@@ -9,6 +9,7 @@ import {
     assetFile,
     assetFileByPath,
     assetGet,
+    assetImport,
     assetList,
     assetMove,
     assetScriptAttrs,
@@ -20,6 +21,7 @@ import {
 } from './assets';
 import {
     BRANCH_ID,
+    PROJECT,
     PROJECT_ID,
     PROJECT_NAME,
     PROJECT_SETTINGS,
@@ -33,7 +35,7 @@ import {
     schema
 } from './config-base';
 import { Relay } from './relay';
-import { createSeed } from './seed';
+import { createSeed, createSeedAssets } from './seed';
 
 type Reply = { status: number; body: unknown; type?: string };
 
@@ -76,10 +78,10 @@ const scene = {
 const project = {
     id: PROJECT_ID,
     name: PROJECT_NAME,
-    description: '',
+    description: PROJECT.description,
     owner_id: USER_ID,
     access_level: 'admin',
-    private: true,
+    private: PROJECT.private,
     primary_app_url: '',
     fork_count: 0,
     views: 0,
@@ -259,8 +261,8 @@ backend.use('receive', (ctx, next) => {
 });
 
 /**
- * Creates the documents the editor expects to find. Runs on its own connection so the pages' own
- * connections only ever see existing docs.
+ * Creates the documents the editor expects to find, then the seeded project's assets with their
+ * files. Runs before any page attaches, so the pages' own connections only ever see existing docs.
  */
 const seed = async () => {
     const connection = backend.connect();
@@ -273,9 +275,22 @@ const seed = async () => {
         )
     );
     connection.close();
-};
 
-const seeded = seed();
+    await Promise.all(
+        createSeedAssets().map(async ({ id, data, file }) => {
+            if (!file) {
+                return assetImport(id, data);
+            }
+            const res = await fetch(`/static/project/${file}`);
+            if (!res.ok) {
+                throw new Error(`seed asset ${id}: ${res.status}`);
+            }
+            const type = res.headers.get('content-type') ?? 'application/octet-stream';
+            const filename = file.slice(file.lastIndexOf('/') + 1);
+            return assetImport(id, data, { filename, type, bytes: await res.arrayBuffer() });
+        })
+    );
+};
 
 const messengers = new Set<MessagePort>();
 const relays = new Set<MessagePort>();
@@ -296,6 +311,8 @@ const broadcast = (name: string, data: unknown) => {
 };
 
 initAssets(backend.connect(), broadcast);
+
+const seeded = seed();
 
 /**
  * Answers the messenger protocol `src/common/messenger.ts` speaks: an `authenticate` message

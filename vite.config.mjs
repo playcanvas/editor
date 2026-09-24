@@ -51,11 +51,13 @@ const STATIC_ASSETS = [
     { src: 'node_modules/@playcanvas/attribute-parser/dist/libs.d.ts', dest: 'types/libs.d.ts' }
 ];
 
-// the local shells, plus the launch page's canvas bootstrap, vendored from the monorepo
+// the local shells, the launch page's canvas bootstrap, vendored from the monorepo, and the seeded
+// project's asset files
 const LOCAL_ASSETS = [
     { src: 'static/index.html', dest: 'index.html' },
     { src: 'static/code-editor.html', dest: 'code-editor.html' },
-    { src: 'static/js/pc-bootstrap.js', dest: 'js/pc-bootstrap.js' }
+    { src: 'static/js/pc-bootstrap.js', dest: 'js/pc-bootstrap.js' },
+    { src: 'static/project/files', dest: 'static/project/files' }
 ];
 
 const OUT_DIR = 'dist';

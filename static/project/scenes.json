@@ -1,0 +1,402 @@
+{
+    "1": {
+        "id": "1",
+        "_type": "http://sharejs.org/types/JSONv0",
+        "_v": 1,
+        "_m": {
+            "ctime": 1790208000000,
+            "mtime": 1790208000000
+        },
+        "name": "Untitled",
+        "created": "2026-09-24T00:00:00.000Z",
+        "scene": 1,
+        "project_id": 1,
+        "owner_id": 1,
+        "version": 31,
+        "entities": {
+            "261e4223-5f1c-4f1f-9fbd-e1ad0c92b99e": {
+                "name": "Root",
+                "resource_id": "261e4223-5f1c-4f1f-9fbd-e1ad0c92b99e",
+                "parent": null,
+                "children": [
+                    "4e507562-c92e-4f5b-8c4a-50acf29d37de",
+                    "e5221b3b-d66d-4a2d-ae3b-5d704f880de5",
+                    "58b1c4ac-10ff-4e48-a4bc-c9eb599b95ab",
+                    "10acb16b-000b-47dd-9478-29a62607b2e2"
+                ],
+                "enabled": true,
+                "tags": [],
+                "position": [
+                    0,
+                    0,
+                    0
+                ],
+                "rotation": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1,
+                    1,
+                    1
+                ],
+                "components": {},
+                "template": null,
+                "template_id": null,
+                "template_ent_ids": null
+            },
+            "4e507562-c92e-4f5b-8c4a-50acf29d37de": {
+                "name": "Camera",
+                "resource_id": "4e507562-c92e-4f5b-8c4a-50acf29d37de",
+                "parent": "261e4223-5f1c-4f1f-9fbd-e1ad0c92b99e",
+                "children": [],
+                "enabled": true,
+                "tags": [],
+                "position": [
+                    4,
+                    3.5,
+                    4
+                ],
+                "rotation": [
+                    -30,
+                    45,
+                    0
+                ],
+                "scale": [
+                    1,
+                    1,
+                    1
+                ],
+                "components": {
+                    "camera": {
+                        "enabled": true,
+                        "clearColorBuffer": true,
+                        "clearColor": [
+                            0.118,
+                            0.118,
+                            0.118,
+                            1
+                        ],
+                        "clearDepthBuffer": true,
+                        "renderSceneDepthMap": false,
+                        "renderSceneColorMap": false,
+                        "projection": 0,
+                        "fov": 45,
+                        "frustumCulling": true,
+                        "orthoHeight": 4,
+                        "nearClip": 0.1,
+                        "farClip": 1000,
+                        "priority": 0,
+                        "rect": [
+                            0,
+                            0,
+                            1,
+                            1
+                        ],
+                        "offscreen": null,
+                        "layers": [
+                            0,
+                            1,
+                            2,
+                            3,
+                            4
+                        ],
+                        "toneMapping": 0,
+                        "gammaCorrection": 1
+                    }
+                },
+                "template": null,
+                "template_id": null,
+                "template_ent_ids": null
+            },
+            "e5221b3b-d66d-4a2d-ae3b-5d704f880de5": {
+                "name": "Light",
+                "resource_id": "e5221b3b-d66d-4a2d-ae3b-5d704f880de5",
+                "parent": "261e4223-5f1c-4f1f-9fbd-e1ad0c92b99e",
+                "children": [],
+                "enabled": true,
+                "tags": [],
+                "position": [
+                    2,
+                    2,
+                    -2
+                ],
+                "rotation": [
+                    45,
+                    135,
+                    0
+                ],
+                "scale": [
+                    1,
+                    1,
+                    1
+                ],
+                "components": {
+                    "light": {
+                        "enabled": true,
+                        "type": "directional",
+                        "bake": false,
+                        "bakeArea": 0,
+                        "bakeNumSamples": 1,
+                        "bakeDir": true,
+                        "affectDynamic": true,
+                        "affectLightmapped": false,
+                        "affectSpecularity": true,
+                        "color": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "intensity": 1,
+                        "castShadows": true,
+                        "shadowUpdateMode": 2,
+                        "shadowType": 0,
+                        "vsmBlurMode": 1,
+                        "vsmBlurSize": 11,
+                        "vsmBias": 0.01,
+                        "shadowDistance": 16,
+                        "shadowIntensity": 1,
+                        "shadowResolution": 1024,
+                        "numCascades": 1,
+                        "cascadeDistribution": 0.5,
+                        "shadowBias": 0.2,
+                        "normalOffsetBias": 0.05,
+                        "penumbraSize": 1,
+                        "penumbraFalloff": 1,
+                        "range": 8,
+                        "falloffMode": 0,
+                        "innerConeAngle": 40,
+                        "outerConeAngle": 45,
+                        "shape": 0,
+                        "cookieAsset": null,
+                        "cookie": null,
+                        "cookieIntensity": 1,
+                        "cookieFalloff": true,
+                        "cookieChannel": "rgb",
+                        "cookieAngle": 0,
+                        "cookieScale": [
+                            1,
+                            1
+                        ],
+                        "cookieOffset": [
+                            0,
+                            0
+                        ],
+                        "isStatic": false,
+                        "layers": [
+                            0
+                        ]
+                    }
+                },
+                "template": null,
+                "template_id": null,
+                "template_ent_ids": null
+            },
+            "58b1c4ac-10ff-4e48-a4bc-c9eb599b95ab": {
+                "name": "Box",
+                "resource_id": "58b1c4ac-10ff-4e48-a4bc-c9eb599b95ab",
+                "parent": "261e4223-5f1c-4f1f-9fbd-e1ad0c92b99e",
+                "children": [],
+                "enabled": true,
+                "tags": [],
+                "position": [
+                    0,
+                    0.5,
+                    0
+                ],
+                "rotation": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    1,
+                    1,
+                    1
+                ],
+                "components": {
+                    "render": {
+                        "enabled": true,
+                        "type": "box",
+                        "asset": null,
+                        "materialAssets": [
+                            null
+                        ],
+                        "layers": [
+                            0
+                        ],
+                        "batchGroupId": null,
+                        "castShadows": true,
+                        "castShadowsLightmap": true,
+                        "receiveShadows": true,
+                        "lightmapped": false,
+                        "lightmapSizeMultiplier": 1,
+                        "isStatic": false,
+                        "rootBone": null,
+                        "aabbCenter": null,
+                        "aabbHalfExtents": null,
+                        "shadowCascadeMask": 255
+                    }
+                },
+                "template": null,
+                "template_id": null,
+                "template_ent_ids": null
+            },
+            "10acb16b-000b-47dd-9478-29a62607b2e2": {
+                "name": "Plane",
+                "resource_id": "10acb16b-000b-47dd-9478-29a62607b2e2",
+                "parent": "261e4223-5f1c-4f1f-9fbd-e1ad0c92b99e",
+                "children": [],
+                "enabled": true,
+                "tags": [],
+                "position": [
+                    0,
+                    0,
+                    0
+                ],
+                "rotation": [
+                    0,
+                    0,
+                    0
+                ],
+                "scale": [
+                    8,
+                    1,
+                    8
+                ],
+                "components": {
+                    "render": {
+                        "enabled": true,
+                        "type": "plane",
+                        "asset": null,
+                        "materialAssets": [
+                            null
+                        ],
+                        "layers": [
+                            0
+                        ],
+                        "batchGroupId": null,
+                        "castShadows": true,
+                        "castShadowsLightmap": true,
+                        "receiveShadows": true,
+                        "lightmapped": false,
+                        "lightmapSizeMultiplier": 1,
+                        "isStatic": false,
+                        "rootBone": null,
+                        "aabbCenter": null,
+                        "aabbHalfExtents": null,
+                        "shadowCascadeMask": 255
+                    }
+                },
+                "template": null,
+                "template_id": null,
+                "template_ent_ids": null
+            }
+        },
+        "settings": {
+            "physics": {
+                "gravity": [
+                    0,
+                    -9.8,
+                    0
+                ]
+            },
+            "render": {
+                "fog": "none",
+                "fog_start": 1,
+                "fog_end": 1000,
+                "fog_density": 0.01,
+                "fog_color": [
+                    0,
+                    0,
+                    0
+                ],
+                "global_ambient": [
+                    0.2,
+                    0.2,
+                    0.2
+                ],
+                "gamma_correction": 1,
+                "lightmapSizeMultiplier": 16,
+                "lightmapMaxResolution": 2048,
+                "lightmapMode": 1,
+                "tonemapping": 0,
+                "exposure": 1,
+                "skybox": null,
+                "skyType": "infinite",
+                "skyMeshPosition": [
+                    0,
+                    0,
+                    0
+                ],
+                "skyMeshRotation": [
+                    0,
+                    0,
+                    0
+                ],
+                "skyMeshScale": [
+                    100,
+                    100,
+                    100
+                ],
+                "skyCenter": [
+                    0,
+                    0.1,
+                    0
+                ],
+                "skyboxIntensity": 1,
+                "skyboxMip": 0,
+                "skyDepthWrite": false,
+                "skyboxRotation": [
+                    0,
+                    0,
+                    0
+                ],
+                "lightmapFilterEnabled": false,
+                "lightmapFilterRange": 10,
+                "lightmapFilterSmoothness": 0.2,
+                "ambientBake": false,
+                "ambientBakeNumSamples": 1,
+                "ambientBakeSpherePart": 0.4,
+                "ambientBakeOcclusionBrightness": 0,
+                "ambientBakeOcclusionContrast": 0,
+                "clusteredLightingEnabled": true,
+                "lightingCells": [
+                    10,
+                    3,
+                    10
+                ],
+                "lightingMaxLightsPerCell": 255,
+                "lightingMaxLights": 255,
+                "lightingCookieAtlasResolution": 2048,
+                "lightingShadowAtlasResolution": 2048,
+                "lightingShadowType": 0,
+                "lightingCookiesEnabled": false,
+                "lightingAreaLightsEnabled": false,
+                "lightingShadowsEnabled": true,
+                "gsplatRadialSorting": false,
+                "gsplatLodUpdateDistance": 1,
+                "gsplatLodUpdateAngle": 0,
+                "gsplatLodBehindPenalty": 1,
+                "gsplatLodUnderfillLimit": 0,
+                "gsplatSplatBudget": 1000000,
+                "gsplatAlphaClip": 0.3,
+                "gsplatAlphaClipForward": 0.00392156862745098,
+                "gsplatMinPixelSize": 2,
+                "gsplatMinContribution": 3,
+                "gsplatFoveationStrength": 0,
+                "gsplatFoveationCenter": 0.3,
+                "gsplatAntiAlias": false,
+                "gsplatUseFog": true,
+                "gsplatColorUpdateAngle": 10,
+                "gsplatCooldownTicks": 100,
+                "gsplatDataFormat": "compact",
+                "gsplatEnableIds": false,
+                "gsplatLodMode": "distance",
+                "gsplatUseTonemap": true
+            },
+            "priority_scripts": null
+        }
+    }
+}

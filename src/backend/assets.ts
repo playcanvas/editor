@@ -93,7 +93,7 @@ const ENT_SCRIPTS_PATH = ['components', 'script', 'scripts'];
 
 const NOT_FOUND: RestReply = { status: 404, body: { error: 'asset not found' } };
 
-type Part = { filename: string; type: string; bytes: ArrayBuffer };
+export type Part = { filename: string; type: string; bytes: ArrayBuffer };
 
 export type Form = Record<string, string | Part>;
 
@@ -224,6 +224,23 @@ const fetchDocument = async (id: number) => {
 export const initAssets = (connection: Conn, send: typeof broadcast) => {
     conn = connection;
     broadcast = send;
+};
+
+/**
+ * Creates an asset the seeded project already has, before any page connects, so nothing is
+ * announced. Later ids start above it.
+ *
+ * @param id - The asset id.
+ * @param data - The asset document.
+ * @param stored - The asset's file, if it has one.
+ */
+export const assetImport = async (id: number, data: Record<string, unknown>, stored?: Part) => {
+    const doc = conn.get('assets', `${id}`);
+    await wait((cb) => doc.create(data, cb));
+    await wait((cb) => doc.subscribe(cb));
+
+    assets.set(id, { doc, created: new Date().toISOString(), part: stored });
+    next = Math.max(next, id + 1);
 };
 
 /**

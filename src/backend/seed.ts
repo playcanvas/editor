@@ -1,5 +1,6 @@
-import { Guid } from '@/editor-api/guid';
 import type { Schema } from '@/editor-api/schema';
+
+import ASSETS from '../../static/project/assets.json';
 
 import {
     BRANCH_ID,
@@ -8,10 +9,8 @@ import {
     PROJECT_SETTINGS,
     PROJECT_SETTINGS_ID,
     PROJECT_USER_SETTINGS_ID,
-    SCENE_ID,
-    SCENE_NAME,
+    SCENES,
     SCENE_UNIQUE_ID,
-    SCENE_VERSION,
     USER_DATA_ID,
     USER_ID,
     USER_SETTINGS_ID
@@ -19,73 +18,18 @@ import {
 
 export type SeedDoc = { collection: string; id: string; data: Record<string, unknown> };
 
-/**
- * A starter entity, matching the shape `Entity` builds in editor-api.
- *
- * @param name - The entity name.
- * @param id - The entity resource id.
- * @param parent - The parent resource id, or null for the root.
- * @param extra - Fields that deviate from a blank entity.
- * @returns The entity data.
- */
-const entity = (name: string, id: string, parent: string | null, extra: Record<string, unknown> = {}) => ({
-    name,
-    resource_id: id,
-    parent,
-    children: [],
-    enabled: true,
-    tags: [],
-    position: [0, 0, 0],
-    rotation: [0, 0, 0],
-    scale: [1, 1, 1],
-    components: {},
-    template: null,
-    template_id: null,
-    template_ent_ids: null,
-    ...extra
-});
+export type SeedAsset = { id: number; data: Record<string, unknown>; file?: string };
+
+// fields an archive document carries that are sharedb's or the export's, not the document's
+const ENVELOPE = ['id', '_id', '_type', '_v', '_m', '_o'];
+
+const strip = (doc: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(doc).filter(([key]) => !ENVELOPE.includes(key)));
 
 /**
- * Builds the Root/Camera/Light/Box/Plane hierarchy the backend gives a new project. Component data
- * is read from the schema so it cannot drift; only the starter scene's deliberate deviations from
- * the schema defaults are spelled out here.
- *
- * @param schema - The editor schema.
- * @returns The scene document's `entities` map.
- */
-const hierarchy = (schema: Schema) => {
-    const root = Guid.create();
-    const camera = Guid.create();
-    const light = Guid.create();
-    const box = Guid.create();
-    const plane = Guid.create();
-
-    const render = (type: string) => ({
-        ...schema.components.getDefaultData('render'),
-        type,
-        materialAssets: [null]
-    });
-
-    return {
-        [root]: entity('Root', root, null, { children: [camera, light, box, plane] }),
-        [camera]: entity('Camera', camera, root, {
-            position: [4, 3.5, 4],
-            rotation: [-30, 45, 0],
-            components: { camera: schema.components.getDefaultData('camera') }
-        }),
-        [light]: entity('Light', light, root, {
-            position: [2, 2, -2],
-            rotation: [45, 135, 0],
-            components: { light: { ...schema.components.getDefaultData('light'), castShadows: true } }
-        }),
-        [box]: entity('Box', box, root, { position: [0, 0.5, 0], components: { render: render('box') } }),
-        [plane]: entity('Plane', plane, root, { scale: [8, 1, 8], components: { render: render('plane') } })
-    };
-};
-
-/**
- * The sharedb documents the editor expects to already exist: the scene, the four settings scopes
- * and this user's per-scene camera state. Envelope fields mirror what the backend stores.
+ * The sharedb documents the editor expects to already exist: the scenes and project settings from
+ * the seeded project, mapped the way the project import job maps an archive, then the settings and
+ * per-scene camera state the collab server creates from schema defaults on a user's first load.
  *
  * @param schema - The editor schema.
  * @returns The documents to create in the in-page backend.
@@ -98,27 +42,23 @@ export const createSeed = (schema: Schema): SeedDoc[] => {
     const cameras = documents.user_data.properties.cameras.default;
 
     return [
-        {
+        ...Object.values(SCENES).map(({ id, settings, ...scene }) => ({
             collection: 'scenes',
-            id: SCENE_UNIQUE_ID,
+            id,
             data: {
-                name: SCENE_NAME,
-                item_id: SCENE_ID,
+                ...strip(scene),
+                item_id: id,
                 branch_id: BRANCH_ID,
                 checkpoint_id: 0,
-                created,
-                scene: Number(SCENE_UNIQUE_ID),
+                scene: Number(id),
                 project_id: PROJECT_ID,
-                owner_id: USER_ID,
-                version: SCENE_VERSION,
-                entities: hierarchy(schema),
                 settings: {
-                    physics: schema.scene.getDefaultPhysicsSettings(),
-                    render: schema.scene.getDefaultRenderSettings(),
-                    priority_scripts: null
+                    ...settings,
+                    physics: { ...schema.scene.getDefaultPhysicsSettings(), ...settings.physics },
+                    render: { ...schema.scene.getDefaultRenderSettings(), ...settings.render }
                 }
             }
-        },
+        })),
         {
             collection: 'settings',
             id: PROJECT_SETTINGS_ID,
@@ -164,3 +104,27 @@ export const createSeed = (schema: Schema): SeedDoc[] => {
         }
     ];
 };
+
+/**
+ * The seeded project's assets, mapped the way the project import job maps an archive's, each with
+ * the path of its file under the archive's `files/assets`.
+ *
+ * @returns The assets to create in the in-page backend.
+ */
+export const createSeedAssets = (): SeedAsset[] =>
+    Object.values(ASSETS as Record<string, Record<string, unknown>>).map((asset) => {
+        const id = Number(asset.id);
+        const file = asset.file as { filename?: string } | null;
+        return {
+            id,
+            data: {
+                ...strip(asset),
+                item_id: `${id}`,
+                branch_id: BRANCH_ID,
+                checkpoint_id: 0,
+                region: null,
+                scope: { type: 'project', id: PROJECT_ID }
+            },
+            file: file?.filename ? `files/assets/${id}/${asset.revision ?? 1}/${file.filename}` : undefined
+        };
+    });

@@ -1,0 +1,119 @@
+{
+    "id": 1,
+    "created": "2026-09-24T00:00:00.000Z",
+    "modified": "2026-09-24T00:00:00.000Z",
+    "description": "",
+    "fork_from": null,
+    "name": "Local",
+    "private": true,
+    "private_source_assets": false,
+    "repositories": {
+        "current": "directory",
+        "directory": {
+            "state": {
+                "status": "ready"
+            },
+            "modified": "2026-09-24T00:00:00.000Z",
+            "created": "2026-09-24T00:00:00.000Z"
+        }
+    },
+    "settings": {
+        "engineV2": true,
+        "antiAlias": true,
+        "batchGroups": {},
+        "fillMode": "FILL_WINDOW",
+        "resolutionMode": "AUTO",
+        "height": 720,
+        "width": 1280,
+        "use3dPhysics": false,
+        "enableWebGpu": false,
+        "enableGlslTranspilation": true,
+        "enableWebGl2": true,
+        "powerPreference": "high-performance",
+        "preserveDrawingBuffer": false,
+        "scripts": [],
+        "transparentCanvas": false,
+        "useDevicePixelRatio": false,
+        "useModelV2": false,
+        "useKeyboard": true,
+        "useMouse": true,
+        "useGamepads": false,
+        "useTouch": true,
+        "vr": false,
+        "loadingScreenScript": null,
+        "importMap": null,
+        "externalScripts": [],
+        "enableSharedArrayBuffer": false,
+        "plugins": [],
+        "layers": {
+            "0": {
+                "name": "World",
+                "opaqueSortMode": 2,
+                "transparentSortMode": 3
+            },
+            "1": {
+                "name": "Depth",
+                "opaqueSortMode": 2,
+                "transparentSortMode": 3
+            },
+            "2": {
+                "name": "Skybox",
+                "opaqueSortMode": 0,
+                "transparentSortMode": 3
+            },
+            "3": {
+                "name": "Immediate",
+                "opaqueSortMode": 0,
+                "transparentSortMode": 3
+            },
+            "4": {
+                "name": "UI",
+                "opaqueSortMode": 1,
+                "transparentSortMode": 1
+            }
+        },
+        "layerOrder": [
+            {
+                "layer": 0,
+                "transparent": false,
+                "enabled": true
+            },
+            {
+                "layer": 1,
+                "transparent": false,
+                "enabled": true
+            },
+            {
+                "layer": 2,
+                "transparent": false,
+                "enabled": true
+            },
+            {
+                "layer": 0,
+                "transparent": true,
+                "enabled": true
+            },
+            {
+                "layer": 3,
+                "transparent": false,
+                "enabled": true
+            },
+            {
+                "layer": 3,
+                "transparent": true,
+                "enabled": true
+            },
+            {
+                "layer": 4,
+                "transparent": true,
+                "enabled": true
+            }
+        ],
+        "i18nAssets": [],
+        "useLegacyAmmoPhysics": false,
+        "useLegacyScripts": false,
+        "maxAssetRetries": 5,
+        "withCredentials": false,
+        "maxConcurrentRequests": 128
+    }
+}

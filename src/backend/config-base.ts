@@ -3,17 +3,24 @@ import { Schema } from '@/editor-api/schema';
 import SCHEMA from '@/json/editor-schema.json';
 
 import { devDependencies } from '../../package.json';
+import PROJECT from '../../static/project/project.json';
+import SCENES from '../../static/project/scenes.json';
+
+// the seeded project, in project export archive shape
+export { PROJECT, SCENES };
+
+const [SCENE] = Object.values(SCENES);
 
 // the single in-memory project/scene/user; these ids also spell the sharedb doc ids in ./seed
-export const PROJECT_ID = 1;
+export const PROJECT_ID = PROJECT.id;
 export const USER_ID = 1;
 export const USERNAME = 'local';
 // kept from the lite naming: the console worker stores log history in IndexedDB by branch id
 export const BRANCH_ID = 'lite';
-export const SCENE_ID = '1';
-export const SCENE_UNIQUE_ID = '1';
-export const SCENE_NAME = 'Untitled';
-export const PROJECT_NAME = 'Local';
+export const SCENE_ID = SCENE.id;
+export const SCENE_UNIQUE_ID = SCENE.id;
+export const SCENE_NAME = SCENE.name;
+export const PROJECT_NAME = PROJECT.name;
 export const PROJECT_SETTINGS_ID = `project_${PROJECT_ID}`;
 export const USER_SETTINGS_ID = `user_${USER_ID}`;
 export const PROJECT_USER_SETTINGS_ID = `project_${PROJECT_ID}_${USER_ID}`;
@@ -33,9 +40,6 @@ export const TIPS = {
     store: true
 };
 
-// mirrors the scene document version the backend stamps on new scenes
-export const SCENE_VERSION = 31;
-
 export const ENGINE_VERSION = devDependencies.playcanvas;
 
 // the urls the socket clients open; the local transport answers each with a SharedWorker port
@@ -49,15 +53,13 @@ export const schema = new Schema(SCHEMA);
 export { SCHEMA };
 
 /**
- * The project settings a new project gets. The three overrides are where the backend's new-project
- * values deliberately differ from the schema defaults; `engineV2` especially, since a false value
- * puts `scene-settings.ts` into its migrate-and-reload path, which loops forever with no backend.
+ * The seeded project settings over the schema defaults, as the import job materializes them, so a
+ * field added to the schema is filled in. The file keeps `engineV2` true, since a false value puts
+ * `scene-settings.ts` into its migrate-and-reload path, which loops forever with no backend.
  */
 export const PROJECT_SETTINGS = {
     ...schema.settings.getDefaultProjectSettings(),
-    engineV2: true,
-    powerPreference: 'high-performance',
-    useGamepads: false
+    ...PROJECT.settings
 };
 
 // the workflows the local backend cannot serve; their pickers still open where the reads are served
