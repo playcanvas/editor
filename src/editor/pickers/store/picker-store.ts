@@ -574,7 +574,7 @@ editor.once('load', () => {
             tags = [searchString.substring(1)];
             searchString = '';
         }
-        let newItems;
+        let newItems = [];
         try {
             newItems = await store.load(selectedFilter, searchString, tags, sortDescending);
         } catch (err) {

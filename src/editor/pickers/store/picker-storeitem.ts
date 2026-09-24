@@ -626,7 +626,17 @@ editor.once('load', () => {
         }
 
         // create script asset in source branch and dest
-        await loadStoreItem(item);
+        const failed = await loadStoreItem(item).then(
+            () => false,
+            (err) => {
+                console.error('failed to load the store item', err);
+                storeItemPanel.hidden = true;
+                return true;
+            }
+        );
+        if (failed) {
+            return;
+        }
 
         // data is downloaded, refresh the panel
         refreshUI();
