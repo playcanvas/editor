@@ -425,7 +425,8 @@ const attach = (port: MessagePort) => {
                 relays.delete(port);
                 return;
             }
-            Promise.resolve(route(msg))
+            Promise.resolve()
+                .then(() => route(msg))
                 .catch((err: unknown) => ({ status: 500, body: { error: String(err) } }))
                 .then((reply) => port.postMessage({ type: 'rest', id: msg.id, ...reply }));
             return;
