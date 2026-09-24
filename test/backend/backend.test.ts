@@ -3,9 +3,8 @@ import { readFileSync } from 'fs';
 import { expect } from 'chai';
 import { afterEach, beforeEach, describe, it } from 'mocha';
 
-import { online } from '../../src/backend/online';
-import type { BackendAdapter, BackendClients, BackendServices } from '../../src/common/backend';
-import { backend, initBackend, resetBackend, selectBackend } from '../../src/common/backend';
+import type { BackendClients, BackendServices } from '../../src/common/backend';
+import { backend, initBackend, resetBackend, services } from '../../src/common/backend';
 import { RelayServer } from '../../src/editor/relay/relay-server';
 import { Ajax } from '../../src/editor-api/ajax';
 import { globals } from '../../src/editor-api/globals';
@@ -13,8 +12,8 @@ import { Rest } from '../../src/editor-api/rest';
 import type { Transport } from '../../src/editor-api/transport';
 import { nativeTransport } from '../../src/editor-api/transport';
 
-// every optional service the online adapter supplies; `tips` is the local adapter's alone
-const ONLINE_SERVICES: (keyof BackendServices)[] = [
+// every optional service
+const SERVICES: (keyof BackendServices)[] = [
     'sceneManagement',
     'assetReimport',
     'assetDuplication',
@@ -148,13 +147,7 @@ const clients = (): BackendClients & { made: string[] } => {
     };
 };
 
-const adapter = (transport: Transport, services = {}): BackendAdapter => ({
-    name: 'local',
-    transport,
-    services: () => services
-});
-
-describe('backend selection', () => {
+describe('backend', () => {
     beforeEach(() => {
         (globalThis as { window?: unknown }).window = { addEventListener: () => undefined };
     });
@@ -164,23 +157,17 @@ describe('backend selection', () => {
         delete (globalThis as { window?: unknown }).window;
     });
 
-    it('routes editor-api through the selected transport, and native without one', () => {
+    it('routes editor-api through the native transport', () => {
         expect(globals.transport).to.equal(nativeTransport);
-        const { transport } = recorder();
-        selectBackend(adapter(transport));
-        expect(globals.transport).to.equal(transport);
     });
 
-    it('never falls back: using the backend before selecting or initializing one fails', () => {
-        expect(() => initBackend(new Rest(), clients())).to.throw(/no backend selected/);
-        selectBackend(online);
+    it('fails when used before it is initialized', () => {
         expect(() => backend()).to.throw(/before Editor._registerApi/);
-        expect(() => selectBackend(online)).to.throw(/already selected: online/);
     });
 
-    it('creates each core client once, on first use, on the adapter transport', () => {
+    it('creates each core client once, on first use, on the editor-api transport', () => {
         const { transport, sockets } = recorder();
-        selectBackend(adapter(transport));
+        globals.transport = transport;
         const made = clients();
         initBackend(new Rest(), made);
         expect(made.made).to.deep.equal([]);
@@ -196,30 +183,36 @@ describe('backend selection', () => {
         expect(sockets.map((s) => s.url)).to.deep.equal(['local:messenger', 'local:relay']);
     });
 
-    it('treats an absent service as unsupported', () => {
-        const { transport } = recorder();
-        selectBackend(adapter(transport));
-        initBackend(new Rest(), clients());
+    it('leaves out the services the config lists as unsupported', () => {
+        initBackend(new Rest(), clients(), ['publishing', 'sceneManagement']);
         expect(backend().publishing).to.equal(undefined);
         expect(backend().sceneManagement).to.equal(undefined);
+        expect(backend().builds).to.not.equal(undefined);
+    });
+
+    it('supplies every service when the config lists none', () => {
+        initBackend(new Rest(), clients());
+        expect(SERVICES.filter((name) => !backend()[name])).to.deep.equal([]);
     });
 });
 
-describe('online adapter', () => {
-    afterEach(() => resetBackend());
-
-    it('uses the native transport and nothing from the local backend', () => {
-        expect(online.name).to.equal('online');
-        expect(online.transport).to.equal(nativeTransport);
-        for (const file of ['src/backend/online.ts', 'src/backend/use-online.ts']) {
-            expect(readFileSync(file, 'utf8')).to.not.match(/[@.]\/local\/|backend\/local/);
+describe('services', () => {
+    it('never reach the local backend: the page entries and the contract import nothing from it', () => {
+        for (const file of [
+            'src/common/backend.ts',
+            'src/editor/index.ts',
+            'src/editor/blank.ts',
+            'src/launch/index.ts',
+            'src/code-editor/index.ts'
+        ]) {
+            expect(readFileSync(file, 'utf8')).to.not.match(/@\/backend\/|\.\/backend\//);
         }
     });
 
-    it('supplies every existing feature as the REST client operations themselves', () => {
+    it('supply every existing feature as the REST client operations themselves', () => {
         const rest = new Rest();
-        const { pages, ...services } = online.services(rest);
-        expect([...Object.keys(services), 'pages'].sort()).to.deep.equal([...ONLINE_SERVICES].sort());
+        const { pages, ...rests } = services(rest);
+        expect([...Object.keys(rests), 'pages'].sort()).to.deep.equal([...SERVICES].sort());
         expect(pages.project(5)).to.equal('/project/5');
         expect(pages.user('ada')).to.equal('/user/ada');
 
@@ -229,7 +222,7 @@ describe('online adapter', () => {
                 ops.set(fn, `${group}.${name}`);
             }
         }
-        for (const [service, value] of Object.entries(services)) {
+        for (const [service, value] of Object.entries(rests)) {
             for (const [name, fn] of Object.entries(value)) {
                 expect(ops.get(fn), `${service}.${name}`).to.match(new RegExp(`\\.${name}$`));
             }
@@ -242,7 +235,7 @@ describe('transport routing', () => {
 
     it('sends Ajax through the transport with the same arguments, and surfaces denials as errors', async () => {
         const { transport, requests, xhrs } = recorder();
-        selectBackend(adapter(transport));
+        globals.transport = transport;
         globals.accessToken = 'token';
 
         const denied = Ajax.post<unknown>({ url: '/api/scenes', data: { name: 'a' }, auth: true }).promisify();

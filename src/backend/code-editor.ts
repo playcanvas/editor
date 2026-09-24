@@ -1,6 +1,3 @@
-import { local } from '@/backend/local';
-import { selectBackend } from '@/common/backend';
-import type { CodeEditorConfig } from '@/editor-api';
 import {
     BRANCH_ID,
     PROJECT_ID,
@@ -8,12 +5,15 @@ import {
     PROJECT_SETTINGS,
     PROJECT_SETTINGS_ID,
     SCHEMA,
+    UNSUPPORTED_SERVICES,
     URL_BASE,
     USERNAME,
     USER_ID
-} from '@/local/config-base';
-import { installProjectSync } from '@/local/project';
-import { installRestShim } from '@/local/rest-shim';
+} from '@/backend/config-base';
+import { installProjectSync } from '@/backend/project';
+import { installRestShim } from '@/backend/rest-shim';
+import { installSocketShim } from '@/backend/socket';
+import type { CodeEditorConfig } from '@/editor-api';
 
 // /editor/code/<projectId>
 const projectId = parseInt(location.pathname.split('/').filter(Boolean)[2], 10) || PROJECT_ID;
@@ -57,12 +57,13 @@ window.config = {
     sentry: { enabled: false },
     metrics: { env: 'local', send: false },
     oneTrustDomainKey: '',
+    unsupported: UNSUPPORTED_SERVICES,
     schema: SCHEMA as CodeEditorConfig['schema']
 } satisfies CodeEditorConfig;
 
 // the shell has no server to render the title, so do what the hosted inline script does
 document.title = title;
 
-selectBackend(local);
 installRestShim();
+installSocketShim();
 installProjectSync('Code Editor');

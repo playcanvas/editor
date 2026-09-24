@@ -360,14 +360,7 @@ editor.once('load', () => {
 
         bubbles.length = 0;
 
-        const request = editor.api.globals.rest.home.homeSceneTip(config.scene.id, 'reset');
-        const { tips } = backend();
-        if (tips) {
-            request.on('load', () => {
-                tips.refresh().then(() => showBubbles(100));
-            });
-            return;
-        }
+        editor.api.globals.rest.home.homeSceneTip(config.scene.id, 'reset');
 
         [
             'hierarchy',
@@ -425,12 +418,7 @@ editor.once('load', () => {
         timeouts.intro = setTimeout(() => {
             delete timeouts.intro;
             if (!openedDemo) {
-                const { tips } = backend();
-                if (tips) {
-                    tips.refresh().then(() => showBubbles(0));
-                } else {
-                    showBubbles(0);
-                }
+                showBubbles(0);
             }
         }, 3000);
     });

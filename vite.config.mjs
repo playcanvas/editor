@@ -60,14 +60,8 @@ const LOCAL_ASSETS = [
 
 const OUT_DIR = 'dist';
 
-// the hosted page bundles select the online backend; these pages also get a local bundle, whose
-// bootstrap selects the local backend
-const ONLINE_BACKEND = 'src/backend/use-online.ts';
-const LOCAL_PAGES = {
-    'src/editor/index.ts': { backend: 'src/editor/local/bootstrap.ts', outfile: 'js/editor-local.js' },
-    'src/launch/index.ts': { backend: 'src/launch/local/bootstrap.ts', outfile: 'js/launch-local.js' },
-    'src/code-editor/index.ts': { backend: 'src/code-editor/local/bootstrap.ts', outfile: 'js/code-editor-local.js' }
-};
+// the pages whose offline shell loads a local backend bootstrap before the page bundle
+const LOCAL_PAGES = ['editor', 'launch', 'code-editor'];
 
 // which shell answers each hosted route, since local mode has no server to render them
 /** @type {[RegExp, string][]} */
@@ -79,7 +73,7 @@ const LOCAL_SHELLS = [
 
 // `assets-mapping.ts` registers the service worker at its hosted path and claims the root scope
 const LOCAL_SW_ROUTE = '/editor/scene/js/url-map.sw.js';
-const LOCAL_SW_FILE = '/js/local-api.sw.js';
+const LOCAL_SW_FILE = '/js/backend/api.sw.js';
 
 const STUBBED_NODE_MODULES = ['worker_threads', 'path', 'fs'];
 // the font-generate worker bundles msdfgen-wasm, whose node-only branches pull these in
@@ -193,20 +187,6 @@ const emptyNodeModulesPlugin = (modules) => ({
             contents: 'export default {};',
             loader: 'js'
         }));
-    }
-});
-
-/**
- * Resolves `@/backend/active`, the first import of every page entry, to the module that selects the
- * backend this bundle is built with.
- *
- * @param {string} file - The module.
- * @returns {object} An esbuild plugin.
- */
-const backendPlugin = (file) => ({
-    name: 'backend',
-    setup(build) {
-        build.onResolve({ filter: /^@\/backend\/active$/ }, () => ({ path: path.resolve(file) }));
     }
 });
 
@@ -451,63 +431,46 @@ const SHARED_TARGETS = [
 ];
 
 /**
- * A page target built with the given backend.
- *
- * @param {BuildOptions} config - The page target.
- * @param {string} backend - The module that selects the backend.
- * @returns {BuildOptions} The target.
- */
-const withBackend = (config, backend) => ({ ...config, plugins: [backendPlugin(backend), ...config.plugins] });
-
-/**
- * The local pages: each page target with the local backend under its local bundle name, plus the
- * SharedWorker and service worker the local backend runs on.
+ * The offline backend: each page's bootstrap, which its shell loads before the page bundle to set
+ * `config` and route the page's requests and sockets to the local backend, plus the SharedWorker
+ * and service worker it runs on.
  *
  * @type {BuildOptions[]}
  */
 const LOCAL_TARGETS = [
-    ...PAGE_TARGETS.filter((config) => LOCAL_PAGES[config.entryPoints[0]]).map((config) => {
-        const { backend, outfile } = LOCAL_PAGES[config.entryPoints[0]];
-        return { ...withBackend(config, backend), outfile };
-    }),
+    ...LOCAL_PAGES.map((page) => ({
+        ...shared,
+        entryPoints: [`src/backend/${page}.ts`],
+        outfile: `js/backend/${page}.js`,
+        format: /** @type {const} */ ('iife'),
+        plugins: pagePlugins
+    })),
     {
         ...shared,
         // sharedb's server needs the node `stream` and `util` polyfills, same as the page bundles
-        entryPoints: ['src/local/backend.worker.ts'],
-        outfile: 'js/local-backend.worker.js',
+        entryPoints: ['src/backend/worker.ts'],
+        outfile: 'js/backend/worker.js',
         format: /** @type {const} */ ('esm'),
         plugins: [stubNodeBuiltins, polyfillNode()]
     },
     {
         ...shared,
-        entryPoints: ['src/local/api.sw.ts'],
-        outfile: 'js/local-api.sw.js',
+        entryPoints: ['src/backend/api.sw.ts'],
+        outfile: 'js/backend/api.sw.js',
         format: /** @type {const} */ ('esm'),
         plugins: [stubNodeBuiltins]
     }
 ];
 
 /**
- * What `--mode` builds: `online` the hosted pages alone, for the monorepo's image, `offline` the
- * local pages alone, and any other mode both.
+ * The esbuild configs for a build, with outputs placed in the output directory. The page bundles
+ * are the same in every build; the offline backend is added unless the build is online only.
  *
- * @param {string} mode - The vite mode.
- * @returns {{ online: boolean, local: boolean }} The page sets.
- */
-const pagesFor = (mode) => ({ online: mode !== 'offline', local: mode !== 'online' });
-
-/**
- * The esbuild configs for the page sets, with outputs placed in the output directory.
- *
- * @param {{ online: boolean, local: boolean }} pages - The page sets.
+ * @param {boolean} local - Whether to build the offline backend and its shells.
  * @returns {BuildOptions[]} The configs.
  */
-const targetsFor = ({ online, local }) =>
-    [
-        ...(online ? PAGE_TARGETS.map((config) => withBackend(config, ONLINE_BACKEND)) : []),
-        ...(local ? LOCAL_TARGETS : []),
-        ...SHARED_TARGETS
-    ].map((config) =>
+const targetsFor = (local) =>
+    [...PAGE_TARGETS, ...(local ? LOCAL_TARGETS : []), ...SHARED_TARGETS].map((config) =>
         config.outfile
             ? { ...config, outfile: path.join(OUT_DIR, config.outfile) }
             : { ...config, outdir: path.join(OUT_DIR, config.outdir) }
@@ -543,12 +506,12 @@ const virtualEmptyPlugin = (out) => ({
  * runs one-shot builds; in watch mode it starts esbuild's incremental
  * file watchers for fast rebuilds.
  *
- * @param {{ online: boolean, local: boolean }} pages - The page sets to build.
+ * @param {boolean} local - Whether to build the offline backend and its shells.
  * @returns {Plugin} The esbuild bundle plugin.
  */
-const esbuildBundlePlugin = (pages) => {
+const esbuildBundlePlugin = (local) => {
     const out = OUT_DIR;
-    const targets = targetsFor(pages);
+    const targets = targetsFor(local);
     let isWatch = false;
     const contexts = [];
     /** @type {fs.FSWatcher | null} */
@@ -574,9 +537,9 @@ const esbuildBundlePlugin = (pages) => {
                 fs.rmSync(out, { recursive: true, force: true });
             }
 
-            copy(pages.local ? [...STATIC_ASSETS, ...LOCAL_ASSETS] : STATIC_ASSETS, out);
+            copy(local ? [...STATIC_ASSETS, ...LOCAL_ASSETS] : STATIC_ASSETS, out);
 
-            if (pages.local) {
+            if (local) {
                 const html = fs.readFileSync('static/launch.html', 'utf8');
                 fs.writeFileSync(
                     path.join(out, 'launch.html'),
@@ -745,8 +708,10 @@ const localRoutingPlugin = (local) => ({
 
 // vite orchestrates the build lifecycle; rollup is fed a no-op input
 // while esbuildBundlePlugin does the actual bundling via esbuild contexts
+// every build emits the page bundles and, unless `--mode online` (the monorepo's image), the offline
+// backend and shells that run them standalone
 export default defineConfig(({ mode }) => {
-    const pages = pagesFor(mode);
+    const local = mode !== 'online';
     return {
         // no spa fallback: a missing file 404s instead of answering with a shell, and
         // `localRoutingPlugin` routes the page urls
@@ -774,6 +739,6 @@ export default defineConfig(({ mode }) => {
             strictPort: true,
             cors: true
         },
-        plugins: [virtualEmptyPlugin(OUT_DIR), esbuildBundlePlugin(pages), localRoutingPlugin(pages.local)]
+        plugins: [virtualEmptyPlugin(OUT_DIR), esbuildBundlePlugin(local), localRoutingPlugin(local)]
     };
 });

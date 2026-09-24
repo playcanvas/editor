@@ -13,7 +13,8 @@
     <link rel="prefetch" href="/js/esm-script.worker.js">
 </head>
 <body>
-    <!-- config is set by src/editor/local/bootstrap.ts, not injected by a server -->
-    <script src='/js/editor-local.js'></script>
+    <!-- stands in for the server's injected config: sets config and routes the page's requests and sockets to the local backend -->
+    <script src='/js/backend/editor.js'></script>
+    <script src='/js/editor.js'></script>
 </body>
 </html>

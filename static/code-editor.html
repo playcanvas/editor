@@ -22,7 +22,8 @@
     <script src="/js/monaco-editor/min/vs/editor/editor.main.nls.js"></script>
     <script src="/js/monaco-editor/min/vs/editor/editor.main.js"></script>
 
-    <!-- config and document.title are set by src/code-editor/local/bootstrap.ts, not injected by a server -->
-    <script src='/js/code-editor-local.js'></script>
+    <!-- stands in for the server's injected config and title: sets them and routes the page's requests and sockets to the local backend -->
+    <script src='/js/backend/code-editor.js'></script>
+    <script src='/js/code-editor.js'></script>
 </body>
 </html>

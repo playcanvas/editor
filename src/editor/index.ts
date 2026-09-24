@@ -1,5 +1,3 @@
-import '@/backend/active';
-
 // sentry
 import '@/common/sentry';
 

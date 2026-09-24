@@ -1,3 +1,4 @@
+import type { BackendServices } from '@/common/backend';
 import { Schema } from '@/editor-api/schema';
 import SCHEMA from '@/json/editor-schema.json';
 
@@ -58,6 +59,31 @@ export const PROJECT_SETTINGS = {
     powerPreference: 'high-performance',
     useGamepads: false
 };
+
+// the workflows the local backend cannot serve; their pickers still open where the reads are served
+export const UNSUPPORTED_SERVICES: (keyof BackendServices)[] = [
+    'sceneManagement',
+    'assetReimport',
+    'assetDuplication',
+    'assetPaste',
+    'projectManagement',
+    'projectTransfer',
+    'teamManagement',
+    'accountManagement',
+    'projectExport',
+    'projectImport',
+    'jobs',
+    'publishing',
+    'downloads',
+    'storeImport',
+    'storePublishing',
+    'branches',
+    'checkpoints',
+    'diffs',
+    'merges',
+    'onboarding',
+    'pages'
+];
 
 // the url block every local page shares. frontend is root-absolute, not './': `scenes-load.ts`
 // pushStates to /editor/scene/<id>, which would otherwise repoint every worker and wasm url

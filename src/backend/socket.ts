@@ -248,16 +248,18 @@ class LocalSocket extends EventTarget {
 }
 
 /**
- * Opens a socket for the local transport: a LocalSocket for the local service urls, and a real
- * socket for anything else, such as the MCP bridge.
- *
- * @param url - The socket url.
- * @param protocols - The sub-protocols, for a real socket.
- * @returns The socket.
+ * Answers the page's sockets like its fetch and XMLHttpRequest: `new WebSocket()` opens a
+ * LocalSocket for the local service urls, and a real socket for anything else, such as the MCP
+ * bridge. A service worker cannot intercept sockets, so the page constructor is replaced. The
+ * native statics (`WebSocket.OPEN`, ...) stay, since the clients compare `readyState` with them.
  */
-export const localSocket = (url: string | URL, protocols?: string | string[]) => {
-    const target = String(url);
-    return target === REALTIME_URL || target === MESSENGER_URL || target === RELAY_URL
-        ? (new LocalSocket(target) as unknown as WebSocket)
-        : new WebSocket(url, protocols);
+export const installSocketShim = () => {
+    globalThis.WebSocket = new Proxy(WebSocket, {
+        construct: (native, [url, protocols]: [string | URL, (string | string[])?]) => {
+            const target = String(url);
+            return target === REALTIME_URL || target === MESSENGER_URL || target === RELAY_URL
+                ? new LocalSocket(target)
+                : new native(url, protocols);
+        }
+    });
 };

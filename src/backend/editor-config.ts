@@ -1,4 +1,3 @@
-import type { EditorConfig } from '@/editor-api';
 import {
     BRANCH_ID,
     ENGINE_VERSIONS,
@@ -10,12 +9,14 @@ import {
     SCENE_UNIQUE_ID,
     SCHEMA,
     TIPS,
+    UNSUPPORTED_SERVICES,
     URL_BASE,
     USERNAME,
     USER_ID
-} from '@/local/config-base';
+} from '@/backend/config-base';
+import type { EditorConfig } from '@/editor-api';
 
-import { version } from '../../../package.json';
+import { version } from '../../package.json';
 
 // ProjectSettings has no `id`, but the editor reads `config.project.settings.id`
 const settings = { ...PROJECT_SETTINGS, id: PROJECT_SETTINGS_ID } as unknown as EditorConfig['project']['settings'];
@@ -76,6 +77,7 @@ export const DEFAULT_CONFIG: EditorConfig = {
     sentry: { enabled: false },
     metrics: { env: 'local', send: false },
     oneTrustDomainKey: '',
+    unsupported: UNSUPPORTED_SERVICES,
     schema: SCHEMA as EditorConfig['schema'],
     wasmModules: []
 };

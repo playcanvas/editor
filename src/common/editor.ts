@@ -153,11 +153,15 @@ class Editor<T extends EditorMethods> extends Caller<T> {
         api.globals.rest = new api.Rest();
 
         // the page's backend services are built on the configured REST client
-        initBackend(api.globals.rest, {
-            realtime: () => new api.Realtime(),
-            messenger: (transport) => new Messenger(transport),
-            relay: (transport) => new RelayServer(transport)
-        });
+        initBackend(
+            api.globals.rest,
+            {
+                realtime: () => new api.Realtime(),
+                messenger: (transport) => new Messenger(transport),
+                relay: (transport) => new RelayServer(transport)
+            },
+            config.unsupported
+        );
     }
 }
 

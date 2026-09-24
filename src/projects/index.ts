@@ -1,8 +1,5 @@
 // the projects home page (/editor): projects are managed here and each opens in its own editor tab
 
-// backend
-import '@/backend/active';
-
 // sentry
 import '@/common/sentry';
 

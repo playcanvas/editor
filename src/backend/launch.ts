@@ -1,6 +1,3 @@
-import { local } from '@/backend/local';
-import { selectBackend } from '@/common/backend';
-import type { LaunchConfig } from '@/editor-api';
 import {
     BRANCH_ID,
     ENGINE_VERSIONS,
@@ -11,12 +8,15 @@ import {
     SCENE_NAME,
     SCENE_UNIQUE_ID,
     SCHEMA,
+    UNSUPPORTED_SERVICES,
     URL_BASE,
     USERNAME,
     USER_ID
-} from '@/local/config-base';
-import { installProjectSync } from '@/local/project';
-import { installRestShim } from '@/local/rest-shim';
+} from '@/backend/config-base';
+import { installProjectSync } from '@/backend/project';
+import { installRestShim } from '@/backend/rest-shim';
+import { installSocketShim } from '@/backend/socket';
+import type { LaunchConfig } from '@/editor-api';
 
 // /launch/<sceneId>
 const sceneId = location.pathname.split('/').filter(Boolean)[1] ?? '';
@@ -55,11 +55,12 @@ window.config = {
     sentry: { enabled: false },
     metrics: { env: 'local', send: false },
     oneTrustDomainKey: '',
+    unsupported: UNSUPPORTED_SERVICES,
     schema: SCHEMA as LaunchConfig['schema'],
     engineVersions: ENGINE_VERSIONS,
     wasmModules: []
 } satisfies LaunchConfig;
 
-selectBackend(local);
 installRestShim();
+installSocketShim();
 installProjectSync('Launch');

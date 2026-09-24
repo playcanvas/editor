@@ -14,9 +14,10 @@ type Picked<G extends keyof Rest, K extends keyof Rest[G]> = Pick<Rest[G], K>;
 /**
  * Optional backend features, each the REST operations one existing workflow needs. A supplied
  * service implements every listed operation with the REST client's arguments, Ajax handles and
- * errors. An absent service means the backend does not support the workflow; a permission
- * denial is an error from a supported operation, and a disconnection is temporary state of the
- * realtime, messenger or relay client, never a missing service.
+ * errors. A page's config names the services its backend does not provide (`config.unsupported`),
+ * and those are absent; a permission denial is an error from a supported operation, and a
+ * disconnection is temporary state of the realtime, messenger or relay client, never a missing
+ * service.
  *
  * A workflow's reads (`builds`, `branchList`, ...) are separate from its writes, so a backend can
  * list what it has while the actions stay unsupported: the pickers open and only their actions are
@@ -70,29 +71,8 @@ export type BackendServices = {
     /** Records onboarding progress; losing an update only replays a tip. */
     onboarding?: Picked<'home', 'homeSceneOpened' | 'homeSceneEvent'>;
 
-    /** Refreshes `config.self.flags.tips`, for a backend whose page config can be stale. */
-    tips?: { refresh: () => Promise<void> };
-
     /** Urls of the site's pages outside the editor. */
     pages?: { project: (projectId: number) => string; user: (username: string) => string };
-};
-
-/**
- * A backend, chosen by the page entry before any shared module evaluates.
- */
-export type BackendAdapter = {
-    /** For diagnostics only; features are detected from the services. */
-    name: 'local' | 'online';
-
-    /** Every backend request and socket goes through this. */
-    transport: Transport;
-
-    /**
-     * Builds the feature services on the configured REST client.
-     *
-     * @param rest - The REST client, created once `config` has been read.
-     */
-    services: (rest: Rest) => BackendServices;
 };
 
 /**
@@ -100,7 +80,6 @@ export type BackendAdapter = {
  * existing initialization stage that needs them, and never more than once per page.
  */
 export type Backend = BackendServices & {
-    name: BackendAdapter['name'];
     transport: Transport;
 
     /** Lifecycle events belong to the client; connection operations live on its `connection`. */
@@ -126,53 +105,110 @@ export type BackendClients = {
  * @param keys - The operations the service advertises.
  * @returns The service.
  */
-export const pick = <T extends object, K extends keyof T>(src: T, ...keys: K[]) =>
+const pick = <T extends object, K extends keyof T>(src: T, ...keys: K[]) =>
     Object.fromEntries(keys.map((key) => [key, src[key]])) as Pick<T, K>;
+
+/**
+ * Every service, as the REST client operations themselves.
+ *
+ * @param rest - The REST client.
+ * @returns The services.
+ */
+export const services = (rest: Rest): Required<BackendServices> => ({
+    sceneManagement: pick(rest.scenes, 'sceneCreate', 'sceneDelete'),
+
+    assetReimport: pick(rest.assets, 'assetReimport'),
+    assetDuplication: pick(rest.assets, 'assetDuplicate'),
+    assetPaste: pick(rest.assets, 'assetPaste'),
+
+    projectList: {
+        ...pick(rest.projects, 'projectActivity'),
+        ...pick(rest.users, 'userProjects', 'userUsage'),
+        ...pick(rest.apps, 'appStarterKits')
+    },
+    projectManagement: {
+        ...pick(rest.projects, 'projectCreate', 'projectDelete', 'projectUnlock'),
+        ...rest.watch,
+        ...rest.star
+    },
+    projectTransfer: pick(rest.projects, 'projectTransfer', 'projectAcceptTransfer', 'projectDeclineTransfer'),
+    teamList: {
+        ...pick(rest.projects, 'projectCollabList'),
+        ...pick(rest.users, 'userCollabList'),
+        ...pick(rest.invitations, 'invitationList')
+    },
+    teamManagement: {
+        ...pick(rest.projects, 'projectCollabCreate', 'projectCollabUpdate', 'projectCollabDelete'),
+        ...pick(rest.invitations, 'invitationCreate', 'invitationDelete')
+    },
+    accountManagement: { ...pick(rest.users, 'userCreate', 'userDelete'), ...rest.payment },
+
+    projectExport: pick(rest.projects, 'projectExport'),
+    projectImport: { ...pick(rest.projects, 'projectImport'), ...rest.upload },
+    jobs: { ...rest.jobs },
+
+    builds: {
+        ...pick(rest.apps, 'appGet'),
+        ...pick(rest.projects, 'projectApps', 'projectBuilds')
+    },
+    publishing: {
+        ...pick(rest.apps, 'appCreate', 'appDelete'),
+        ...pick(rest.projects, 'projectBuildDelete')
+    },
+    downloads: pick(rest.apps, 'appDownload'),
+
+    storeCatalog: pick(rest.store, 'storeList', 'storeGet', 'storeAssets', 'storeAssetFile', 'storeLicenses'),
+    storeImport: { ...pick(rest.store, 'storeClone'), ...pick(rest.assets, 'assetClone') },
+    storePublishing: pick(rest.store, 'storeMove', 'storeUpload'),
+    userAssets: pick(rest.assets, 'assetsList'),
+
+    branchList: {
+        ...pick(rest.projects, 'projectBranches'),
+        ...pick(rest.home, 'homeBranch')
+    },
+    branches: pick(rest.branches, 'branchCreate', 'branchCheckout', 'branchOpen', 'branchClose', 'branchDelete'),
+    checkpointHistory: {
+        ...pick(rest.checkpoints, 'checkpointGet'),
+        ...pick(rest.branches, 'branchCheckpoints')
+    },
+    checkpoints: pick(rest.checkpoints, 'checkpointCreate', 'checkpointRestore', 'checkpointHardReset'),
+    diffs: { ...rest.diff },
+    merges: { ...rest.merge, ...rest.conflicts },
+
+    onboarding: pick(rest.home, 'homeSceneOpened', 'homeSceneEvent'),
+
+    pages: {
+        project: (projectId) => `/project/${projectId}`,
+        user: (username) => `/user/${username}`
+    }
+});
 
 /** The error an unsupported operation reports through its caller's usual error path. */
 export const UNSUPPORTED = 'Not available with this backend';
 
-let adapter: BackendAdapter | null = null;
 let instance: Backend | null = null;
 
 /**
- * Selects the page's backend and routes editor-api traffic through its transport. Must run once,
- * before modules that read the backend evaluate.
- *
- * @param next - The adapter.
- */
-export const selectBackend = (next: BackendAdapter) => {
-    if (adapter) {
-        throw new Error(`backend already selected: ${adapter.name}`);
-    }
-    adapter = next;
-    globals.transport = next.transport;
-};
-
-/**
- * Builds the selected backend's services on the configured REST client. Runs once, in
- * `Editor._registerApi`, after `config` has been read.
+ * Builds the page's backend on the configured REST client. Runs once, in `Editor._registerApi`,
+ * after `config` has been read.
  *
  * @param rest - The REST client.
  * @param clients - Creates the core clients on first use.
+ * @param unsupported - The services the page's backend does not provide, from `config.unsupported`.
  * @returns The backend.
  */
-export const initBackend = (rest: Rest, clients: BackendClients) => {
-    if (!adapter) {
-        throw new Error('no backend selected: the page entry must call selectBackend()');
-    }
+export const initBackend = (rest: Rest, clients: BackendClients, unsupported: readonly string[] = []) => {
     if (instance) {
         throw new Error('backend already initialized');
     }
 
-    const { name, transport } = adapter;
+    const { transport } = globals;
     let realtime: Realtime;
     let messenger: Messenger;
     let relay: RelayServer;
 
     instance = {
-        ...adapter.services(rest),
-        name,
+        ...Object.fromEntries(Object.entries(services(rest)).filter(([name]) => !unsupported.includes(name))),
         transport,
         get realtime() {
             return (realtime ??= clients.realtime());
@@ -200,10 +236,9 @@ export const backend = () => {
 };
 
 /**
- * Forgets the selection. Tests only.
+ * Forgets the backend. Tests only.
  */
 export const resetBackend = () => {
-    adapter = null;
     instance = null;
     globals.transport = nativeTransport;
 };

@@ -1,7 +1,7 @@
 import { expect } from 'chai';
 import { describe, it } from 'mocha';
 
-import { Relay } from '../../src/local/relay';
+import { Relay } from '../../src/backend/relay';
 
 const client = (relay: Relay, user: number) => {
     const messages: unknown[] = [];

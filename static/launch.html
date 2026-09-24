@@ -47,7 +47,9 @@
 
     <script type='module' src='/js/pc-bootstrap.js'></script>
 
-    <!-- config is set by src/launch/local/bootstrap.ts, not injected by a server -->
-    <script type='module' src='/js/launch-local.js'></script>
+    <!-- stands in for the server's injected config: sets config and routes the page's requests and sockets to the local backend.
+         a module like the bundle after it, so the two run in order -->
+    <script type='module' src='/js/backend/launch.js'></script>
+    <script type='module' src='/js/launch.js'></script>
 </body>
 </html>
