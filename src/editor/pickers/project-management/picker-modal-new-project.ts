@@ -327,7 +327,7 @@ editor.once('load', () => {
 
     const createBtn = button({ kind: 'primary', text: 'Create project' });
     footer.append(createBtn);
-    const createTooltip = TooltipHandle.make({ text: UNSUPPORTED, align: 'bottom' });
+    const createTooltip = TooltipHandle.make({ root: overlay.dom, text: UNSUPPORTED, align: 'bottom' });
 
     // attach listener to create button; clicks while it's busy are ignored, so nothing is made twice
     createBtn.on('click', () => {

@@ -58,7 +58,7 @@ editor.once('load', () => {
     // deleting needs the backend's project management
     const managed = !!backend().projectManagement;
     if (!managed) {
-        TooltipHandle.attach({ target: deleteBtn.dom, text: UNSUPPORTED, align: 'bottom' });
+        TooltipHandle.attach({ root: settings.dom, target: deleteBtn.dom, text: UNSUPPORTED, align: 'bottom' });
     }
     deleteBtn.on('click', () => editor.call('picker:project:modal:deleteProjectConfirmation', current()));
 
@@ -96,7 +96,7 @@ editor.once('load', () => {
     // adding yourself needs the backend's team management
     const teamManaged = !!backend().teamManagement;
     if (!teamManaged) {
-        TooltipHandle.attach({ target: addMe.dom, text: UNSUPPORTED, align: 'top' });
+        TooltipHandle.attach({ root: settings.dom, target: addMe.dom, text: UNSUPPORTED, align: 'top' });
     }
     addMe.on('click', () => {
         const project = current();

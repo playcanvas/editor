@@ -66,7 +66,7 @@ editor.once('load', () => {
     const deleteButton = button({ kind: 'danger', text: 'Delete organization', enabled: false });
     footer.append(deleteButton);
     if (!deletable) {
-        TooltipHandle.attach({ target: deleteButton.dom, text: UNSUPPORTED, align: 'bottom' });
+        TooltipHandle.attach({ root: overlay.dom, target: deleteButton.dom, text: UNSUPPORTED, align: 'bottom' });
     }
 
     deleteButton.on('click', () => {

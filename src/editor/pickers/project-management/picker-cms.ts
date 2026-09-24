@@ -559,8 +559,9 @@ editor.once('load', () => {
     // the backend's write services; without one, its controls stay and are disabled
     const importable = !!backend().projectImport;
     const accounts = !!backend().accountManagement;
+    // in the overlay, since the layout root's tooltips sit below the page
     const unsupported = (target: Element, align: 'top' | 'bottom' | 'left' | 'right' = 'bottom') =>
-        TooltipHandle.attach({ target: target.dom, text: UNSUPPORTED, align });
+        TooltipHandle.attach({ root: overlay.dom, target: target.dom, text: UNSUPPORTED, align });
 
     const panel = box('cms-root');
     overlay.append(panel);
@@ -1011,7 +1012,9 @@ editor.once('load', () => {
     meId.dom.setAttribute('aria-haspopup', 'menu');
 
     // one tooltip, moved to each rebuilt upgrade button
-    const upgradeTooltip = accounts ? null : TooltipHandle.make({ text: UNSUPPORTED, align: 'right' });
+    const upgradeTooltip = accounts
+        ? null
+        : TooltipHandle.make({ root: overlay.dom, text: UNSUPPORTED, align: 'right' });
 
     // storage breakdown, anchored next to the storage card
     const storagePopover = box('cms-storage-popover');

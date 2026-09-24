@@ -88,7 +88,7 @@ editor.once('load', () => {
     const createButton = button({ kind: 'primary', text: 'Create organization', enabled: false });
     footer.append(createButton);
     if (!backend().accountManagement) {
-        TooltipHandle.attach({ target: createButton.dom, text: UNSUPPORTED, align: 'bottom' });
+        TooltipHandle.attach({ root: overlay.dom, target: createButton.dom, text: UNSUPPORTED, align: 'bottom' });
     }
 
     createButton.on('click', () => {
