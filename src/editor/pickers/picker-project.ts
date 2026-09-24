@@ -571,11 +571,14 @@ editor.once('load', () => {
     editor.method('picker:project:open', (id: number, ownerId: number, option?: string, options: typeof view = {}) => {
         view = options;
         openId = id;
+
+        // switch now: callers such as picker-builds-publish flag their hide handlers only around this call
+        select(fallback(option));
+        sync();
+
         editor.call('projects:getOne', id, (res) => {
             currentProject = res;
             refreshUI();
-            select(fallback(option));
-            sync();
 
             // signed out there's no one to load
             if (!ownerId) {
