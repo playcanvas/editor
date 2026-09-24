@@ -973,7 +973,7 @@ editor.once('load', () => {
         });
 
         if (!loadedApps) {
-            service('publishing')
+            service('builds')
                 .projectApps()
                 .on('load', (status, data) => {
                     const apps = data.result;

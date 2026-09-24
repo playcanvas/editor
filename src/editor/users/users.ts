@@ -78,7 +78,7 @@ editor.once('load', () => {
 
     // Gets user's collaborators
     editor.method('users:collaborators', (id, success, errorFn) => {
-        const service = backend().teamManagement;
+        const service = backend().teamList;
         if (!service) {
             errorFn?.(0, UNSUPPORTED);
             return;
@@ -194,7 +194,7 @@ editor.once('load', () => {
 
     // Gets the user's storage usage
     editor.method('users:getUsage', (id, success, errorFn) => {
-        const service = backend().accountManagement;
+        const service = backend().projectList;
         if (!service) {
             errorFn?.(0, UNSUPPORTED);
             return;

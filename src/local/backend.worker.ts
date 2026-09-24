@@ -49,6 +49,9 @@ const NOT_FOUND: Reply = { status: 404, body: { error: 'not available in local m
 
 const ok = (body: unknown): Reply => ({ status: 200, body });
 
+// the empty page each list read answers, in the pagination shapes its pickers read
+const NONE = ok({ result: [], pagination: { skip: 0, limit: 0, total: 0, hasMore: false } });
+
 const form = (body: unknown) => ((body as { form?: Form })?.form ?? {}) as Form;
 
 const ids = (body: unknown) => {
@@ -94,7 +97,9 @@ const user = {
     flags: { tips: { ...TIPS } },
     email: '',
     plan: { id: 0, type: 'personal' },
-    limits: { seats: 1 },
+    // the projects page reads the allowance in MB from `limits`, and lists the user's organizations
+    limits: { seats: 1, diskAllowance: 1024 },
+    organizations: [] as unknown[],
     size: 0,
     diskAllowance: Number.MAX_SAFE_INTEGER
 };
@@ -136,6 +141,15 @@ const ROUTES: [RegExp, Handler][] = [
     [/^\/api\/projects\/\d+\/assets/, () => assetList()],
     [/^\/api\/projects\/\d+\/scenes/, () => ok({ result: [scene] })],
     [/^\/api\/projects\/\d+\/branches/, () => ok({ result: [branch], pagination: { hasMore: false } })],
+    [/^\/editor\/project\/\d+\/branch(\?|$)/, () => ok(branch)],
+    // nothing is ever published, checkpointed or shared locally, so these lists are empty
+    [/^\/api\/projects\/\d+\/(apps|builds|collaborators|activity)(\?|$)/, () => NONE],
+    [/^\/api\/branches\/[^/]+\/checkpoints(\?|$)/, () => NONE],
+    [/^\/api\/(apps|invitations|store)(\?|$)/, () => NONE],
+    [/^\/api\/assets(\?|$)/, () => NONE],
+    [new RegExp(`^/api/users/${USER_ID}/projects(\\?|$)`), () => ok({ result: [project] })],
+    [/^\/api\/users\/\d+\/collaborators(\?|$)/, () => NONE],
+    [/^\/api\/users\/\d+\/usage(\?|$)/, () => ok({ total: 0 })],
     [/^\/api\/projects\/\d+(\?|$)/, () => ok(project)],
     [/^PUT \/api\/projects\/\d+(\?|$)/, (req) => projectUpdate(req.body)],
     [/^POST \/api\/projects\/\d+\/image(\?|$)/, (req) => projectImage(req.body)],

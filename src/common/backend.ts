@@ -18,6 +18,10 @@ type Picked<G extends keyof Rest, K extends keyof Rest[G]> = Pick<Rest[G], K>;
  * denial is an error from a supported operation, and a disconnection is temporary state of the
  * realtime, messenger or relay client, never a missing service.
  *
+ * A workflow's reads (`builds`, `branchList`, ...) are separate from its writes, so a backend can
+ * list what it has while the actions stay unsupported: the pickers open and only their actions are
+ * disabled.
+ *
  * Calls every page needs to boot (project, scene, asset and user reads, asset writes, tips) stay
  * on the REST client, since every backend answers them.
  */
@@ -28,38 +32,38 @@ export type BackendServices = {
     assetDuplication?: Picked<'assets', 'assetDuplicate'>;
     assetPaste?: Picked<'assets', 'assetPaste'>;
 
-    projectManagement?: Picked<'projects', 'projectCreate' | 'projectDelete' | 'projectUnlock' | 'projectActivity'> &
-        Picked<'users', 'userProjects'> &
-        Picked<'apps', 'appStarterKits'> &
+    projectList?: Picked<'projects', 'projectActivity'> &
+        Picked<'users', 'userProjects' | 'userUsage'> &
+        Picked<'apps', 'appStarterKits'>;
+    projectManagement?: Picked<'projects', 'projectCreate' | 'projectDelete' | 'projectUnlock'> &
         Rest['watch'] &
         Rest['star'];
     projectTransfer?: Picked<'projects', 'projectTransfer' | 'projectAcceptTransfer' | 'projectDeclineTransfer'>;
-    teamManagement?: Picked<
-        'projects',
-        'projectCollabList' | 'projectCollabCreate' | 'projectCollabUpdate' | 'projectCollabDelete'
-    > &
+    teamList?: Picked<'projects', 'projectCollabList'> &
         Picked<'users', 'userCollabList'> &
-        Rest['invitations'];
-    accountManagement?: Picked<'users', 'userCreate' | 'userDelete' | 'userUsage'> & Rest['payment'];
+        Picked<'invitations', 'invitationList'>;
+    teamManagement?: Picked<'projects', 'projectCollabCreate' | 'projectCollabUpdate' | 'projectCollabDelete'> &
+        Picked<'invitations', 'invitationCreate' | 'invitationDelete'>;
+    accountManagement?: Picked<'users', 'userCreate' | 'userDelete'> & Rest['payment'];
 
     /** Completion is announced by the messenger's `job.update`, then read with `jobs`. */
     projectExport?: Picked<'projects', 'projectExport'>;
     projectImport?: Picked<'projects', 'projectImport'> & Rest['upload'];
     jobs?: Rest['jobs'];
 
-    publishing?: Picked<'apps', 'appCreate' | 'appGet' | 'appDelete'> &
-        Picked<'projects', 'projectApps' | 'projectBuilds' | 'projectBuildDelete'>;
+    builds?: Picked<'apps', 'appGet'> & Picked<'projects', 'projectApps' | 'projectBuilds'>;
+    publishing?: Picked<'apps', 'appCreate' | 'appDelete'> & Picked<'projects', 'projectBuildDelete'>;
     downloads?: Picked<'apps', 'appDownload'>;
 
     storeCatalog?: Picked<'store', 'storeList' | 'storeGet' | 'storeAssets' | 'storeAssetFile' | 'storeLicenses'>;
-    storeImport?: Picked<'store', 'storeClone'>;
+    storeImport?: Picked<'store', 'storeClone'> & Picked<'assets', 'assetClone'>;
     storePublishing?: Picked<'store', 'storeMove' | 'storeUpload'>;
-    userAssets?: Picked<'assets', 'assetsList' | 'assetClone'>;
+    userAssets?: Picked<'assets', 'assetsList'>;
 
-    branches?: Picked<'branches', 'branchCreate' | 'branchCheckout' | 'branchOpen' | 'branchClose' | 'branchDelete'> &
-        Picked<'projects', 'projectBranches'> &
-        Picked<'home', 'homeBranch'>;
-    checkpoints?: Rest['checkpoints'] & Picked<'branches', 'branchCheckpoints'>;
+    branchList?: Picked<'projects', 'projectBranches'> & Picked<'home', 'homeBranch'>;
+    branches?: Picked<'branches', 'branchCreate' | 'branchCheckout' | 'branchOpen' | 'branchClose' | 'branchDelete'>;
+    checkpointHistory?: Picked<'checkpoints', 'checkpointGet'> & Picked<'branches', 'branchCheckpoints'>;
+    checkpoints?: Picked<'checkpoints', 'checkpointCreate' | 'checkpointRestore' | 'checkpointHardReset'>;
     diffs?: Rest['diff'];
     merges?: Rest['merge'] & Rest['conflicts'];
 
@@ -114,6 +118,16 @@ export type BackendClients = {
     messenger: (transport: Transport) => Messenger;
     relay: (transport: Transport) => RelayServer;
 };
+
+/**
+ * Picks REST operations into a service, keeping their arguments, Ajax handles and errors.
+ *
+ * @param src - A REST module.
+ * @param keys - The operations the service advertises.
+ * @returns The service.
+ */
+export const pick = <T extends object, K extends keyof T>(src: T, ...keys: K[]) =>
+    Object.fromEntries(keys.map((key) => [key, src[key]])) as Pick<T, K>;
 
 /** The error an unsupported operation reports through its caller's usual error path. */
 export const UNSUPPORTED = 'Not available with this backend';

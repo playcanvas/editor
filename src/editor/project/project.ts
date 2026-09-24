@@ -75,7 +75,7 @@ editor.once('load', () => {
     // Loads all the user's projects
     editor.method('projects:list', (id: string, view: string) => {
         return new Promise((resolve, reject) => {
-            const service = backend().projectManagement;
+            const service = backend().projectList;
             if (!service) {
                 reject(UNSUPPORTED);
                 return;
@@ -95,10 +95,10 @@ editor.once('load', () => {
 
     // Loads all the starter kits
     editor.method('projects:listStarterKits', (success?: (data: unknown) => void) => {
-        if (!supports('projectManagement')) {
+        if (!supports('projectList')) {
             return;
         }
-        service('projectManagement')
+        service('projectList')
             .appStarterKits()
             .on('load', (_status: number, data: { result: unknown }) => {
                 if (success) {
@@ -527,7 +527,7 @@ editor.once('load', () => {
 
     // Get project activity
     editor.method('projects:activity', (projectId, success, errorFn) => {
-        const service = backend().projectManagement;
+        const service = backend().projectList;
         if (!service) {
             errorFn?.(UNSUPPORTED);
             return;
@@ -582,7 +582,7 @@ editor.once('load', () => {
             success?: (result: unknown) => void,
             errorFn?: (status: number, error: unknown) => void
         ) => {
-            const service = backend().teamManagement;
+            const service = backend().teamList;
             if (!service) {
                 errorFn?.(0, UNSUPPORTED);
                 return;
@@ -607,7 +607,7 @@ editor.once('load', () => {
     editor.method(
         'projects:invitations',
         (options: Record<string, unknown>, success?: (result: unknown) => void, errorFn?: (error: unknown) => void) => {
-            const service = backend().teamManagement;
+            const service = backend().teamList;
             if (!service) {
                 errorFn?.(UNSUPPORTED);
                 return;

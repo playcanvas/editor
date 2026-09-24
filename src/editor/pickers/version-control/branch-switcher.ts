@@ -269,7 +269,7 @@ export const createBranchSwitcher = (host: Container) => {
         render();
 
         handleCallback(
-            service('branches').projectBranches({
+            service('branchList').projectBranches({
                 limit: PAGE_SIZE,
                 skip: skip as unknown as number,
                 closed: filterSelect.value === 'closed',

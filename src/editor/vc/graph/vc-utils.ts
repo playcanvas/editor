@@ -1047,7 +1047,7 @@ editor.once('load', () => {
             h.branch = h.branchId;
 
             handleCallback(
-                service('checkpoints').branchCheckpoints({
+                service('checkpointHistory').branchCheckpoints({
                     branchId: h.branch,
                     taskType: h.task_type,
                     graphStartId: h.graphStartId,

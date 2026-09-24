@@ -309,7 +309,7 @@ editor.once('load', () => {
         loadingMore = true;
         skip += APP_LIMIT;
         const gen = loadGen;
-        service('publishing')
+        service('builds')
             .projectBuilds(APP_LIMIT, skip, getServerFilters())
             .on('load', (status, data) => {
                 loadingMore = false;
@@ -483,7 +483,7 @@ editor.once('load', () => {
 
         const fetched = [];
         const fetchPage = function (skip: number) {
-            service('publishing')
+            service('builds')
                 .projectApps(APP_INDEX_PAGE, skip)
                 .on('load', (status, data) => {
                     const page = data?.result || [];
@@ -1578,7 +1578,7 @@ editor.once('load', () => {
         }
 
         loadAppIndex(() => {
-            service('publishing')
+            service('builds')
                 .projectBuilds(limit, 0, getServerFilters())
                 .on('load', (status, data) => {
                     if (gen !== loadGen) {
@@ -1799,7 +1799,7 @@ editor.once('load', () => {
             return;
         }
         primaryFallbackId = id;
-        service('publishing')
+        service('builds')
             .appGet(id)
             .on('load', (status, data) => {
                 if (config.project.primaryApp !== id || !data) {
