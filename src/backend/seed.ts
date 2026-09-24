@@ -115,6 +115,9 @@ export const createSeedAssets = (): SeedAsset[] =>
     Object.values(ASSETS as Record<string, Record<string, unknown>>).map((asset) => {
         const id = Number(asset.id);
         const file = asset.file as { filename?: string } | null;
+
+        // only what would end or corrupt the path; the static server leaves other escapes undecoded
+        const name = file?.filename?.replace(/[%#?]/g, encodeURIComponent);
         return {
             id,
             data: {
@@ -125,8 +128,6 @@ export const createSeedAssets = (): SeedAsset[] =>
                 region: null,
                 scope: { type: 'project', id: PROJECT_ID }
             },
-            file: file?.filename
-                ? `files/assets/${id}/${asset.revision ?? 1}/${encodeURIComponent(file.filename)}`
-                : undefined
+            file: name ? `files/assets/${id}/${asset.revision ?? 1}/${name}` : undefined
         };
     });
