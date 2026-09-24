@@ -11,10 +11,10 @@ import {
     TextInput
 } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED_TIP } from '@/common/backend';
+import { backend, UNSUPPORTED } from '@/common/backend';
 import { createLog } from '@/common/sentry';
-import { supports, service } from '@/common/supports';
-import { tooltip, tooltipSimpleItem } from '@/common/tooltips';
+import { service } from '@/common/supports';
+import { tooltip, tooltipSimpleItem, TooltipHandle } from '@/common/tooltips';
 import { convertDatetime } from '@/common/utils';
 import { config } from '@/editor/config';
 
@@ -53,9 +53,6 @@ editor.once('load', () => {
     const selectedScenesKey = `publish:selectedScenes:${config.project.id}:${config.self.branch.id}`;
 
     editor.method('picker:publish:new', () => {
-        if (!supports('publishing')) {
-            return;
-        }
         mode = 'publish';
         editor.call('picker:project', 'publish-new');
         container.class.remove('download-mode');
@@ -69,9 +66,6 @@ editor.once('load', () => {
     });
 
     editor.method('picker:publish:download', () => {
-        if (!supports('downloads')) {
-            return;
-        }
         mode = 'download';
         editor.call('picker:project', 'publish-download');
         container.class.add('download-mode');
@@ -596,7 +590,7 @@ editor.once('load', () => {
     if (!backend().publishing) {
         TooltipHandle.attach({
             target: btnPublish.dom,
-            ...UNSUPPORTED_TIP,
+            text: UNSUPPORTED,
             align: 'top',
             root: editor.call('layout.root')
         });
@@ -675,7 +669,7 @@ editor.once('load', () => {
     if (!backend().downloads) {
         TooltipHandle.attach({
             target: btnWebDownload.dom,
-            ...UNSUPPORTED_TIP,
+            text: UNSUPPORTED,
             align: 'top',
             root: editor.call('layout.root')
         });

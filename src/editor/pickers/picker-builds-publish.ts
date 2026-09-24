@@ -1,8 +1,9 @@
 import { Container, Label, Menu, MenuItem, Button } from '@playcanvas/pcui';
 
-import { backend } from '@/common/backend';
+import { backend, UNSUPPORTED } from '@/common/backend';
 import { installEllipsisTooltips } from '@/common/ellipsis-tooltip';
 import { supports, service } from '@/common/supports';
+import { TooltipHandle } from '@/common/tooltips';
 import { bytesToHuman, convertDatetime, countToHuman } from '@/common/utils';
 import { config } from '@/editor/config';
 
@@ -411,7 +412,8 @@ editor.once('load', () => {
             {
                 text: 'Delete',
                 class: 'delete',
-                onIsEnabled: () => editor.call('permissions:write') && canDeleteBuild(menuApp) && !!deletion(menuApp),
+                onIsEnabled: () =>
+                    editor.call('permissions:write') && canDeleteBuild(menuApp) && !!backend().publishing,
                 onSelect: () => {
                     deleteBuild(menuApp);
                 }
@@ -438,14 +440,7 @@ editor.once('load', () => {
     };
 
     // register panel with project popup
-    // without the backend's publishing service the menu is registered hidden, like a panel
-    editor.call(
-        backend().publishing ? 'picker:project:registerMenu' : 'picker:project:registerPanel',
-        'builds-publish',
-        'Builds',
-        panel,
-        'Builds & Publish'
-    );
+    editor.call('picker:project:registerMenu', 'builds-publish', 'Builds', panel, 'Builds & Publish');
     editor.call('picker:project:registerPanel', 'build-detail', 'Build Details', detailPanel);
 
     // hide button if the user doesn't have the right permissions
@@ -1363,7 +1358,7 @@ editor.once('load', () => {
             if (!backend().publishing) {
                 const tip = TooltipHandle.attach({
                     target: primary.dom,
-                    ...UNSUPPORTED_TIP,
+                    text: UNSUPPORTED,
                     align: 'bottom',
                     root: editor.call('layout.root')
                 });
@@ -1376,13 +1371,13 @@ editor.once('load', () => {
 
         if (canDelete) {
             const del = new Button({ text: 'Delete', class: 'delete' });
-            if (deletion(app)) {
+            if (backend().publishing) {
                 detailEvents.push(handlePermissions(del));
             } else {
                 del.enabled = false;
                 const tip = TooltipHandle.attach({
                     target: del.dom,
-                    ...UNSUPPORTED_TIP,
+                    text: UNSUPPORTED,
                     align: 'bottom',
                     root: editor.call('layout.root')
                 });
@@ -2006,7 +2001,7 @@ editor.once('load', () => {
 
     // open publishing popup
     editor.method('picker:builds-publish', (options: { reload?: boolean } = {}) => {
-        if (!supports('publishing')) {
+        if (!supports('builds')) {
             return;
         }
         reloadOnNextShow = !!options.reload;

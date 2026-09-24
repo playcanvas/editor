@@ -378,7 +378,6 @@ editor.once('load', () => {
                 // Deployment
                 text: 'Publishing',
                 icon: 'E237',
-                onIsEnabled: () => !!backend().publishing,
                 onSelect: () => editor.call('picker:builds-publish')
             },
             {
@@ -386,7 +385,6 @@ editor.once('load', () => {
                 text: 'Version Control',
                 icon: 'E399',
                 onIsVisible: () => !legacyScripts && editor.call('permissions:read'),
-                onIsEnabled: () => !!backend().branches,
                 onSelect: () => editor.call('picker:versioncontrol')
             },
             {
