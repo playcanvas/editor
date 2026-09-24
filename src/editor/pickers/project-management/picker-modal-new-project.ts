@@ -1,6 +1,8 @@
 import { BooleanInput, Container, Element, Label, SelectInput, TextAreaInput, TextInput } from '@playcanvas/pcui';
 
+import { backend, UNSUPPORTED } from '@/common/backend';
 import { service } from '@/common/supports';
+import { TooltipHandle } from '@/common/tooltips';
 import { config } from '@/editor/config';
 
 import { button } from './components/button';
@@ -89,7 +91,7 @@ editor.once('load', () => {
         });
 
         // forks finish as jobs
-        createBtn.enabled = !!backend().projectCreation && (!formInputs.fork_from || !!backend().jobs);
+        createBtn.enabled = !!backend().projectManagement && (!formInputs.fork_from || !!backend().jobs);
         if (createBtn.enabled) {
             createTooltip.detach();
         } else {
@@ -325,7 +327,7 @@ editor.once('load', () => {
 
     const createBtn = button({ kind: 'primary', text: 'Create project' });
     footer.append(createBtn);
-    const createTooltip = TooltipHandle.make({ root: overlay.dom, ...UNSUPPORTED_TIP, align: 'bottom' });
+    const createTooltip = TooltipHandle.make({ text: UNSUPPORTED, align: 'bottom' });
 
     // attach listener to create button; clicks while it's busy are ignored, so nothing is made twice
     createBtn.on('click', () => {

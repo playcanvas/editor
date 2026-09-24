@@ -87,8 +87,8 @@ editor.once('load', () => {
     const unlockable = !!backend().projectUnlock;
     const unlockButton = button({ kind: 'primary', icon: 'E340', text: 'Unlock' });
     lockedContainer.append(unlockButton);
-    if (!unlockable) {
-        TooltipHandle.attach({ target: unlockButton.dom, ...UNSUPPORTED_TIP, align: 'bottom' });
+    if (!managed) {
+        TooltipHandle.attach({ target: unlockButton.dom, text: UNSUPPORTED, align: 'bottom' });
     }
     lockedContainer.style.display = 'none'; // hide by default
 

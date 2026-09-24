@@ -556,13 +556,11 @@ editor.once('load', () => {
     });
     root.append(overlay);
 
-    // the backend's services; without one, its controls stay and are disabled
+    // the backend's write services; without one, its controls stay and are disabled
     const importable = !!backend().projectImport;
     const accounts = !!backend().accountManagement;
-    const pages = !!backend().pages;
-    // in the overlay, since the layout root's tooltips sit below the page
     const unsupported = (target: Element, align: 'top' | 'bottom' | 'left' | 'right' = 'bottom') =>
-        TooltipHandle.attach({ root: overlay.dom, target: target.dom, ...UNSUPPORTED_TIP, align });
+        TooltipHandle.attach({ target: target.dom, text: UNSUPPORTED, align });
 
     const panel = box('cms-root');
     overlay.append(panel);
@@ -597,7 +595,7 @@ editor.once('load', () => {
     });
     side.append(importSideButton);
     if (!importable) {
-        unsupported(importSideButton, 'left');
+        unsupported(importSideButton, 'right');
     }
     importSideButton.on('click', () => filePicker.click());
 
@@ -1012,11 +1010,8 @@ editor.once('load', () => {
     pressable(meId.dom, 'Account menu', openAccountMenu);
     meId.dom.setAttribute('aria-haspopup', 'menu');
 
-    // one tooltip, moved to each rebuilt upgrade button. beside the popover and above it, which would
-    // otherwise cover its arrow and the gap the pointer crosses to reach its links
-    const upgradeTooltip = accounts
-        ? null
-        : TooltipHandle.make({ root, ...UNSUPPORTED_TIP, align: 'left', class: 'cms-popover-tooltip' });
+    // one tooltip, moved to each rebuilt upgrade button
+    const upgradeTooltip = accounts ? null : TooltipHandle.make({ text: UNSUPPORTED, align: 'right' });
 
     // storage breakdown, anchored next to the storage card
     const storagePopover = box('cms-storage-popover');
@@ -1811,7 +1806,7 @@ editor.once('load', () => {
 
     // method to display panel
     editor.method('picker:project:cms', () => {
-        if (!supports('projectManagement')) {
+        if (!supports('projectList')) {
             return;
         }
 

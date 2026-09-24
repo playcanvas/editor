@@ -1,6 +1,6 @@
 import { Container, Label, TextInput } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED_TIP } from '@/common/backend';
+import { backend, UNSUPPORTED } from '@/common/backend';
 import { TooltipHandle } from '@/common/tooltips';
 
 import { button } from './components/button';
@@ -66,7 +66,7 @@ editor.once('load', () => {
     const deleteButton = button({ kind: 'danger', text: 'Delete organization', enabled: false });
     footer.append(deleteButton);
     if (!deletable) {
-        TooltipHandle.attach({ root: overlay.dom, target: deleteButton.dom, ...UNSUPPORTED_TIP, align: 'bottom' });
+        TooltipHandle.attach({ target: deleteButton.dom, text: UNSUPPORTED, align: 'bottom' });
     }
 
     deleteButton.on('click', () => {

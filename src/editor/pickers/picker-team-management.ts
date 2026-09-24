@@ -1,7 +1,8 @@
 import { Element, Label, Button, Menu, MenuItem, Container, TextInput } from '@playcanvas/pcui';
 
-import { backend } from '@/common/backend';
+import { backend, UNSUPPORTED } from '@/common/backend';
 import { supports } from '@/common/supports';
+import { TooltipHandle } from '@/common/tooltips';
 
 const ACCESS_LEVEL_LABELS = new Map([
     ['admin', 'Admin'],
@@ -31,7 +32,7 @@ editor.once('load', () => {
 
     // team edits need the backend's team management; one tooltip follows the hovered blocked control
     const managed = !!backend().teamManagement;
-    const unsupported = managed ? null : TooltipHandle.make({ ...UNSUPPORTED_TIP, align: 'top' });
+    const unsupported = managed ? null : TooltipHandle.make({ text: UNSUPPORTED, align: 'top' });
     const explain = (el: Element) => {
         if (unsupported) {
             el.dom.addEventListener('mouseenter', () => unsupported.attach(el.dom));
@@ -286,13 +287,7 @@ editor.once('load', () => {
     });
 
     // register panel with project popup
-    editor.call(
-        backend().teamManagement ? 'picker:project:registerMenu' : 'picker:project:registerPanel',
-        'team',
-        'Team',
-        panel,
-        'Team'
-    );
+    editor.call('picker:project:registerMenu', 'team', 'Team', panel, 'Team');
 
     // hide button if the user doesn't have the right permissions
     if (!editor.call('permissions:read')) {
@@ -719,7 +714,7 @@ editor.once('load', () => {
 
     // show the project management picker
     editor.method('picker:team:management', () => {
-        if (!supports('teamManagement')) {
+        if (!supports('teamList')) {
             return;
         }
         editor.call('picker:project', 'team');

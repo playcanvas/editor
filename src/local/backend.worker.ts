@@ -84,6 +84,8 @@ const project = {
     fork_count: 0,
     views: 0,
     size: { total: 0 },
+    created: CREATED,
+    modified: CREATED,
     // null until an image is uploaded; `picker-project.ts` treats any object as having one
     thumbnails: null as Record<string, string> | null,
     masterBranch: BRANCH_ID,

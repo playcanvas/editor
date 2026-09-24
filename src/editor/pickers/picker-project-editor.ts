@@ -37,11 +37,11 @@ editor.once('load', () => {
         editor.call('localStorage:set', PROJECTS_OPENED_KEY, Object.fromEntries(kept));
     }
 
-    // the projects page has its own tab, so this one keeps the open project. it needs the backend's project management
-    const managed = !!backend().projectManagement;
-    const seeAll = new Button({ class: 'project-cms-button', text: 'See all projects', enabled: managed });
+    // the projects page has its own tab, so this one keeps the open project. it needs the backend's project list
+    const listed = !!backend().projectList;
+    const seeAll = new Button({ class: 'project-cms-button', text: 'See all projects', enabled: listed });
     leftPanel.append(seeAll);
-    if (!managed) {
+    if (!listed) {
         TooltipHandle.attach({ target: seeAll.dom, text: UNSUPPORTED, align: 'bottom' });
     }
     seeAll.on('click', () => openProjects());
