@@ -184,6 +184,9 @@ function duplicateInBackend(entities: Entity[], options: { history?: boolean } =
             if (!callback) {
                 return;
             }
+            if (data.status === 'error') {
+                console.error(data.message);
+            }
 
             const result = data.multTaskResults.map((d: { newRootId: any }) => d.newRootId);
             callback(result);

@@ -412,6 +412,9 @@ function pasteInBackend(data: Record<string, any>, parent: Entity, options: { hi
             if (!callback) {
                 return;
             }
+            if (data.status === 'error') {
+                console.error(data.message);
+            }
 
             const result = data.multTaskResults.map((d: { newRootId: any }) => d.newRootId);
             callback(result);
