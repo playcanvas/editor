@@ -72,7 +72,12 @@ export type BackendServices = {
     onboarding?: Picked<'home', 'homeSceneOpened' | 'homeSceneEvent'>;
 
     /** Urls of the site's pages outside the editor. */
-    pages?: { project: (projectId: number) => string; user: (username: string) => string };
+    pages?: {
+        project: (projectId: number) => string;
+        user: (username: string) => string;
+        account: () => string;
+        explore: () => string;
+    };
 };
 
 /**
@@ -179,7 +184,9 @@ export const services = (rest: Rest): Required<BackendServices> => ({
 
     pages: {
         project: (projectId) => `/project/${projectId}`,
-        user: (username) => `/user/${username}`
+        user: (username) => `/user/${username}`,
+        account: () => '/account',
+        explore: () => '/explore/featured'
     }
 });
 

@@ -215,6 +215,8 @@ describe('services', () => {
         expect([...Object.keys(rests), 'pages'].sort()).to.deep.equal([...SERVICES].sort());
         expect(pages.project(5)).to.equal('/project/5');
         expect(pages.user('ada')).to.equal('/user/ada');
+        expect(pages.account()).to.equal('/account');
+        expect(pages.explore()).to.equal('/explore/featured');
 
         const ops = new Map<unknown, string>();
         for (const group of Object.keys(rest) as (keyof Rest)[]) {

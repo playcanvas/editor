@@ -1,7 +1,7 @@
 import type { MenuItem } from '@playcanvas/pcui';
 import { Button, Container, Element, Label, Menu, Overlay, TextInput } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED_TIP } from '@/common/backend';
+import { backend, UNSUPPORTED } from '@/common/backend';
 import { supports } from '@/common/supports';
 import { TooltipHandle } from '@/common/tooltips';
 import { bytesToHuman, countToHuman, escapeHtml } from '@/common/utils';
@@ -614,7 +614,7 @@ editor.once('load', () => {
     };
 
     const projectsNav = navItem('E139', 'Projects', () => setFilter('all'));
-    navItem('E129', 'Explore', () => window.open(`${config.url.home}/explore/featured`, '_blank'));
+    navItem('E129', 'Explore', () => openPage((pages) => pages.explore()));
     navItem('E232', 'Docs', () => window.open('https://developer.playcanvas.com/', '_blank'));
 
     // recents and organizations scroll, so storage and the account row stay pinned at the bottom
@@ -941,12 +941,9 @@ editor.once('load', () => {
 
     // same look as the project menu, with delete set apart in red
     const orgDropdownMenu = addMenu('picker-builds-menu', [
-        {
-            ...menuItem('organization-details', 'Organization details', () =>
-                openPage((site) => `${site.user(dropdownOrg.username)}/account`)
-            ),
-            onIsEnabled: () => pages
-        },
+        menuItem('organization-details', 'Organization details', () =>
+            openPage((pages) => `${pages.user(dropdownOrg.username)}/account`)
+        ),
         menuItem(
             'organization-delete',
             'Delete organization',
