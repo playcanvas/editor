@@ -51,13 +51,20 @@ const STATIC_ASSETS = [
     { src: 'node_modules/@playcanvas/attribute-parser/dist/libs.d.ts', dest: 'types/libs.d.ts' }
 ];
 
-// the local shells, the launch page's canvas bootstrap, vendored from the monorepo, and the seeded
-// project's asset files
+const ENGINE_VERSION = pkg.devDependencies.playcanvas;
+const ENGINE_BUILD = 'node_modules/playcanvas/build';
+
+// the local shells, the launch page's canvas bootstrap, vendored from the monorepo, the seeded
+// project's asset files, and the engine, named like the cdn's so the engine settings panel shows its
+// version
 const LOCAL_ASSETS = [
     { src: 'static/index.html', dest: 'index.html' },
     { src: 'static/code-editor.html', dest: 'code-editor.html' },
     { src: 'static/js/pc-bootstrap.js', dest: 'js/pc-bootstrap.js' },
-    { src: 'static/project/files', dest: 'static/project/files' }
+    { src: 'static/project/files', dest: 'static/project/files' },
+    { src: `${ENGINE_BUILD}/playcanvas.min.js`, dest: `js/engine/playcanvas-${ENGINE_VERSION}.min.js` },
+    { src: `${ENGINE_BUILD}/playcanvas.min.mjs`, dest: `js/engine/playcanvas-${ENGINE_VERSION}.min.mjs` },
+    { src: `${ENGINE_BUILD}/playcanvas.d.ts`, dest: `js/engine/playcanvas-${ENGINE_VERSION}.d.ts` }
 ];
 
 const OUT_DIR = 'dist';
@@ -543,10 +550,7 @@ const esbuildBundlePlugin = (local) => {
 
             if (local) {
                 const html = fs.readFileSync('static/launch.html', 'utf8');
-                fs.writeFileSync(
-                    path.join(out, 'launch.html'),
-                    html.replaceAll('__ENGINE_VERSION__', pkg.devDependencies.playcanvas)
-                );
+                fs.writeFileSync(path.join(out, 'launch.html'), html.replaceAll('__ENGINE_VERSION__', ENGINE_VERSION));
             }
 
             const t0 = performance.now();

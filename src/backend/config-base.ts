@@ -93,9 +93,9 @@ export const URL_BASE = {
     api: '/api',
     home: location.origin,
     frontend: '/',
-    // same public cdn url the backend injects; only the launch page, script parsing and
-    // intellisense read it, the editor viewport runs the bundled engine
-    engine: `https://code.playcanvas.com/playcanvas-${ENGINE_VERSION}.min.js`,
+    // the build's copy of the cdn engine; only script parsing and intellisense read it, the editor
+    // viewport runs the bundled engine and the launch shell imports the module build
+    engine: `${location.origin}/js/engine/playcanvas-${ENGINE_VERSION}.min.js`,
     realtime: { http: REALTIME_URL },
     messenger: { http: '', ws: MESSENGER_URL },
     relay: { http: '', ws: RELAY_URL }

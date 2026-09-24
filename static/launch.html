@@ -9,7 +9,7 @@
     <meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover' />
 
     <link href='/css/launch.css' rel='stylesheet' />
-    <link rel='icon' type='image/png' href='//playcanvas.com/static-assets/images/icons/favicon_launcher.png' />
+    <link rel='icon' type='image/png' href='/static/img/favicon_launcher.png' />
 
     <!-- Empty style tag used to add css -->
     <style></style>
@@ -18,7 +18,7 @@
     <!-- the esm launch template, which hosted serves once a project has an esm script. it runs
          classic scripts too, and local mode can't tell which a project needs before the page loads -->
     <script type="importmap">
-        { "imports": { "playcanvas": "https://code.playcanvas.com/playcanvas-__ENGINE_VERSION__.min.mjs" } }
+        { "imports": { "playcanvas": "/js/engine/playcanvas-__ENGINE_VERSION__.min.mjs" } }
     </script>
 
     <script type="module">
