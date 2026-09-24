@@ -17,7 +17,7 @@ COPY static ./static
 COPY types.d.ts ./
 COPY tsconfig.json ./
 COPY vite.config.mjs ./
-RUN npm run build
+RUN npm run build -- --mode online
 
 FROM base AS run
 COPY --from=install /temp/dev/package.json /temp/dev/package-lock.json ./

@@ -17,9 +17,9 @@
     - **Projects** — `src/projects/index.ts` → `projects.js` (project/scene selection)
     - **Code Editor** — `src/code-editor/index.ts` → `code-editor.js` (Monaco)
     - **Launch** — `src/launch/index.ts` → `launch.js` (app preview)
-    - **Local** — the editor, launch and code editor entries built again with the local backend → `editor-local.js`, `launch-local.js`, `code-editor-local.js`, loaded by the `static/*.html` shells (no backend; a ShareDB `Backend` plus a small REST router run in the `local-backend.worker.js` SharedWorker, shared by all local pages; the Vite preview plugin in `vite.config.mjs` routes the shells)
-- Builds: `npm run build`, `npm run dev` and `npm run serve` build or serve both sets in `dist/`; append `-- --mode online` for the hosted bundles alone (the monorepo's image) or `-- --mode offline` for the local pages alone
-- Backend selection is fixed per bundle at build time: every entry's first import is `@/backend/active`, which `vite.config.mjs` resolves to `src/backend/use-online.ts` for the hosted bundles and to `src/*/local/bootstrap.ts` for the local ones
+    - **Local** — the same editor, launch and code editor bundles, loaded by the `static/*.html` shells after a local backend bootstrap (`src/backend/{editor,launch,code-editor}.ts` → `js/backend/*.js`) that sets `config` and routes REST, realtime, messenger and relay traffic to the `js/backend/worker.js` SharedWorker (in-memory ShareDB plus a small REST router, shared by all local pages); `js/backend/api.sw.js` relays native `/api/*` loads back to the page; the Vite preview plugin in `vite.config.mjs` routes the shells
+- Builds: `npm run build`, `npm run dev` and `npm run serve` build or serve the page bundles plus the local backend and shells in `dist/`; append `-- --mode online` to leave the local backend and shells out (the monorepo's image)
+- The page bundles never know which backend they run on: a hosted page talks to the real services, a local shell installs `src/backend/*` before the page bundle loads; the frontend only checks which services `backend()` supplies
 
 ## Architecture
 
