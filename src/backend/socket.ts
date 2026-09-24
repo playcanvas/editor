@@ -14,6 +14,9 @@ type Handler = ((e: any) => void) | null;
 // the frame prefix `broadcast()` gives a new asset announcement
 const ASSET_NEW = '{"name":"asset.new"';
 
+// a create reply stops waiting for its `asset.new` after this long, e.g. when a reconnect missed it
+const ASSET_WAIT = 10000;
+
 // open messenger sockets; without one no `asset.new` ever arrives
 let messengers = 0;
 
@@ -84,7 +87,10 @@ export const assetLoaded = async (id: string) => {
         return;
     }
     if (!announced.has(id)) {
-        await new Promise<void>((resolve) => awaiting.set(id, resolve));
+        await new Promise<void>((resolve) => {
+            awaiting.set(id, resolve);
+            setTimeout(resolve, ASSET_WAIT);
+        });
         awaiting.delete(id);
     }
     await announced.get(id);

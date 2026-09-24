@@ -82,6 +82,25 @@ export class ApiXhr extends XMLHttpRequest {
 
     #type: XMLHttpRequestResponseType = '';
 
+    #aborted = false;
+
+    /**
+     * Settles the request once with a reply, or with an error when there is none.
+     *
+     * @param reply - The reply, or null on failure.
+     * @param type - The event the request ends with.
+     */
+    #finish(reply: RestReply | null, type: 'load' | 'error') {
+        if (this.#aborted) {
+            return;
+        }
+        this.#reply = reply;
+        this.#state = XMLHttpRequest.DONE;
+        this.dispatchEvent(new Event('readystatechange'));
+        this.dispatchEvent(new ProgressEvent(type));
+        this.dispatchEvent(new ProgressEvent('loadend'));
+    }
+
     /**
      * @param method - The HTTP method.
      * @param url - The request url.
@@ -136,19 +155,27 @@ export class ApiXhr extends XMLHttpRequest {
         }
         serialize(body)
             .then((data) => request(this.#method, this.#url, data))
-            .then((reply) => {
-                this.#reply = reply;
-                this.#state = XMLHttpRequest.DONE;
-                this.dispatchEvent(new Event('readystatechange'));
-                this.dispatchEvent(new ProgressEvent('load'));
-                this.dispatchEvent(new ProgressEvent('loadend'));
-            });
+            .then(
+                (reply) => this.#finish(reply, 'load'),
+                (err: unknown) => {
+                    console.error('local request failed', this.#url, err);
+                    this.#finish(null, 'error');
+                }
+            );
     }
 
     override abort() {
         if (!this.#api) {
             super.abort();
+            return;
         }
+        if (this.#aborted || this.#state === XMLHttpRequest.DONE) {
+            return;
+        }
+        this.#aborted = true;
+        this.#state = XMLHttpRequest.UNSENT;
+        this.dispatchEvent(new ProgressEvent('abort'));
+        this.dispatchEvent(new ProgressEvent('loadend'));
     }
 
     override get readyState() {
@@ -242,7 +269,7 @@ export const installRestShim = () => {
         if (e.data?.type !== 'local-fetch' && e.data?.type !== 'lite-fetch') {
             return;
         }
-        const res = await localFetch(e.data.url);
+        const res = await localFetch(e.data.url).catch(() => new Response(null, { status: 500 }));
         const body = await res.arrayBuffer();
         e.ports[0].postMessage({ status: res.status, body, type: res.headers.get(CONTENT_TYPE) }, [body]);
     });

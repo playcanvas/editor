@@ -6,6 +6,9 @@
  */
 const worker = self as unknown as ServiceWorkerGlobalScope;
 
+// a relayed load gives up after this long rather than hanging the page's import or image
+const RELAY_TIMEOUT = 30000;
+
 type Reply = { status: number; body: ArrayBuffer; type: string | null };
 
 /**
@@ -15,19 +18,26 @@ type Reply = { status: number; body: ArrayBuffer; type: string | null };
  * @returns The page's reply.
  */
 const relay = async (event: FetchEvent) => {
-    const client = (await worker.clients.get(event.clientId)) ?? (await worker.clients.matchAll({ type: 'window' }))[0];
+    const own = await worker.clients.get(event.clientId);
+
+    // only windows run the shim, so a worker's own request goes to an open page
+    const client = own?.type === 'window' ? own : (await worker.clients.matchAll({ type: 'window' }))[0];
     if (!client) {
         return new Response(null, { status: 404 });
     }
 
     const { port1, port2 } = new MessageChannel();
-    const reply = new Promise<Reply>((resolve) => {
+    const reply = new Promise<Reply | null>((resolve) => {
         port1.onmessage = (e: MessageEvent<Reply>) => resolve(e.data);
+        setTimeout(() => resolve(null), RELAY_TIMEOUT);
     });
     client.postMessage({ type: 'local-fetch', url: event.request.url }, [port2]);
 
-    const { status, body, type } = await reply;
-    return new Response(body, { status, headers: type ? { 'Content-Type': type } : {} });
+    const res = await reply;
+    if (!res) {
+        return new Response(null, { status: 504 });
+    }
+    return new Response(res.body, { status: res.status, headers: res.type ? { 'Content-Type': res.type } : {} });
 };
 
 // launch's `sw:initialize` waits on an ack for each mapping it registers
