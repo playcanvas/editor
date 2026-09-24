@@ -1,6 +1,8 @@
 import { Overlay, Label, Button, Container, BooleanInput, Panel, Progress, TextInput } from '@playcanvas/pcui';
 
+import { backend, UNSUPPORTED } from '@/common/backend';
 import { supports } from '@/common/supports';
+import { TooltipHandle } from '@/common/tooltips';
 import { bytesToHuman } from '@/common/utils';
 
 import { AssetsStore } from '../../store/assetsStore';
@@ -509,10 +511,18 @@ editor.once('load', () => {
     });
     rightPanel.append(itemsContainer);
 
+    // empty-state shown when a store lists no items
+    const noItems = new Label({
+        class: 'no-store-items',
+        text: 'No assets found',
+        hidden: true
+    });
+    rightPanel.append(noItems);
+
     // one tooltip, moved to each rebuilt store upload button
     const publishTooltip = backend().storePublishing
         ? null
-        : TooltipHandle.make({ ...UNSUPPORTED_TIP, align: 'bottom' });
+        : TooltipHandle.make({ text: UNSUPPORTED, align: 'bottom' });
 
     // controllers
 
@@ -564,6 +574,7 @@ editor.once('load', () => {
         const timeoutId = setTimeout(() => {
             toggleProgress(true);
         }, 500);
+        noItems.hidden = true;
 
         let tags = null;
         let searchString = searchBar.value.trim();
@@ -599,6 +610,7 @@ editor.once('load', () => {
     // reloads the storeItems that are currently in view in the CMS main panel
     const refreshStore = (startItem = 0) => {
         itemsContainer.hidden = store.items.length === 0;
+        noItems.hidden = !itemsContainer.hidden;
         for (let i = startItem; i < store.items.length; i++) {
             if (store.items[i].enabled) {
                 buildStoreUI(itemsContainer, store.items[i]);

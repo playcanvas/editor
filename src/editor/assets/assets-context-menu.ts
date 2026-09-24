@@ -972,11 +972,6 @@ editor.once('load', () => {
             const hasOnlyModels = modelAssets.length > 0 && textureAssets.length === 0;
             const hasOnlyTextures = textureAssets.length > 0 && modelAssets.length === 0;
             menuItemOpenInViewer.hidden = !(hasOnlyModels || hasOnlyTextures);
-
-            // actions the backend does not support
-            menuItemReImport.hidden ||= !services.assetReimport;
-            menuItemTextureToAtlas.hidden ||= !services.assetDuplication;
-            menuItemMoveToStore.hidden ||= !services.storePublishing;
         } else {
             // no asset
             menuItemReImport.hidden = true;

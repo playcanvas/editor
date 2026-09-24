@@ -8,6 +8,9 @@ import { DEFAULT_CONFIG } from './config';
 // must land before any editor module reads it
 window.config = DEFAULT_CONFIG;
 
+// the hosted shell injects the metrics client; nothing is reported locally
+window.metrics = { increment: () => undefined };
+
 // every realtime, messenger, relay and REST client goes through the local transport
 selectBackend(local);
 installRestShim();
