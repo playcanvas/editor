@@ -145,7 +145,7 @@ const ROUTES: [RegExp, Handler][] = [
             }
             const tip = m[2];
             if (tip === 'reset') {
-                user.flags.tips = { ...TIPS };
+                user.flags.tips = Object.fromEntries(Object.keys(TIPS).map((key) => [key, false])) as typeof TIPS;
             } else if (Object.hasOwn(TIPS, tip)) {
                 user.flags.tips[tip] = true;
             } else {

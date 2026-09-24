@@ -492,15 +492,20 @@ export const assetUpdate = async (id: number, form: Form): Promise<RestReply> =>
 export const assetDelete = async (ids: number[]): Promise<RestReply> => {
     const doomed = new Set(ids.filter((id) => assets.has(id)));
     for (const [id, { doc }] of assets) {
-        if ((doc.data.path as number[]).some((p) => doomed.has(p))) {
+        if ((doc.data?.path as number[] | undefined)?.some((p) => doomed.has(p))) {
             doomed.add(id);
         }
     }
 
     for (const id of doomed) {
-        const { doc } = assets.get(id);
-        await wait((cb) => doc.del({}, cb));
-        doc.destroy();
+        const entry = assets.get(id);
+
+        // an overlapping delete from another tab may have removed it while this one awaited
+        if (!entry) {
+            continue;
+        }
+        await wait((cb) => entry.doc.del({}, cb));
+        entry.doc.destroy();
         assets.delete(id);
     }
 
@@ -700,7 +705,9 @@ const scriptAttrOps = (ent: SceneEntity, name: string, script: StoredScript) => 
  * @returns An error message if no asset declares the script, which hosted also fails the job on.
  */
 export const entityScriptDefaults = async (sceneId: string, name: string, entIds: string[]) => {
-    const script = [...assets.values()].map(({ doc }) => doc.data.data?.scripts?.[name]).find(Boolean) as StoredScript;
+    const script = [...assets.values()]
+        .map(({ doc }) => doc.data.data?.scripts)
+        .find((scripts) => scripts && Object.hasOwn(scripts, name))?.[name] as StoredScript;
 
     if (!script) {
         return `local pipeline: script '${name}' has not been parsed`;
