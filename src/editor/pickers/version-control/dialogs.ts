@@ -1,6 +1,6 @@
 import { Button, Container, TextInput } from '@playcanvas/pcui';
 
-import { UNSUPPORTED_TIP } from '@/common/backend';
+import { UNSUPPORTED } from '@/common/backend';
 import { TooltipHandle } from '@/common/tooltips';
 
 export type VcDialogOpts = {
@@ -119,7 +119,7 @@ export const showVcDialog = (opts: VcDialogOpts): VcDialogHandle => {
     ft.appendChild(confirm.dom);
 
     const supported = opts.supported ?? true;
-    const tip = supported ? null : TooltipHandle.attach({ target: confirm.dom, ...UNSUPPORTED_TIP, align: 'top' });
+    const tip = supported ? null : TooltipHandle.attach({ target: confirm.dom, text: UNSUPPORTED, align: 'top' });
 
     const updateConfirm = () => {
         // confirmMatch requires an input field; without one the gate is ignored

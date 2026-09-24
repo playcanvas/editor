@@ -1,6 +1,5 @@
 import { Button, Container, Label } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED } from '@/common/backend';
 import { TooltipHandle } from '@/common/tooltips';
 import { config } from '@/editor/config';
 import { openProjects } from '@/editor/pickers/project-management/tabs';
@@ -98,16 +97,13 @@ editor.once('load', () => {
         crumbs.append(versionControlButton);
         versionControlButton.dom.dataset.action = 'version-control';
 
-        const versioned = !!backend().branches;
-        versionControlButton.enabled = versioned;
-
         versionControlButton.on('click', () => {
             editor.call('picker:versioncontrol');
         });
 
         TooltipHandle.attach({
             target: versionControlButton.dom,
-            text: versioned ? 'Version Control' : UNSUPPORTED,
+            text: 'Version Control',
             align: 'top',
             root: root
         });

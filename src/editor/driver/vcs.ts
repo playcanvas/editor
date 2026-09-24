@@ -168,7 +168,9 @@ driver.method('vcs:checkpoint:hardreset', async (opts: any = {}) => {
 
 driver.method('vcs:checkpoint:get', async (opts: any = {}) => {
     try {
-        const checkpoint = await svc('checkpointHistory').checkpointGet({ checkpointId: opts.checkpointId }).promisify();
+        const checkpoint = await svc('checkpointHistory')
+            .checkpointGet({ checkpointId: opts.checkpointId })
+            .promisify();
         return { data: checkpoint };
     } catch (e: any) {
         return { error: e.message };
