@@ -288,7 +288,7 @@ const seed = async () => {
     );
     connection.close();
 
-    await Promise.all(
+    const results = await Promise.allSettled(
         createSeedAssets().map(async ({ id, data, file }) => {
             if (!file) {
                 return assetImport(id, data);
@@ -298,10 +298,17 @@ const seed = async () => {
                 throw new Error(`seed asset ${id}: ${res.status}`);
             }
             const type = res.headers.get('content-type') ?? 'application/octet-stream';
-            const filename = file.slice(file.lastIndexOf('/') + 1);
+            const filename = decodeURIComponent(file.slice(file.lastIndexOf('/') + 1));
             return assetImport(id, data, { filename, type, bytes: await res.arrayBuffer() });
         })
     );
+
+    // one bad archive file drops that asset, not the whole project
+    for (const result of results) {
+        if (result.status === 'rejected') {
+            console.error('local seed asset failed', result.reason);
+        }
+    }
 };
 
 const messengers = new Set<MessagePort>();
@@ -514,5 +521,7 @@ const attach = (port: MessagePort) => {
 
 (self as unknown as SharedWorkerGlobalScope).onconnect = (e) => {
     const [port] = e.ports;
-    seeded.then(() => attach(port)).catch((err: unknown) => console.error('local seed failed', err));
+
+    // serve the page even if seeding failed, so it loads what exists instead of hanging
+    seeded.catch((err: unknown) => console.error('local seed failed', err)).then(() => attach(port));
 };

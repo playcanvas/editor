@@ -125,6 +125,8 @@ export const createSeedAssets = (): SeedAsset[] =>
                 region: null,
                 scope: { type: 'project', id: PROJECT_ID }
             },
-            file: file?.filename ? `files/assets/${id}/${asset.revision ?? 1}/${file.filename}` : undefined
+            file: file?.filename
+                ? `files/assets/${id}/${asset.revision ?? 1}/${encodeURIComponent(file.filename)}`
+                : undefined
         };
     });
