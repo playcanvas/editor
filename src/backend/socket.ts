@@ -6,6 +6,9 @@ import { connect } from './worker-client';
 // tells the worker this port speaks the messenger protocol rather than the realtime one
 const MESSENGER_TAG = { type: 'messenger' };
 
+// tells the worker the page is done with this port
+const CLOSE_TAG = { type: 'close' };
+
 type Handler = ((e: any) => void) | null;
 
 // the frame prefix `broadcast()` gives a new asset announcement
@@ -127,9 +130,7 @@ class LocalSocket extends EventTarget {
             messengers++;
             this.#port.postMessage(MESSENGER_TAG);
         }
-        if (url === RELAY_URL) {
-            window.addEventListener('pagehide', this.#leave);
-        }
+        window.addEventListener('pagehide', this.#leave);
 
         this.#port.onmessage = (e: MessageEvent<string>) => {
             const dispatch = () => this.dispatchEvent(new MessageEvent('message', { data: e.data }));
@@ -144,14 +145,18 @@ class LocalSocket extends EventTarget {
         // presence and chat load avatars through native img requests
         const ready =
             url === RELAY_URL
-                ? registerSW('/editor/scene/js/url-map.sw.js').then(({ error, swc }) => {
+                ? registerSW('/editor/scene/js/url-map.sw.js').then(({ error, swc, worker }) => {
                       if (error) {
                           throw new Error(error);
                       }
                       if (!swc.controller) {
-                          return new Promise<void>((resolve) =>
+                          const claimed = new Promise<void>((resolve) =>
                               swc.addEventListener('controllerchange', () => resolve(), { once: true })
                           );
+
+                          // a hard reload leaves the page uncontrolled, and only `activate` claims on its own
+                          worker.postMessage({ message: 'importmap:claim' });
+                          return claimed;
                       }
                   })
                 : Promise.resolve();
@@ -168,7 +173,10 @@ class LocalSocket extends EventTarget {
                 this.readyState = LocalSocket.OPEN;
                 this.dispatchEvent(new Event('open'));
             })
-            .catch((error: unknown) => this.dispatchEvent(new ErrorEvent('error', { error })));
+            .catch((error: unknown) => {
+                this.dispatchEvent(new ErrorEvent('error', { error }));
+                this.close(1006, 'error');
+            });
     }
 
     #set(name: string, fn: Handler) {
@@ -238,10 +246,8 @@ class LocalSocket extends EventTarget {
         if (this.url === MESSENGER_URL) {
             messengers--;
         }
-        if (this.url === RELAY_URL) {
-            this.#port.postMessage({ type: 'relay:close' });
-            window.removeEventListener('pagehide', this.#leave);
-        }
+        window.removeEventListener('pagehide', this.#leave);
+        this.#port.postMessage(CLOSE_TAG);
         this.#port.close();
         this.dispatchEvent(new CloseEvent('close', { code, reason }));
     }

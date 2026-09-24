@@ -41,8 +41,8 @@ type Reply = { status: number; body: unknown; type?: string };
 
 type RestRequest = { type: 'rest'; id: number; method: string; url: string; body?: unknown };
 
-// selects the port's protocol or closes its relay connection
-type SocketTag = { type: 'messenger' } | { type: 'relay' } | { type: 'relay:close' };
+// selects the port's protocol, or ends its connection when the page closes the socket
+type SocketTag = { type: 'messenger' } | { type: 'relay' } | { type: 'close' };
 
 const MAX_RELAY_MESSAGE = 10000;
 const ENCODER = new TextEncoder();
@@ -446,9 +446,13 @@ const attach = (port: MessagePort) => {
                 relay.connect(port, USER_ID);
                 return;
             }
-            if (msg.type === 'relay:close') {
-                relay.disconnect(port);
-                relays.delete(port);
+            if (msg.type === 'close') {
+                socket?.close();
+                messengers.delete(port);
+                if (relays.delete(port)) {
+                    relay.disconnect(port);
+                }
+                port.close();
                 return;
             }
             Promise.resolve()
