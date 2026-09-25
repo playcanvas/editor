@@ -68,6 +68,3 @@ document.title = title;
 installRestShim();
 installSocketShim();
 installProjectSync('Code Editor');
-
-// nothing persists, so leaving can drop the whole session. a listener, since the page owns `onbeforeunload`
-window.addEventListener('beforeunload', (e) => e.preventDefault());
