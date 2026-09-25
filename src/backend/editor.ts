@@ -1,4 +1,4 @@
-import { USER_ID } from '@/backend/config-base';
+import { PROJECT_ID, USER_ID } from '@/backend/config-base';
 import { installProjectSync } from '@/backend/project';
 import { installRestShim } from '@/backend/rest-shim';
 import { installSocketShim } from '@/backend/socket';
@@ -24,6 +24,16 @@ restRequest('GET', `/api/users/${USER_ID}`).then(({ status, body }) => {
         DEFAULT_CONFIG.self.flags.tips = (body as { flags: { tips: Record<string, boolean> } }).flags.tips;
     }
 });
+
+// scenes made in an earlier session are gone once the worker has stopped, so a url naming one opens
+// the project's scene picker instead of failing to load
+if (DEFAULT_CONFIG.scene.id) {
+    restRequest('GET', `/api/scenes/${DEFAULT_CONFIG.scene.id}`).then(({ status }) => {
+        if (status === 404) {
+            location.replace(`/editor/project/${PROJECT_ID}${location.search}`);
+        }
+    });
+}
 
 // nothing persists, so leaving can drop the whole session. a listener, since `console.ts` owns
 // `onbeforeunload`

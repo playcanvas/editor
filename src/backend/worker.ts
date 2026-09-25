@@ -26,16 +26,23 @@ import {
     PROJECT_NAME,
     PROJECT_SETTINGS,
     PROJECT_SETTINGS_ID,
-    SCENE_ID,
     TIPS,
-    SCENE_NAME,
-    SCENE_UNIQUE_ID,
     USERNAME,
     USER_ID,
     schema
 } from './config-base';
 import { Relay } from './relay';
-import { createSeed, createSeedAssets } from './seed';
+import {
+    initScenes,
+    sceneCreate,
+    sceneDelete,
+    sceneExists,
+    sceneGet,
+    sceneImport,
+    sceneList,
+    userDataLoad
+} from './scenes';
+import { createSeed, createSeedAssets, createSeedScenes } from './seed';
 
 type Reply = { status: number; body: unknown; type?: string };
 
@@ -74,16 +81,6 @@ const ids = (body: unknown) => {
 };
 
 const CREATED = new Date().toISOString();
-
-const scene = {
-    id: SCENE_ID,
-    uniqueId: SCENE_UNIQUE_ID,
-    name: SCENE_NAME,
-    projectId: PROJECT_ID,
-    branchId: BRANCH_ID,
-    created: CREATED,
-    modified: CREATED
-};
 
 // field names are snake_case here, matching the REST project payload `picker-project.ts` reads
 // (not the camelCase `config.project` the shell injects)
@@ -140,7 +137,7 @@ const ROUTES: [RegExp, Handler][] = [
     [
         /^POST \/editor\/scene\/(\d+)\/tips\/([^/?]+)(\?|$)/,
         (_req, m) => {
-            if (m[1] !== SCENE_ID) {
+            if (!sceneExists(Number(m[1]))) {
                 return NOT_FOUND;
             }
             const tip = m[2];
@@ -155,7 +152,7 @@ const ROUTES: [RegExp, Handler][] = [
         }
     ],
     [/^\/api\/projects\/\d+\/assets/, () => assetList()],
-    [/^\/api\/projects\/\d+\/scenes/, () => ok({ result: [scene] })],
+    [/^\/api\/projects\/\d+\/scenes/, () => sceneList()],
     [/^\/api\/projects\/\d+\/branches/, () => ok({ result: [branch], pagination: { hasMore: false } })],
     [/^\/editor\/project\/\d+\/branch(\?|$)/, () => ok(branch)],
     // nothing is ever published, checkpointed or shared locally, so these lists are empty
@@ -169,7 +166,9 @@ const ROUTES: [RegExp, Handler][] = [
     [/^\/api\/projects\/\d+(\?|$)/, () => ok(project)],
     [/^PUT \/api\/projects\/\d+(\?|$)/, (req) => projectUpdate(req.body)],
     [/^POST \/api\/projects\/\d+\/image(\?|$)/, (req) => projectImage(req.body)],
-    [/^\/api\/scenes\/\d+/, () => ok(scene)],
+    [/^\/api\/scenes\/(\d+)/, (req, m) => sceneGet(Number(m[1]))],
+    [/^POST \/api\/scenes(\?|$)/, (req) => sceneCreate(req.body)],
+    [/^DELETE \/api\/scenes\/(\d+)/, (req, m) => sceneDelete(Number(m[1]))],
     [
         new RegExp(`^/api/users/${USER_ID}/thumbnail(\\?|$)`),
         async () => {
@@ -262,14 +261,20 @@ ShareDB.types.register(text);
 
 const backend = new ShareDB({ db: new ShareDB.MemoryDB() });
 
-// a text asset's document only exists once a page asks for it, as on the collab server
+// a text asset's document and a scene's user data only exist once a page asks for them, and a
+// scene that does not exist fails to load, as on the collab server
 backend.use('receive', (ctx, next) => {
     const { a, c, d } = ctx.data;
-    if ((a === 's' || a === 'f') && c === 'documents') {
-        Promise.resolve(documentLoad(Number(d))).then(() => next(), next);
+    if (a !== 's' && a !== 'f') {
+        next();
         return;
     }
-    next();
+    if (c === 'scenes' && !sceneExists(Number(d))) {
+        next('Scene not found');
+        return;
+    }
+    const load = c === 'documents' ? documentLoad(Number(d)) : c === 'user_data' ? userDataLoad(d) : undefined;
+    Promise.resolve(load).then(() => next(), next);
 });
 
 /**
@@ -287,6 +292,8 @@ const seed = async () => {
         )
     );
     connection.close();
+
+    await Promise.all(createSeedScenes(schema).map(({ id, data }) => sceneImport(id, data)));
 
     const results = await Promise.allSettled(
         createSeedAssets().map(async ({ id, data, file }) => {
@@ -330,6 +337,7 @@ const broadcast = (name: string, data: unknown) => {
 };
 
 initAssets(backend.connect(), broadcast);
+initScenes(backend.connect(), broadcast, { schema, projectId: PROJECT_ID, branchId: BRANCH_ID, userId: USER_ID });
 
 const seeded = seed();
 

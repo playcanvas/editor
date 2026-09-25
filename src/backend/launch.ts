@@ -6,7 +6,6 @@ import {
     PROJECT_SETTINGS,
     PROJECT_SETTINGS_ID,
     SCENE_NAME,
-    SCENE_UNIQUE_ID,
     SCHEMA,
     UNSUPPORTED_SERVICES,
     URL_BASE,
@@ -39,8 +38,8 @@ window.config = {
         hasReadAccess: true,
         settings
     },
-    // the local backend holds one scene, so the path only decides what the tab calls itself
-    scene: { id: sceneId, uniqueId: SCENE_UNIQUE_ID },
+    // locally a scene's id and unique id are the same number
+    scene: { id: sceneId, uniqueId: sceneId },
     scenes: [{ name: SCENE_NAME, url: `${location.origin}/launch/${sceneId}` }],
     url: {
         ...URL_BASE,

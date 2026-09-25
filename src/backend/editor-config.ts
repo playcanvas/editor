@@ -6,8 +6,6 @@ import {
     PROJECT_NAME,
     PROJECT_SETTINGS,
     PROJECT_SETTINGS_ID,
-    SCENE_ID,
-    SCENE_UNIQUE_ID,
     SCHEMA,
     TIPS,
     UNSUPPORTED_SERVICES,
@@ -18,6 +16,10 @@ import {
 import type { EditorConfig } from '@/editor-api';
 
 import { version } from '../../package.json';
+
+// the scene in the url, or none on a project url, where the editor lists the scenes to pick from.
+// locally a scene's id and unique id are the same number
+const SCENE = location.pathname.match(/^\/editor\/scene\/(\d+)/)?.[1] ?? '';
 
 // ProjectSettings has no `id`, but the editor reads `config.project.settings.id`
 const settings = { ...PROJECT_SETTINGS, id: PROJECT_SETTINGS_ID } as unknown as EditorConfig['project']['settings'];
@@ -63,7 +65,7 @@ export const DEFAULT_CONFIG: EditorConfig = {
     },
     aws: { s3Prefix: '' },
     store: { sketchfab: { clientId: '', cookieName: '', redirectUrl: '' } },
-    scene: { id: SCENE_ID, uniqueId: SCENE_UNIQUE_ID },
+    scene: { id: SCENE, uniqueId: SCENE },
     url: {
         ...URL_BASE,
         // read with `new URL()` at module eval, so it has to be absolute. the trailing slash is

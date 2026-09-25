@@ -10,8 +10,6 @@ import {
     PROJECT_SETTINGS_ID,
     PROJECT_USER_SETTINGS_ID,
     SCENES,
-    SCENE_UNIQUE_ID,
-    USER_DATA_ID,
     USER_ID,
     USER_SETTINGS_ID
 } from './config-base';
@@ -27,38 +25,39 @@ const strip = (doc: Record<string, unknown>) =>
     Object.fromEntries(Object.entries(doc).filter(([key]) => !ENVELOPE.includes(key)));
 
 /**
- * The sharedb documents the editor expects to already exist: the scenes and project settings from
- * the seeded project, mapped the way the project import job maps an archive, then the settings and
- * per-scene camera state the collab server creates from schema defaults on a user's first load.
+ * The seeded project's scenes, mapped the way the project import job maps an archive's.
+ *
+ * @param schema - The editor schema.
+ * @returns The scene documents, by id.
+ */
+export const createSeedScenes = (schema: Schema) =>
+    Object.values(SCENES).map(({ id, settings, ...scene }) => ({
+        id: Number(id),
+        data: {
+            ...strip(scene),
+            item_id: id,
+            branch_id: BRANCH_ID,
+            checkpoint_id: 0,
+            scene: Number(id),
+            project_id: PROJECT_ID,
+            settings: {
+                ...settings,
+                physics: { ...schema.scene.getDefaultPhysicsSettings(), ...settings.physics },
+                render: { ...schema.scene.getDefaultRenderSettings(), ...settings.render }
+            }
+        }
+    }));
+
+/**
+ * The project and user settings documents the editor expects to already exist: the project
+ * settings from the seeded project, then the settings the collab server creates from schema
+ * defaults on a user's first load.
  *
  * @param schema - The editor schema.
  * @returns The documents to create in the in-page backend.
  */
 export const createSeed = (schema: Schema): SeedDoc[] => {
-    const created = new Date().toISOString();
-
-    // the Schema API only exposes asset/scene/settings, so read user_data's default off the catalog
-    const documents = schema.schema.documents as { user_data: { properties: { cameras: { default: unknown } } } };
-    const cameras = documents.user_data.properties.cameras.default;
-
     return [
-        ...Object.values(SCENES).map(({ id, settings, ...scene }) => ({
-            collection: 'scenes',
-            id,
-            data: {
-                ...strip(scene),
-                item_id: id,
-                branch_id: BRANCH_ID,
-                checkpoint_id: 0,
-                scene: Number(id),
-                project_id: PROJECT_ID,
-                settings: {
-                    ...settings,
-                    physics: { ...schema.scene.getDefaultPhysicsSettings(), ...settings.physics },
-                    render: { ...schema.scene.getDefaultRenderSettings(), ...settings.render }
-                }
-            }
-        })),
         {
             collection: 'settings',
             id: PROJECT_SETTINGS_ID,
@@ -96,11 +95,6 @@ export const createSeed = (schema: Schema): SeedDoc[] => {
             collection: 'settings',
             id: PROJECT_PRIVATE_SETTINGS_ID,
             data: { name: 'project-private', project: PROJECT_ID }
-        },
-        {
-            collection: 'user_data',
-            id: USER_DATA_ID,
-            data: { user: USER_ID, scene: Number(SCENE_UNIQUE_ID), accessed_at: created, cameras }
         }
     ];
 };

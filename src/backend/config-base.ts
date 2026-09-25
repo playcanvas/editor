@@ -11,21 +11,18 @@ export { PROJECT, SCENES };
 
 const [SCENE] = Object.values(SCENES);
 
-// the single in-memory project/scene/user; these ids also spell the sharedb doc ids in ./seed
+// the single in-memory project and user; these ids also spell the sharedb doc ids in ./seed
 export const PROJECT_ID = PROJECT.id;
 export const USER_ID = 1;
 export const USERNAME = 'local';
 // kept from the lite naming: the console worker stores log history in IndexedDB by branch id
 export const BRANCH_ID = 'lite';
-export const SCENE_ID = SCENE.id;
-export const SCENE_UNIQUE_ID = SCENE.id;
 export const SCENE_NAME = SCENE.name;
 export const PROJECT_NAME = PROJECT.name;
 export const PROJECT_SETTINGS_ID = `project_${PROJECT_ID}`;
 export const USER_SETTINGS_ID = `user_${USER_ID}`;
 export const PROJECT_USER_SETTINGS_ID = `project_${PROJECT_ID}_${USER_ID}`;
 export const PROJECT_PRIVATE_SETTINGS_ID = `project-private_${PROJECT_ID}`;
-export const USER_DATA_ID = `${SCENE_UNIQUE_ID}_${USER_ID}`;
 
 export const TIPS = {
     assets: false,
@@ -64,7 +61,6 @@ export const PROJECT_SETTINGS = {
 
 // the workflows the local backend cannot serve; their pickers still open where the reads are served
 export const UNSUPPORTED_SERVICES: (keyof BackendServices)[] = [
-    'sceneManagement',
     'assetReimport',
     'assetDuplication',
     'assetPaste',
