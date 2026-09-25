@@ -246,10 +246,10 @@ export const localFetch: typeof fetch = async (input, init) => {
     }
     const method = init?.method ?? req?.method ?? 'GET';
     const body = await serialize(init?.body ?? (req ? await req.text() : null));
-    const { status, body: data, type } = await request(method, path(url), body);
+    const { status, body: data, type, disposition } = await request(method, path(url), body);
     return new Response(data instanceof ArrayBuffer ? data : JSON.stringify(data), {
         status,
-        headers: { 'Content-Type': type ?? JSON_TYPE }
+        headers: { 'Content-Type': type ?? JSON_TYPE, ...(disposition && { 'Content-Disposition': disposition }) }
     });
 };
 
@@ -271,7 +271,15 @@ export const installRestShim = () => {
         }
         const res = await localFetch(e.data.url).catch(() => new Response(null, { status: 500 }));
         const body = await res.arrayBuffer();
-        e.ports[0].postMessage({ status: res.status, body, type: res.headers.get(CONTENT_TYPE) }, [body]);
+        e.ports[0].postMessage(
+            {
+                status: res.status,
+                body,
+                type: res.headers.get(CONTENT_TYPE),
+                disposition: res.headers.get('content-disposition')
+            },
+            [body]
+        );
     });
     navigator.serviceWorker?.startMessages();
 };

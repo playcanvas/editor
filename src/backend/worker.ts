@@ -6,6 +6,7 @@ import type { Form, ParseResult } from './assets';
 import {
     assetCreate,
     assetDelete,
+    assetDownload,
     assetFile,
     assetFileByPath,
     assetGet,
@@ -44,7 +45,7 @@ import {
 } from './scenes';
 import { createSeed, createSeedAssets, createSeedScenes } from './seed';
 
-type Reply = { status: number; body: unknown; type?: string };
+type Reply = { status: number; body: unknown; type?: string; disposition?: string };
 
 type RestRequest = { type: 'rest'; id: number; method: string; url: string; body?: unknown };
 
@@ -185,6 +186,7 @@ const ROUTES: [RegExp, Handler][] = [
     // a module import has only the virtual path, which hosted `url-map.sw.ts` maps back to the id
     [/^\/api\/assets\/files\/([^?]+)/, (req, m) => assetFileByPath(m[1])],
     [/^\/api\/assets\/(\d+)\/file\//, (req, m) => assetFile(Number(m[1]))],
+    [/^\/api\/assets\/(\d+)\/download(\?|$)/, (req, m) => assetDownload(Number(m[1]))],
     [/^\/api\/assets\/(\d+)(\?|$)/, (req, m) => assetGet(Number(m[1]))],
     [/^POST \/api\/assets(\?|$)/, (req) => assetCreate(form(req.body))],
     [/^PUT \/api\/assets\/(\d+)/, (req, m) => assetUpdate(Number(m[1]), form(req.body))],

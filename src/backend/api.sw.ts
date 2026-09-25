@@ -9,7 +9,7 @@ const worker = self as unknown as ServiceWorkerGlobalScope;
 // a relayed load gives up after this long rather than hanging the page's import or image
 const RELAY_TIMEOUT = 30000;
 
-type Reply = { status: number; body: ArrayBuffer; type: string | null };
+type Reply = { status: number; body: ArrayBuffer; type: string | null; disposition?: string | null };
 
 /**
  * Asks the page a request came from, or any open page, to fetch it through its shim.
@@ -37,7 +37,13 @@ const relay = async (event: FetchEvent) => {
     if (!res) {
         return new Response(null, { status: 504 });
     }
-    return new Response(res.body, { status: res.status, headers: res.type ? { 'Content-Type': res.type } : {} });
+    return new Response(res.body, {
+        status: res.status,
+        headers: {
+            ...(res.type && { 'Content-Type': res.type }),
+            ...(res.disposition && { 'Content-Disposition': res.disposition })
+        }
+    });
 };
 
 // launch's `sw:initialize` waits on an ack for each mapping it registers

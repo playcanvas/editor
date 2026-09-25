@@ -3,8 +3,9 @@
 const WORKER_URL = '/js/backend/worker.js';
 const WORKER_NAME = 'local-backend';
 
-// `body` is an ArrayBuffer for file replies, in which case `type` carries its mime type
-export type RestReply = { status: number; body: unknown; type?: string };
+// `body` is an ArrayBuffer for file replies, in which case `type` carries its mime type and
+// `disposition` the `Content-Disposition` of a download
+export type RestReply = { status: number; body: unknown; type?: string; disposition?: string };
 
 type RestMessage = RestReply & { id: number };
 

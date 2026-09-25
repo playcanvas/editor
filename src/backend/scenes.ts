@@ -104,6 +104,11 @@ export const sceneImport = async (id: number, data: Record<string, unknown>) => 
 export const sceneExists = (id: number) => scenes.has(id);
 
 /**
+ * @returns Every scene id.
+ */
+export const sceneIds = () => [...scenes.keys()];
+
+/**
  * @returns Every scene, in hosted `listByProjectAndBranch` order: by name ignoring case, then id.
  */
 export const sceneList = (): RestReply => ({

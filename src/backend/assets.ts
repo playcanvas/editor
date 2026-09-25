@@ -1,6 +1,7 @@
 import type ShareDB from 'sharedb';
 
-import { BRANCH_ID, PROJECT_ID, USER_ID } from './config-base';
+import { BRANCH_ID, PROJECT_ID, PROJECT_SETTINGS_ID, USER_ID } from './config-base';
+import { sceneIds } from './scenes';
 import type { RestReply } from './worker-client';
 
 // item id, sharedb doc id and unique id are all the same number here; starts above the seeded ids
@@ -90,6 +91,9 @@ const ATTR_DEFAULT: Record<string, unknown> = {
 };
 
 const ENT_SCRIPTS_PATH = ['components', 'script', 'scripts'];
+
+// the non-source types hosted downloads as a zip it builds, which local mode has no job for
+const ARCHIVE_TYPES = new Set(['bundle', 'material', 'model', 'cubemap', 'font']);
 
 const NOT_FOUND: RestReply = { status: 404, body: { error: 'asset not found' } };
 
@@ -203,6 +207,53 @@ const render = (id: number) => {
 
 const submit = (id: number, op: object[]) => wait((cb) => assets.get(id).doc.submitOp(op, {}, cb));
 
+/**
+ * Edits the project's script loading order, as the hosted asset jobs do for every project not on
+ * legacy scripts. Ids are stored as numbers.
+ *
+ * @param edit - Builds the ops from the current order.
+ */
+const scriptOrder = async (edit: (order: number[]) => object[]) => {
+    const doc = conn.get('settings', PROJECT_SETTINGS_ID);
+    await wait((cb) => doc.fetch(cb));
+    if (!doc.data || doc.data.useLegacyScripts) {
+        return;
+    }
+
+    const ops = edit(doc.data.scripts);
+    if (ops.length) {
+        await wait((cb) => doc.submitOp(ops, {}, cb));
+    }
+};
+
+const orderAdd = (id: number) =>
+    scriptOrder((order) => (order.includes(id) ? [] : [{ p: ['scripts', order.length], li: id }]));
+
+const orderRemove = (ids: Set<number>) =>
+    scriptOrder((order) => {
+        const next = order.filter((id) => !ids.has(id));
+        return next.length === order.length ? [] : [{ p: ['scripts'], od: order, oi: next }];
+    });
+
+/**
+ * Keeps a script in the loading order while it is preloaded, as the collab server does when a page
+ * toggles `preload`.
+ *
+ * @param id - The asset id.
+ * @param doc - The asset document.
+ */
+const watchPreload = (id: number, doc: Entry['doc']) => {
+    doc.on('op', (ops: { p: unknown[]; oi?: unknown }[]) => {
+        const op = ops.find((o) => o.p[0] === 'preload' && 'oi' in o);
+        if (!op || doc.data.type !== 'script') {
+            return;
+        }
+        (op.oi ? orderAdd(id) : orderRemove(new Set([id]))).catch((err: unknown) =>
+            console.error('local script order failed', err)
+        );
+    });
+};
+
 // the collab server stores documents with LF line endings
 const textOf = (part?: Part) => (part ? new TextDecoder().decode(part.bytes) : '').replace(/\r\n?/g, '\n');
 
@@ -238,6 +289,7 @@ export const assetImport = async (id: number, data: Record<string, unknown>, sto
     const doc = conn.get('assets', `${id}`);
     await wait((cb) => doc.create(data, cb));
     await wait((cb) => doc.subscribe(cb));
+    watchPreload(id, doc);
 
     assets.set(id, { doc, created: new Date().toISOString(), part: stored });
     next = Math.max(next, id + 1);
@@ -309,8 +361,13 @@ export const assetCreate = async (form: Form): Promise<RestReply> => {
         )
     );
     await wait((cb) => doc.subscribe(cb));
+    watchPreload(id, doc);
 
     assets.set(id, { doc, created, part: stored });
+
+    if (type === 'script' && doc.data.preload) {
+        await orderAdd(id);
+    }
 
     broadcast('asset.new', {
         asset: {
@@ -356,6 +413,36 @@ export const assetList = (): RestReply => ({
 export const assetFile = (id: number): RestReply => {
     const stored = assets.get(id)?.part;
     return stored ? { status: 200, body: stored.bytes, type: stored.type } : NOT_FOUND;
+};
+
+/**
+ * Serves an asset's file as an attachment, as hosted `controllers/assets/download.ts` does for
+ * everything it does not zip.
+ *
+ * @param id - The asset id.
+ * @returns The file bytes.
+ */
+export const assetDownload = (id: number): RestReply => {
+    const entry = assets.get(id);
+    if (!entry) {
+        return NOT_FOUND;
+    }
+
+    const d = entry.doc.data;
+    if (!d.source && ARCHIVE_TYPES.has(d.type)) {
+        return { status: 404, body: { error: 'not available in local mode' } };
+    }
+    if (!entry.part) {
+        return { status: 404, body: { error: 'Not Found' } };
+    }
+
+    const { filename, type, bytes } = entry.part;
+    return {
+        status: 200,
+        body: bytes,
+        type,
+        disposition: `attachment;filename*=utf-8''${encodeURIComponent(filename)}`
+    };
 };
 
 /**
@@ -497,6 +584,8 @@ export const assetDelete = async (ids: number[]): Promise<RestReply> => {
         }
     }
 
+    const scripts = new Set([...doomed].filter((id) => assets.get(id).doc.data.type === 'script'));
+
     for (const id of doomed) {
         const entry = assets.get(id);
 
@@ -510,6 +599,10 @@ export const assetDelete = async (ids: number[]): Promise<RestReply> => {
     }
 
     broadcast('assets.delete', { assets: [...doomed].map(String) });
+
+    if (scripts.size) {
+        await orderRemove(scripts);
+    }
 
     return { status: 200, body: {} };
 };
@@ -529,51 +622,6 @@ const convertAttr = (attr: ParsedAttr): StoredAttr => ({
     }),
     ...(attr.schema && { schema: attr.schema.map(convertAttr) })
 });
-
-/**
- * Stores a parse result on a script asset, standing in for the `handle_parsed_script` pipeline job:
- * parsed classes replace the stored ones, classes gone from the file are dropped, and `loading`
- * follows the result. Reconciling the entities that already run the script, which the hosted job
- * also does from here, has no local equivalent; `entityScriptDefaults` only covers the entity a
- * script was just added to.
- *
- * @param id - The script asset id.
- * @param result - The `parse_result` the editor sent with the job.
- */
-export const assetScriptAttrs = async (id: number, result: ParseResult) => {
-    const entry = assets.get(id);
-    if (!entry) {
-        return;
-    }
-
-    const data = entry.doc.data.data ?? {};
-    const orig = (data.scripts ?? {}) as Record<string, unknown>;
-    const ops: object[] = [];
-
-    for (const name of Object.keys(orig)) {
-        if (!result.scripts[name]) {
-            ops.push({ p: ['data', 'scripts', name], od: orig[name] });
-        }
-    }
-
-    for (const [name, script] of Object.entries(result.scripts)) {
-        const attributes = Object.fromEntries(
-            Object.entries(script.attributes).map(([attr, decl]) => [attr, convertAttr(decl)])
-        );
-        const next = { attributesOrder: script.attributesOrder ?? [], attributes };
-        const p = ['data', 'scripts', name];
-        ops.push(name in orig ? { p, oi: next, od: orig[name] } : { p, oi: next });
-    }
-
-    if (result.loading !== data.loading) {
-        const p = ['data', 'loading'];
-        ops.push(data.loading === undefined ? { p, oi: result.loading } : { p, oi: result.loading, od: data.loading });
-    }
-
-    if (ops.length) {
-        await submit(id, ops);
-    }
-};
 
 /**
  * The default value for one stored attribute declaration, mirroring the job's
@@ -613,6 +661,28 @@ const defaultAttr = (decl: StoredAttr): unknown => {
 };
 
 /**
+ * Whether two attribute values or declarations are the same, as the job's `isDeepEqual`: by
+ * identity, or by their own keys for objects and arrays.
+ *
+ * @param a - One value.
+ * @param b - The other value.
+ * @returns Whether they are equal.
+ */
+const same = (a: unknown, b: unknown): boolean => {
+    if (a === b) {
+        return true;
+    }
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') {
+        return false;
+    }
+    const keys = Object.keys(a);
+    return (
+        keys.length === Object.keys(b).length &&
+        keys.every((k) => same((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+    );
+};
+
+/**
  * Whether a curve value's keys are the wrong shape for `count` declared parameters.
  *
  * @param keys - The value's keys.
@@ -623,17 +693,21 @@ const badCurve = (keys: unknown[], count: number) =>
     count === 1 ? Array.isArray(keys[0]) : !Array.isArray(keys[0]) || keys.length !== count;
 
 /**
- * Whether an entity's value for an attribute has to be written, mirroring the job's
- * `script-attrs/is-attr-default-needed.js` for this task, where the stored and parsed declarations
- * are the same one: a value the user has set is kept, and a value already equal to the default
- * needs no op, so only a missing value or a curve that no longer fits its declaration does.
+ * Whether an entity's value for an attribute has to be rewritten, mirroring the job's
+ * `script-attrs/is-attr-default-needed.js`: a missing value, a changed type, array flag or json
+ * schema, a value still at the old default, or a curve that no longer fits its declaration.
  *
  * @param decl - The attribute declaration, in document shape.
+ * @param orig - The declaration the value was written for; the same one for a new attribute.
  * @param value - The entity's current value, if any.
- * @returns Whether to write the default.
+ * @returns Whether to rewrite the value.
  */
-const needsDefault = (decl: StoredAttr, value: unknown) => {
-    if (value === undefined) {
+const needsDefault = (decl: StoredAttr, orig: StoredAttr, value: unknown) => {
+    if (value === undefined || decl.type !== orig.type || !!decl.array !== !!orig.array) {
+        return true;
+    }
+
+    if ((decl.type === 'json' && !same(decl.schema, orig.schema)) || same(value, defaultAttr(orig))) {
         return true;
     }
 
@@ -654,15 +728,50 @@ const needsDefault = (decl: StoredAttr, value: unknown) => {
 };
 
 /**
+ * A json value rebuilt for a new schema, mirroring the job's `script-attrs/attr-val-for-json.js`:
+ * the new defaults, with every field that still fits its declaration carried over.
+ *
+ * @param decl - The attribute declaration, in document shape.
+ * @param orig - The declaration the value was written for.
+ * @param value - The entity's current value.
+ * @returns The rebuilt value, or null when the default applies instead.
+ */
+const jsonValue = (decl: StoredAttr, orig: StoredAttr, value: unknown) => {
+    if (!value || decl.type !== 'json' || orig.type !== 'json' || decl.array !== orig.array) {
+        return null;
+    }
+
+    const rebuild = (item: Record<string, unknown>) => {
+        const out = defaultAttr({ ...decl, array: false }) as Record<string, unknown>;
+        for (const field of orig.schema ?? []) {
+            const next = decl.schema?.find((f) => f.name === field.name);
+            const cur = item[field.name];
+            if (next && cur !== undefined && !needsDefault(next, field, cur)) {
+                out[field.name] = structuredClone(cur);
+            }
+        }
+        return out;
+    };
+
+    if (!decl.array) {
+        return rebuild(value as Record<string, unknown>);
+    }
+
+    const items = value as (Record<string, unknown> | null)[];
+    return items.length ? items.map((item) => (item ? rebuild(item) : item)) : null;
+};
+
+/**
  * The scene ops that bring one entity's stored attributes in line with a script declaration,
  * mirroring the conflicts the job's `script-attrs/script-attr-ent-conflicts.js` builds.
  *
  * @param ent - The entity node from the scene document.
  * @param name - The script class name.
- * @param script - The script declaration from the asset.
+ * @param script - The script declaration.
+ * @param orig - The declaration the entity's values were written for, if the class had one.
  * @returns The ops, relative to the scene document.
  */
-const scriptAttrOps = (ent: SceneEntity, name: string, script: StoredScript) => {
+const scriptAttrOps = (ent: SceneEntity, name: string, script: StoredScript, orig = script) => {
     const entry = ent?.components?.script?.scripts?.[name];
     if (!entry) {
         return [];
@@ -680,17 +789,102 @@ const scriptAttrOps = (ent: SceneEntity, name: string, script: StoredScript) => 
 
     for (const attr of script.attributesOrder ?? Object.keys(script.attributes)) {
         const decl = script.attributes[attr];
+        const prev = orig.attributes[attr] ?? decl;
         const value = current?.[attr];
 
-        if (!decl || !needsDefault(decl, value)) {
+        if (!decl || !needsDefault(decl, prev, value)) {
             continue;
         }
 
-        const next = defaultAttr(decl);
+        const next = jsonValue(decl, prev, value) ?? defaultAttr(decl);
+
+        // an op that writes the same value would only churn every page
+        if (value !== undefined && same(next, value)) {
+            continue;
+        }
         ops.push(value === undefined ? { p: [...p, attr], oi: next } : { p: [...p, attr], oi: next, od: value });
     }
 
     return ops;
+};
+
+const submitDoc = (doc: Entry['doc'], ops: object[]) =>
+    ops.length ? wait((cb) => doc.submitOp(ops, {}, cb)) : undefined;
+
+/**
+ * Stores a parse result on a script asset, standing in for the `handle_parsed_script` pipeline job:
+ * the entities of every scene and template that run a parsed class are first brought in line with
+ * its new declaration, then parsed classes replace the stored ones, classes gone from the file are
+ * dropped, and `loading` follows the result. As hosted, entities keep the classes gone from the
+ * file.
+ *
+ * @param id - The script asset id.
+ * @param result - The `parse_result` the editor sent with the job.
+ */
+export const assetScriptAttrs = async (id: number, result: ParseResult) => {
+    const entry = assets.get(id);
+    if (!entry) {
+        return;
+    }
+
+    const data = entry.doc.data.data ?? {};
+    const orig = (data.scripts ?? {}) as Record<string, StoredScript>;
+    const parsed: Record<string, StoredScript> = Object.fromEntries(
+        Object.entries(result.scripts).map(([name, script]) => [
+            name,
+            {
+                attributesOrder: script.attributesOrder ?? [],
+                attributes: Object.fromEntries(
+                    Object.entries(script.attributes).map(([attr, decl]) => [attr, convertAttr(decl)])
+                )
+            }
+        ])
+    );
+
+    // against the stored declarations, so before the asset takes the new ones
+    const entityOps = (entities: Record<string, SceneEntity> = {}) =>
+        Object.values(entities).flatMap((ent) =>
+            Object.entries(parsed).flatMap(([name, script]) => scriptAttrOps(ent, name, script, orig[name]))
+        );
+
+    const scenes = await Promise.all(
+        sceneIds().map(async (sceneId) => {
+            const doc = conn.get('scenes', `${sceneId}`);
+            await wait((cb) => doc.fetch(cb));
+            return doc;
+        })
+    );
+    const templates = [...assets.values()].filter(({ doc }) => doc.data.type === 'template');
+
+    await Promise.all([
+        ...scenes.map((doc) => submitDoc(doc, entityOps(doc.data?.entities))),
+        ...templates.map(({ doc }) =>
+            submitDoc(
+                doc,
+                entityOps(doc.data.data?.entities).map((op) => ({ ...op, p: ['data', ...(op as { p: unknown[] }).p] }))
+            )
+        )
+    ]);
+
+    const ops: object[] = [];
+
+    for (const name of Object.keys(orig)) {
+        if (!parsed[name]) {
+            ops.push({ p: ['data', 'scripts', name], od: orig[name] });
+        }
+    }
+
+    for (const [name, script] of Object.entries(parsed)) {
+        const p = ['data', 'scripts', name];
+        ops.push(name in orig ? { p, oi: script, od: orig[name] } : { p, oi: script });
+    }
+
+    if (result.loading !== data.loading) {
+        const p = ['data', 'loading'];
+        ops.push(data.loading === undefined ? { p, oi: result.loading } : { p, oi: result.loading, od: data.loading });
+    }
+
+    await submitDoc(entry.doc, ops);
 };
 
 /**
@@ -731,9 +925,34 @@ export const entityScriptDefaults = async (sceneId: string, name: string, entIds
  * @param to - The target folder id, or null for the root.
  */
 export const assetMove = async (ids: number[], to: number | null) => {
-    const base = path(to);
+    // the checks and messages of the hosted `asset-move` job, which the collab server only logs
+    if (to !== null && assets.get(to)?.doc.data.type !== 'folder') {
+        throw new Error('not found: parent');
+    }
 
-    for (const id of ids) {
+    const found = ids.filter((id) => assets.has(id));
+    const parents = (id: number) => assets.get(id).doc.data.path as number[];
+
+    // a selected asset inside a selected folder moves with it
+    const moved = found.filter((id) => !parents(id).some((p) => found.includes(p)));
+    if (!moved.length) {
+        throw new Error('not found: assets');
+    }
+
+    const base = path(to);
+    const from = parents(moved[0]);
+    if ((from[from.length - 1] ?? null) === to) {
+        return;
+    }
+    if (moved.some((id) => base.includes(id))) {
+        throw new Error('cannot move assets to its own child');
+    }
+    if (moved.some((id) => parents(id).length !== from.length || parents(id).at(-1) !== from.at(-1))) {
+        throw new Error('cannot move assets from different folders');
+    }
+
+    for (const id of moved) {
+        // an overlapping delete from another tab may have removed it while this one awaited
         if (!assets.has(id)) {
             continue;
         }
