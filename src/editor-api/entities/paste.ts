@@ -530,6 +530,7 @@ async function pasteEntities(parent: Entity, options: { history?: boolean } = {}
     }
 
     if (
+        api.entityJobs &&
         data.project === api.projectId &&
         (data.branch !== api.branchId || Object.keys(data.hierarchy).length > USE_BACKEND_LIMIT)
     ) {

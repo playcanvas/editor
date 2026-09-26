@@ -52,6 +52,9 @@ export type BackendServices = {
     projectImport?: Picked<'projects', 'projectImport'> & Rest['upload'];
     jobs?: Rest['jobs'];
 
+    /** Copies, duplicates and deletes entity batches over 500 in pipeline jobs, not REST. */
+    entityJobs?: true;
+
     builds?: Picked<'apps', 'appGet'> & Picked<'projects', 'projectApps' | 'projectBuilds'>;
     publishing?: Picked<'apps', 'appCreate' | 'appDelete'> & Picked<'projects', 'projectBuildDelete'>;
     downloads?: Picked<'apps', 'appDownload'>;
@@ -151,6 +154,7 @@ export const services = (rest: Rest): Required<BackendServices> => ({
     projectExport: pick(rest.projects, 'projectExport'),
     projectImport: { ...pick(rest.projects, 'projectImport'), ...rest.upload },
     jobs: { ...rest.jobs },
+    entityJobs: true,
 
     builds: {
         ...pick(rest.apps, 'appGet'),

@@ -1,6 +1,6 @@
 import type ShareDB from 'sharedb';
 
-import { BRANCH_ID, PROJECT_ID, PROJECT_SETTINGS_ID, USER_ID } from './config-base';
+import { BRANCH_ID, PROJECT_ID, PROJECT_SETTINGS_ID, USER_ID, schema } from './config-base';
 import { sceneIds } from './scenes';
 import type { RestReply } from './worker-client';
 
@@ -48,6 +48,63 @@ const MIME: Record<string, string> = {
 };
 
 const SCRIPT_DATA = { order: 100, scripts: {}, lastParsedHash: '0' };
+
+// the type an uploaded file gets from its extension, mirroring `TYPE_TO_EXT` in the monorepo's
+// shared libs
+const EXT_TYPE: Record<string, string> = Object.fromEntries(
+    Object.entries({
+        script: ['.mjs', '.js'],
+        scene: ['.fbx', '.dae', '.obj', '.3ds', '.glb'],
+        text: ['.txt', '.xml', '.atlas'],
+        html: ['.html'],
+        css: ['.css'],
+        json: ['.json'],
+        texture: ['.tif', '.tga', '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.dds', '.hdr', '.exr', '.webp', '.avif'],
+        audio: ['.m4a', '.mp3', '.mp4', '.ogg', '.opus', '.wav'],
+        shader: ['.glsl', '.frag', '.vert'],
+        font: ['.ttf', '.otf', '.ttc', '.dfont'],
+        wasm: ['.wasm'],
+        gsplat: ['.ply', '.sog']
+    }).flatMap(([type, exts]) => exts.map((ext) => [ext, type]))
+);
+
+// the types whose declared type survives an upload; `Asset.create()` retypes every other file
+const KEPT_TYPES = new Set(['cubemap', 'model', 'textureatlas', 'gsplat', 'font']);
+
+// the `data` the hosted `asset-create` job starts these types with
+const TEXTURE_DATA = {
+    addressu: 'repeat',
+    addressv: 'repeat',
+    minfilter: 'linear_mip_linear',
+    magfilter: 'linear',
+    anisotropy: 1,
+    rgbm: false,
+    srgb: true,
+    mipmaps: true
+};
+const DATA_DEFAULTS: Record<string, Record<string, unknown>> = {
+    texture: TEXTURE_DATA,
+    textureatlas: { ...TEXTURE_DATA, mipmaps: false, frames: {} },
+    wasm: { moduleName: '', glueScriptId: null, fallbackScriptId: null }
+};
+
+const COMPRESS = {
+    alpha: false,
+    normals: false,
+    dxt: false,
+    pvr: false,
+    pvrBpp: 4,
+    etc1: false,
+    etc2: false,
+    basis: false,
+    quality: 128
+};
+
+// printable ascii, the characters a font gets when the upload names none
+const FONT_CHARS = String.fromCharCode(...Array.from({ length: 0x7f - 0x20 }, (_, i) => 0x20 + i));
+
+// the entity fields that link an instance to its template
+const TEMPLATE_FIELDS = ['template_id', 'template_ent_ids'];
 
 // the asset types the code editor opens, each backed by a `documents` doc holding its file as text.
 // mirrors the collab server's `documents.ts`
@@ -207,6 +264,19 @@ const render = (id: number) => {
 
 const submit = (id: number, op: object[]) => wait((cb) => assets.get(id).doc.submitOp(op, {}, cb));
 
+const submitDoc = (doc: Entry['doc'], ops: object[]) =>
+    ops.length ? wait((cb) => doc.submitOp(ops, {}, cb)) : undefined;
+
+// every scene's latest snapshot, since pages submit ops on their own connections
+const fetchScenes = () =>
+    Promise.all(
+        sceneIds().map(async (sceneId) => {
+            const doc = conn.get('scenes', `${sceneId}`);
+            await wait((cb) => doc.fetch(cb));
+            return doc;
+        })
+    );
+
 /**
  * Edits the project's script loading order, as the hosted asset jobs do for every project not on
  * legacy scripts. Ids are stored as numbers.
@@ -296,6 +366,40 @@ export const assetImport = async (id: number, data: Record<string, unknown>, sto
 };
 
 /**
+ * Stores a new asset document, keeps a preloaded script in the loading order, and announces it as
+ * the hosted create jobs do.
+ *
+ * @param id - The new asset id.
+ * @param data - The asset document.
+ * @param stored - The asset's file, if it has one.
+ */
+const insert = async (id: number, data: Record<string, unknown>, stored?: Part) => {
+    const created = new Date().toISOString();
+    const doc = conn.get('assets', `${id}`);
+    await wait((cb) => doc.create(data, cb));
+    await wait((cb) => doc.subscribe(cb));
+    watchPreload(id, doc);
+
+    assets.set(id, { doc, created, part: stored });
+
+    if (data.type === 'script' && data.preload) {
+        await orderAdd(id);
+    }
+
+    broadcast('asset.new', {
+        asset: {
+            id: `${id}`,
+            branchId: BRANCH_ID,
+            type: data.type,
+            source: data.source,
+            status: 'complete',
+            source_asset_id: data.source_asset_id === null ? null : String(data.source_asset_id),
+            createdAt: created
+        }
+    });
+};
+
+/**
  * Creates an asset from a `POST /api/assets` form, mirroring the field handling of the backend's
  * `Asset.create()` and the document shape of `pipeline.asset.create`.
  *
@@ -304,21 +408,43 @@ export const assetImport = async (id: number, data: Record<string, unknown>, sto
  */
 export const assetCreate = async (form: Form): Promise<RestReply> => {
     const upload = part(form, 'file');
-    const type = str(form, 'type');
+    const ext = upload ? extension(upload.filename) : '';
+    const declared = str(form, 'type');
+    const type = upload && !KEPT_TYPES.has(declared) ? (EXT_TYPE[ext] ?? 'binary') : declared;
     const name = str(form, 'name') ?? upload?.filename;
-    const source = upload ? type !== 'binary' && !TARGET_EXTENSIONS.has(extension(upload.filename)) : type === 'folder';
+    const source = upload ? type !== 'binary' && !TARGET_EXTENSIONS.has(ext) : type === 'folder';
     const parent = form.parent ? Number(form.parent) : null;
-    const data = str(form, 'data');
-    const meta = str(form, 'meta');
     const tags = str(form, 'tags');
     const sourceAssetId = str(form, 'source_asset_id');
 
+    if (parent !== null && assets.get(parent)?.doc.data.type !== 'folder') {
+        return { status: 404, body: { error: 'parent folder is not found' } };
+    }
+
+    const rawData = str(form, 'data');
+    let data = rawData ? JSON.parse(rawData) : type === 'script' ? { ...SCRIPT_DATA } : null;
+    const rawMeta = str(form, 'meta');
+    let meta = rawMeta ? JSON.parse(rawMeta) : null;
+
+    // the defaults the hosted `asset-create` job fills in, under what the caller sent
+    if (DATA_DEFAULTS[type]) {
+        const srgb = data?.srgb ?? meta?.srgb;
+        data = { ...DATA_DEFAULTS[type], ...(srgb !== undefined && { srgb }), ...data };
+    }
+    if ((type === 'texture' || type === 'textureatlas') && !source) {
+        const alpha = !!(meta?.alpha || meta?.type?.toLowerCase() === 'truecoloralpha');
+        const set = Object.fromEntries(Object.entries(meta?.compress ?? {}).filter(([key]) => key in COMPRESS));
+
+        // hosted keeps only `compress` and leaves the rest to the meta job, which local mode lacks
+        meta = { ...meta, compress: { ...COMPRESS, alpha, ...set } };
+    } else if (type === 'font' && !source) {
+        meta = { ...meta, chars: meta?.chars ?? FONT_CHARS };
+    }
+
     const id = next++;
-    const created = new Date().toISOString();
 
     let stored: Part | undefined;
     if (upload) {
-        const ext = extension(upload.filename);
         const filename = extension(name) === ext ? name : name + ext;
         stored = { filename, type: upload.type || MIME[ext] || 'application/octet-stream', bytes: upload.bytes };
     }
@@ -327,61 +453,273 @@ export const assetCreate = async (form: Form): Promise<RestReply> => {
         ? { filename: stored.filename, size: stored.bytes.byteLength, hash: await digest(stored.bytes) }
         : null;
 
-    const doc = conn.get('assets', `${id}`);
-    await wait((cb) =>
-        doc.create(
-            {
-                branch_id: BRANCH_ID,
-                checkpoint_id: 0,
-                data: data ? JSON.parse(data) : type === 'script' ? { ...SCRIPT_DATA } : null,
-                has_thumbnail: false,
-                file,
-                immutable_backup: null,
-                item_id: `${id}`,
-                license: null,
-                i18n: {},
-                meta: meta ? JSON.parse(meta) : null,
-                name,
-                path: path(parent),
-                preload: !source && str(form, 'preload') === 'true',
-                exclude: false,
-                region: null,
-                revision: 1,
-                same_as_backup: 0,
-                scope: { type: 'project', id: PROJECT_ID },
-                source,
-                source_asset_id: sourceAssetId ? Number(sourceAssetId) : null,
-                tags: tags ? tags.split('\n').filter(Boolean) : [],
-                task: null,
-                taskInfo: null,
-                type,
-                user_id: USER_ID
-            },
-            cb
-        )
-    );
-    await wait((cb) => doc.subscribe(cb));
-    watchPreload(id, doc);
-
-    assets.set(id, { doc, created, part: stored });
-
-    if (type === 'script' && doc.data.preload) {
-        await orderAdd(id);
-    }
-
-    broadcast('asset.new', {
-        asset: {
-            id: `${id}`,
-            branchId: BRANCH_ID,
-            type,
+    await insert(
+        id,
+        {
+            branch_id: BRANCH_ID,
+            checkpoint_id: 0,
+            data,
+            has_thumbnail: false,
+            file,
+            immutable_backup: null,
+            item_id: `${id}`,
+            license: null,
+            i18n: {},
+            meta,
+            name,
+            path: path(parent),
+            preload: !source && str(form, 'preload') === 'true',
+            exclude: false,
+            region: null,
+            revision: 1,
+            same_as_backup: 0,
+            scope: { type: 'project', id: PROJECT_ID },
             source,
-            status: 'complete',
-            source_asset_id: sourceAssetId ?? null,
-            createdAt: created
-        }
-    });
+            source_asset_id: sourceAssetId ? Number(sourceAssetId) : null,
+            tags: tags ? tags.split('\n').filter(Boolean) : [],
+            task: null,
+            taskInfo: null,
+            type,
+            user_id: USER_ID
+        },
+        stored
+    );
 
     return { status: 201, body: render(id) };
+};
+
+/**
+ * Copies a texture into a new texture atlas, standing in for the `asset-duplicate` pipeline job
+ * behind `POST /api/assets/:id/duplicate`, the only duplicate hosted runs as a job.
+ *
+ * @param id - The texture asset id.
+ * @param body - The JSON body, with the new `type`.
+ * @returns The new asset JSON.
+ */
+export const assetDuplicate = async (id: number, body: unknown): Promise<RestReply> => {
+    const entry = assets.get(id);
+    if (!entry) {
+        return NOT_FOUND;
+    }
+
+    const { type } = JSON.parse((body as string) || '{}') as { type?: string };
+    const d = entry.doc.data;
+    if (d.type !== 'texture' || d.source || (type && type !== 'textureatlas')) {
+        return { status: 400, body: { error: 'Invalid asset type' } };
+    }
+
+    const dup = next++;
+    const data = structuredClone(d);
+    await insert(
+        dup,
+        {
+            ...data,
+            item_id: `${dup}`,
+            source_asset_id: null,
+            revision: 1,
+            task: null,
+            ...(type && { type, data: { ...data.data, frames: {} } })
+        },
+        entry.part && { ...entry.part }
+    );
+
+    return { status: 201, body: render(dup) };
+};
+
+// a template entity, as much of it as the id remap touches
+type TemplateEntity = {
+    resource_id: string;
+    parent: string | null;
+    children: string[];
+    components?: Record<string, Record<string, unknown>> & {
+        script?: { scripts?: Record<string, { attributes?: Record<string, unknown> }> };
+    };
+    template_ent_ids?: Record<string, string>;
+};
+
+// the declaration a script class has in whichever script asset parsed it
+const scriptDecl = (name: string) =>
+    [...assets.values()]
+        .map(({ doc }) => doc.data.data?.scripts)
+        .find((scripts) => scripts && Object.hasOwn(scripts, name))?.[name] as StoredScript | undefined;
+
+/**
+ * Gives a copied template's entities new ids, rewriting every reference between them, as the hosted
+ * `asset-copy` job's `RemapTemplateAssets` does: parents, children, entity fields of components,
+ * entity script attributes (json ones included) and the keys of nested `template_ent_ids`.
+ *
+ * @param entities - The template's entities by id.
+ * @returns The remapped entities by their new ids.
+ */
+const remapTemplate = (entities: Record<string, TemplateEntity>) => {
+    const ids: Record<string, string> = Object.fromEntries(
+        Object.keys(entities).map((id) => [id, crypto.randomUUID()])
+    );
+    const map = (v: unknown) => (typeof v === 'string' && ids[v]) || v;
+
+    // rewrites the ids at a dotted path, where `*` walks every key
+    const remap = (obj: unknown, parts: string[]) => {
+        if (!obj || typeof obj !== 'object') {
+            return;
+        }
+        const node = obj as Record<string, unknown>;
+        const [key, ...rest] = parts;
+        for (const k of key === '*' ? Object.keys(node) : [key]) {
+            if (rest.length) {
+                remap(node[k], rest);
+            } else if (Array.isArray(node[k])) {
+                node[k] = (node[k] as unknown[]).map(map);
+            } else if (k in node) {
+                node[k] = map(node[k]);
+            }
+        }
+    };
+
+    return Object.fromEntries(
+        Object.values(entities).map((src) => {
+            const ent = structuredClone(src);
+            ent.resource_id = ids[src.resource_id];
+            ent.parent = map(src.parent) as string | null;
+            ent.children = src.children.map(map) as string[];
+
+            for (const [name, data] of Object.entries(ent.components ?? {})) {
+                for (const field of schema.components.getFieldsOfType(name, 'entity')) {
+                    remap(data, field.split('.'));
+                }
+            }
+
+            for (const [name, inst] of Object.entries(ent.components?.script?.scripts ?? {})) {
+                for (const [attr, decl] of Object.entries(scriptDecl(name)?.attributes ?? {})) {
+                    if (decl.type === 'entity') {
+                        remap(inst.attributes, [attr]);
+                    } else if (decl.type === 'json') {
+                        const value = inst.attributes?.[attr];
+                        for (const item of Array.isArray(value) ? value : [value]) {
+                            for (const field of decl.schema ?? []) {
+                                if (field.type === 'entity') {
+                                    remap(item, [field.name]);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (ent.template_ent_ids) {
+                ent.template_ent_ids = Object.fromEntries(
+                    Object.entries(ent.template_ent_ids).map(([k, v]) => [map(k) as string, v])
+                );
+            }
+            return [ent.resource_id, ent];
+        })
+    );
+};
+
+/**
+ * Copies assets within the project, standing in for the `asset-copy` pipeline job behind
+ * `POST /api/assets/paste`, as hosted does inside one branch: a selected folder brings everything
+ * in it, `keepFolderStructure` recreates the selection's folders under the target (reusing a folder
+ * already at the same path), references between assets are left as they are, templates get new
+ * entity ids, and preloaded scripts join the loading order.
+ *
+ * @param body - The JSON body.
+ * @returns The new assets.
+ */
+export const assetPaste = async (body: unknown): Promise<RestReply> => {
+    const req = JSON.parse(body as string) as {
+        projectId: number | string;
+        branchId: string;
+        assets: (number | string)[];
+        targetFolderId?: number | string;
+        keepFolderStructure?: boolean;
+    };
+
+    // one project and one branch locally, so only a paste within them can name its sources
+    if (Number(req.projectId) !== PROJECT_ID || req.branchId !== BRANCH_ID) {
+        return { status: 400, body: { error: 'Cannot copy paste assets between projects' } };
+    }
+
+    const target = req.targetFolderId ? Number(req.targetFolderId) : null;
+    if (target !== null && assets.get(target)?.doc.data.type !== 'folder') {
+        return { status: 404, body: { error: `Folder ${target} does not exist` } };
+    }
+
+    const settings = conn.get('settings', PROJECT_SETTINGS_ID);
+    await wait((cb) => settings.fetch(cb));
+    const legacy = !!settings.data?.useLegacyScripts;
+
+    const selected = new Set(req.assets.map(Number).filter((id) => assets.has(id)));
+    const data = (id: number) => assets.get(id).doc.data;
+    const copied = [...assets.keys()].filter(
+        (id) =>
+            (selected.has(id) || (data(id).path as number[]).some((p) => selected.has(p))) &&
+            !(legacy && data(id).type === 'script')
+    );
+
+    const ids = new Map(copied.map((id) => [id, next++]));
+    const created: number[] = [];
+
+    // the folder with this name directly under a parent, made if it is not there yet
+    const folderIn = async (parent: number[], src: number) => {
+        const { name } = data(src);
+        const found = [...assets].find(
+            ([, { doc }]) =>
+                doc.data.type === 'folder' &&
+                doc.data.name === name &&
+                (doc.data.path as number[]).join() === parent.join()
+        );
+        if (found) {
+            return found[0];
+        }
+
+        const id = next++;
+        await insert(id, { ...structuredClone(data(src)), item_id: `${id}`, path: parent });
+        created.push(id);
+        return id;
+    };
+
+    const base = path(target);
+    for (const id of copied) {
+        const p = data(id).path as number[];
+
+        // the part of the path inside the selection, and the selected root it hangs from
+        const top = p.findIndex((f) => selected.has(f));
+        const inner = top === -1 ? [] : p.slice(top);
+        const root = top === -1 ? id : p[top];
+
+        let parent = base;
+        if (req.keepFolderStructure) {
+            // skip the root's folders the target is already in, then recreate the rest
+            const outer = data(root).path as number[];
+            let i = 0;
+            while (i < outer.length && base[i] === outer[i]) {
+                i++;
+            }
+            for (const folder of outer.slice(i)) {
+                parent = [...parent, await folderIn(parent, folder)];
+            }
+        }
+
+        const src = structuredClone(data(id));
+        const dup = ids.get(id);
+        await insert(
+            dup,
+            {
+                ...src,
+                item_id: `${dup}`,
+                path: [...parent, ...inner.map((f) => ids.get(f) ?? f)],
+                has_thumbnail: false,
+                ...(src.type === 'template' &&
+                    src.data?.entities && { data: { ...src.data, entities: remapTemplate(src.data.entities) } })
+            },
+            assets.get(id).part && { ...assets.get(id).part }
+        );
+        created.push(dup);
+    }
+
+    return created.length
+        ? { status: 201, body: { result: created.map(render) } }
+        : { status: 200, body: { result: [] } };
 };
 
 /**
@@ -411,8 +749,62 @@ export const assetList = (): RestReply => ({
  * @returns The file bytes.
  */
 export const assetFile = (id: number): RestReply => {
-    const stored = assets.get(id)?.part;
-    return stored ? { status: 200, body: stored.bytes, type: stored.type } : NOT_FOUND;
+    const entry = assets.get(id);
+    if (entry && !entry.part && entry.doc.data.type === 'bundle') {
+        return { status: 200, body: bundleFile(entry.doc.data.data?.assets ?? []), type: 'application/x-tar' };
+    }
+    return entry?.part ? { status: 200, body: entry.part.bytes, type: entry.part.type } : NOT_FOUND;
+};
+
+/**
+ * Builds a bundle's archive, standing in for the `bundle-update` job's tar: each member's file at
+ * `files/assets/<id>/<revision>/<filename>`, where launch points the members of a loaded bundle.
+ * A plain ustar, which the engine's `Untar` reads.
+ *
+ * @param members - The bundle's asset ids.
+ * @returns The archive.
+ */
+const bundleFile = (members: number[]) => {
+    const enc = new TextEncoder();
+    const blocks: Uint8Array[] = [];
+
+    for (const id of members) {
+        const entry = assets.get(Number(id));
+        if (!entry?.part) {
+            continue;
+        }
+
+        const name = `files/assets/${id}/${entry.doc.data.revision}/${entry.part.filename}`;
+        const bytes = new Uint8Array(entry.part.bytes);
+
+        // a long name splits into the ustar prefix, which the engine joins back without a separator
+        const cut = enc.encode(name).length > 100 ? name.lastIndexOf('/') + 1 : 0;
+        const header = new Uint8Array(512);
+        const put = (value: string, at: number) => header.set(enc.encode(value), at);
+        put(name.slice(cut), 0);
+        put('0000644\0', 100);
+        put('0000000\0', 108);
+        put('0000000\0', 116);
+        put(`${bytes.length.toString(8).padStart(11, '0')}\0`, 124);
+        put('00000000000\0', 136);
+        put('        ', 148);
+        put('0', 156);
+        put('ustar\0', 257);
+        put('00', 263);
+        put(name.slice(0, cut), 345);
+        put(`${header.reduce((sum, b) => sum + b, 0).toString(8).padStart(6, '0')}\0 `, 148);
+
+        blocks.push(header, bytes, new Uint8Array((512 - (bytes.length % 512)) % 512));
+    }
+    blocks.push(new Uint8Array(1024));
+
+    const out = new Uint8Array(blocks.reduce((sum, b) => sum + b.length, 0));
+    let at = 0;
+    for (const b of blocks) {
+        out.set(b, at);
+        at += b.length;
+    }
+    return out.buffer;
 };
 
 /**
@@ -548,8 +940,18 @@ export const assetUpdate = async (id: number, form: Form): Promise<RestReply> =>
     const file = part(form, 'file');
     if (file) {
         entry.part = { ...file, filename: entry.part?.filename ?? file.filename };
-        ops.push({ p: ['file', 'size'], oi: file.bytes.byteLength, od: d.file?.size ?? null });
-        ops.push({ p: ['file', 'hash'], oi: await digest(file.bytes), od: d.file?.hash ?? null });
+        const size = file.bytes.byteLength;
+        const hash = await digest(file.bytes);
+
+        // an asset without a file yet, like a cubemap getting its prefiltered data, gets a whole one
+        ops.push(
+            ...(d.file
+                ? [
+                      { p: ['file', 'size'], oi: size, od: d.file.size },
+                      { p: ['file', 'hash'], oi: hash, od: d.file.hash }
+                  ]
+                : [{ p: ['file'], oi: { filename: entry.part.filename, size, hash }, od: null }])
+        );
     }
 
     if (ops.length) {
@@ -585,6 +987,7 @@ export const assetDelete = async (ids: number[]): Promise<RestReply> => {
     }
 
     const scripts = new Set([...doomed].filter((id) => assets.get(id).doc.data.type === 'script'));
+    const templates = new Set([...doomed].filter((id) => assets.get(id).doc.data.type === 'template'));
 
     for (const id of doomed) {
         const entry = assets.get(id);
@@ -603,8 +1006,52 @@ export const assetDelete = async (ids: number[]): Promise<RestReply> => {
     if (scripts.size) {
         await orderRemove(scripts);
     }
+    if (templates.size) {
+        await templateUnlink(templates);
+    }
 
     return { status: 200, body: {} };
+};
+
+/**
+ * Turns the instances of deleted templates back into plain entities, in every scene and remaining
+ * template, as the hosted `asset-delete` job's `HandleDeleteTemplateAssets` does.
+ *
+ * @param ids - The deleted template ids.
+ */
+const templateUnlink = async (ids: Set<number>) => {
+    const ops = (entities: Record<string, Record<string, unknown>> = {}, base: string[] = []) =>
+        Object.values(entities)
+            .filter((ent) => ids.has(Number(ent.template_id)))
+            .flatMap((ent) =>
+                TEMPLATE_FIELDS.map((field) => ({
+                    p: [...base, 'entities', ent.resource_id, field],
+                    oi: null,
+                    od: ent[field]
+                }))
+            );
+
+    const scenes = await fetchScenes();
+    const templates = [...assets.values()].filter(({ doc }) => doc.data.type === 'template');
+    await Promise.all([
+        ...scenes.map((doc) => submitDoc(doc, ops(doc.data?.entities))),
+        ...templates.map(({ doc }) => submitDoc(doc, ops(doc.data.data?.entities, ['data'])))
+    ]);
+};
+
+/**
+ * Drops a cubemap's prefiltered data, standing in for the `cubemap-clear` pipeline job the
+ * `cubemap:clear:` realtime message starts.
+ *
+ * @param id - The cubemap asset id.
+ */
+export const cubemapClear = async (id: number) => {
+    const entry = assets.get(id);
+    if (entry?.doc.data.type !== 'cubemap' || !entry.doc.data.file) {
+        return;
+    }
+    entry.part = undefined;
+    await submit(id, [{ p: ['file'], oi: null, od: entry.doc.data.file }]);
 };
 
 /**
@@ -808,9 +1255,6 @@ const scriptAttrOps = (ent: SceneEntity, name: string, script: StoredScript, ori
     return ops;
 };
 
-const submitDoc = (doc: Entry['doc'], ops: object[]) =>
-    ops.length ? wait((cb) => doc.submitOp(ops, {}, cb)) : undefined;
-
 /**
  * Stores a parse result on a script asset, standing in for the `handle_parsed_script` pipeline job:
  * the entities of every scene and template that run a parsed class are first brought in line with
@@ -847,13 +1291,7 @@ export const assetScriptAttrs = async (id: number, result: ParseResult) => {
             Object.entries(parsed).flatMap(([name, script]) => scriptAttrOps(ent, name, script, orig[name]))
         );
 
-    const scenes = await Promise.all(
-        sceneIds().map(async (sceneId) => {
-            const doc = conn.get('scenes', `${sceneId}`);
-            await wait((cb) => doc.fetch(cb));
-            return doc;
-        })
-    );
+    const scenes = await fetchScenes();
     const templates = [...assets.values()].filter(({ doc }) => doc.data.type === 'template');
 
     await Promise.all([
@@ -958,6 +1396,15 @@ export const assetMove = async (ids: number[], to: number | null) => {
         }
 
         const descendants = [...assets].filter(([, { doc }]) => (doc.data.path as number[]).includes(id));
+
+        // the hosted job's guard against a path naming a folder twice
+        const paths = descendants.map(([, { doc }]) => {
+            const p = doc.data.path as number[];
+            return [...base, ...p.slice(p.indexOf(id))];
+        });
+        if ([base, ...paths].some((p) => new Set(p).size !== p.length)) {
+            throw new Error('asset path contains duplicate folder ids');
+        }
 
         await submit(id, [{ p: ['path'], oi: base, od: assets.get(id).doc.data.path }]);
 

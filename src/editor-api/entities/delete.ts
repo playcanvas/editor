@@ -131,6 +131,7 @@ async function deleteEntities(
     if (
         api.messenger &&
         api.jobs &&
+        api.entityJobs &&
         api.realtime &&
         api.realtime.scenes.current &&
         getTotalEntityCount(entities) > USE_BACKEND_LIMIT

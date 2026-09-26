@@ -27,6 +27,7 @@ const SERVICES: (keyof BackendServices)[] = [
     'projectExport',
     'projectImport',
     'jobs',
+    'entityJobs',
     'builds',
     'publishing',
     'downloads',
@@ -211,8 +212,9 @@ describe('services', () => {
 
     it('supply every existing feature as the REST client operations themselves', () => {
         const rest = new Rest();
-        const { pages, ...rests } = services(rest);
-        expect([...Object.keys(rests), 'pages'].sort()).to.deep.equal([...SERVICES].sort());
+        const { pages, entityJobs, ...rests } = services(rest);
+        expect([...Object.keys(rests), 'pages', 'entityJobs'].sort()).to.deep.equal([...SERVICES].sort());
+        expect(entityJobs).to.equal(true);
         expect(pages.project(5)).to.equal('/project/5');
         expect(pages.user('ada')).to.equal('/user/ada');
         expect(pages.account()).to.equal('/account');

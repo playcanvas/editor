@@ -7,14 +7,17 @@ import {
     assetCreate,
     assetDelete,
     assetDownload,
+    assetDuplicate,
     assetFile,
     assetFileByPath,
     assetGet,
     assetImport,
     assetList,
     assetMove,
+    assetPaste,
     assetScriptAttrs,
     assetUpdate,
+    cubemapClear,
     documentLoad,
     documentSave,
     entityScriptDefaults,
@@ -192,6 +195,8 @@ const ROUTES: [RegExp, Handler][] = [
     [/^\/api\/assets\/(\d+)\/download(\?|$)/, (req, m) => assetDownload(Number(m[1]))],
     [/^\/api\/assets\/(\d+)(\?|$)/, (req, m) => assetGet(Number(m[1]))],
     [/^POST \/api\/assets(\?|$)/, (req) => assetCreate(form(req.body))],
+    [/^POST \/api\/assets\/(\d+)\/duplicate(\?|$)/, (req, m) => assetDuplicate(Number(m[1]), req.body)],
+    [/^POST \/api\/assets\/paste(\?|$)/, (req) => assetPaste(req.body)],
     [/^PUT \/api\/assets\/(\d+)/, (req, m) => assetUpdate(Number(m[1]), form(req.body))],
     [/^DELETE \/api\/assets\/(\d+)/, (req, m) => assetDelete([Number(m[1])])],
     [/^DELETE \/api\/assets(\?|$)/, (req) => assetDelete(ids(req.body))]
@@ -495,7 +500,7 @@ const attach = (port: MessagePort) => {
             Promise.resolve()
                 .then(() => route(msg))
                 .catch((err: unknown) => ({ status: 500, body: { error: String(err) } }))
-                .then((reply) => port.postMessage({ type: 'rest', id: msg.id, ...reply }));
+                .then((reply) => port.postMessage({ id: msg.id, ...reply }));
             return;
         }
 
@@ -552,8 +557,15 @@ const attach = (port: MessagePort) => {
             return;
         }
 
-        // the remaining app messages (selection:, cubemap:clear:, ...) have no
-        // relay to carry them, and are not sharedb's to parse
+        if (msg.startsWith('cubemap:clear:')) {
+            cubemapClear(parseInt(msg.slice('cubemap:clear:'.length), 10)).catch((err: unknown) =>
+                console.error('local cubemap clear failed', err)
+            );
+            return;
+        }
+
+        // the remaining app messages (selection:, ...) have no relay to carry them, and are not
+        // sharedb's to parse
         if (msg.startsWith('{')) {
             socket.send(msg);
         }

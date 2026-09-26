@@ -325,7 +325,7 @@ async function duplicateEntities(
     let newEntities: Entity[] = [];
 
     // If we have a lot of entities duplicate in the backend
-    if (api.messenger && api.jobs && entities.length > USE_BACKEND_LIMIT) {
+    if (api.messenger && api.jobs && api.entityJobs && entities.length > USE_BACKEND_LIMIT) {
         newEntities = await duplicateInBackend(entities, options);
     } else {
         // remember previous selection
