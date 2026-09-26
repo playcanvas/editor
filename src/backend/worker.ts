@@ -59,6 +59,9 @@ const UNAVAILABLE = 'not available in local mode';
 
 const NOT_FOUND: Reply = { status: 404, body: { error: UNAVAILABLE } };
 
+// the project settings document's bookkeeping fields, which are not project settings
+const SETTINGS_DOC_FIELDS = ['name', 'project', 'item_id', 'branch_id', 'checkpoint_id'];
+
 // the messenger message each hosted job finishes with, which its caller waits on
 const JOB_REPLIES: Record<string, string> = {
     'template-instance': 'template.instance',
@@ -164,7 +167,7 @@ const ROUTES: [RegExp, Handler][] = [
     [new RegExp(`^/api/users/${USER_ID}/projects(\\?|$)`), () => ok({ result: [project] })],
     [/^\/api\/users\/\d+\/collaborators(\?|$)/, () => NONE],
     [/^\/api\/users\/\d+\/usage(\?|$)/, () => ok({ total: 0 })],
-    [/^\/api\/projects\/\d+(\?|$)/, () => ok(project)],
+    [/^\/api\/projects\/\d+(\?|$)/, () => projectGet()],
     [/^PUT \/api\/projects\/\d+(\?|$)/, (req) => projectUpdate(req.body)],
     [/^POST \/api\/projects\/\d+\/image(\?|$)/, (req) => projectImage(req.body)],
     [/^\/api\/scenes\/(\d+)/, (req, m) => sceneGet(Number(m[1]))],
@@ -193,6 +196,28 @@ const ROUTES: [RegExp, Handler][] = [
     [/^DELETE \/api\/assets\/(\d+)/, (req, m) => assetDelete([Number(m[1])])],
     [/^DELETE \/api\/assets(\?|$)/, (req) => assetDelete(ids(req.body))]
 ];
+
+/**
+ * Answers `GET /api/projects/:id` with the live project settings, which the settings panel edits
+ * through realtime, so the launch page starts from the session's settings rather than the seed.
+ *
+ * @returns The project.
+ */
+const projectGet = () =>
+    new Promise<Reply>((resolve) => {
+        settings.fetch((err) => {
+            if (err || !settings.data) {
+                resolve(ok(project));
+                return;
+            }
+
+            const data = { ...settings.data, id: PROJECT_SETTINGS_ID };
+            for (const field of SETTINGS_DOC_FIELDS) {
+                delete data[field];
+            }
+            resolve(ok({ ...project, settings: data }));
+        });
+    });
 
 /**
  * Applies a `PUT /api/projects/:id` the settings panel sends, and announces the fields the pages
@@ -337,6 +362,8 @@ const broadcast = (name: string, data: unknown) => {
         port.postMessage(msg);
     }
 };
+
+const settings = backend.connect().get('settings', PROJECT_SETTINGS_ID);
 
 initAssets(backend.connect(), broadcast);
 initScenes(backend.connect(), broadcast, { schema, projectId: PROJECT_ID, branchId: BRANCH_ID, userId: USER_ID });

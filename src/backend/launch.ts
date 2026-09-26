@@ -5,7 +5,6 @@ import {
     PROJECT_NAME,
     PROJECT_SETTINGS,
     PROJECT_SETTINGS_ID,
-    SCENE_NAME,
     SCHEMA,
     UNSUPPORTED_SERVICES,
     URL_BASE,
@@ -15,6 +14,7 @@ import {
 import { installProjectSync } from '@/backend/project';
 import { installRestShim } from '@/backend/rest-shim';
 import { installSocketShim } from '@/backend/socket';
+import { restRequest } from '@/backend/worker-client';
 import type { LaunchConfig } from '@/editor-api';
 
 // /launch/<sceneId>
@@ -23,7 +23,7 @@ const sceneId = location.pathname.split('/').filter(Boolean)[1] ?? '';
 // ProjectSettings has no `id`, but the launch page reads the same settings observer as the editor
 const settings = { ...PROJECT_SETTINGS, id: PROJECT_SETTINGS_ID } as unknown as LaunchConfig['project']['settings'];
 
-window.config = {
+const config = {
     self: {
         id: USER_ID,
         username: USERNAME,
@@ -40,7 +40,8 @@ window.config = {
     },
     // locally a scene's id and unique id are the same number
     scene: { id: sceneId, uniqueId: sceneId },
-    scenes: [{ name: SCENE_NAME, url: `${location.origin}/launch/${sceneId}` }],
+    // filled in from the worker below
+    scenes: [],
     url: {
         ...URL_BASE,
         engineExtras: '',
@@ -60,6 +61,44 @@ window.config = {
     wasmModules: []
 } satisfies LaunchConfig;
 
+window.config = config;
+
 installRestShim();
 installSocketShim();
 installProjectSync('Launch');
+
+// hosted renders the session's settings and scenes into the page, while here they live in the
+// worker. the launch bundle reads them on DOMContentLoaded, so the event is held until they land
+const ready = Promise.all([
+    restRequest('GET', `/api/projects/${PROJECT_ID}`),
+    restRequest('GET', `/api/projects/${PROJECT_ID}/scenes`)
+])
+    .then(([project, scenes]) => {
+        if (project.status === 200) {
+            config.project.settings = (project.body as LaunchConfig['project']).settings;
+        }
+        if (scenes.status === 200) {
+            // the hosted scene url, which the launch scene handler parses the id from
+            config.scenes = (scenes.body as { result: { id: number; name: string }[] }).result.map((s) => ({
+                name: s.name,
+                url: `${s.id}.json`
+            }));
+        }
+    })
+    .catch((err: unknown) => console.error('local launch config failed', err));
+
+let held = true;
+window.addEventListener(
+    'DOMContentLoaded',
+    (e) => {
+        if (!held) {
+            return;
+        }
+        e.stopImmediatePropagation();
+        ready.then(() => {
+            held = false;
+            document.dispatchEvent(new Event('DOMContentLoaded', { bubbles: true }));
+        });
+    },
+    { capture: true }
+);
