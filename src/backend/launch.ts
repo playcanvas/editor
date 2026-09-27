@@ -14,6 +14,8 @@ import {
 import { installProjectSync } from '@/backend/project';
 import { installRestShim } from '@/backend/rest-shim';
 import { installSocketShim } from '@/backend/socket';
+import type { LaunchAsset } from '@/backend/wasm-modules';
+import { wasmModules } from '@/backend/wasm-modules';
 import { restRequest } from '@/backend/worker-client';
 import type { LaunchConfig } from '@/editor-api';
 
@@ -67,13 +69,26 @@ installRestShim();
 installSocketShim();
 installProjectSync('Launch');
 
+// the project's assets, for the wasm modules hosted lists from them
+const assets = () =>
+    restRequest('GET', `/api/projects/${PROJECT_ID}/assets`).then((res) =>
+        res.status === 200
+            ? Promise.all(
+                  (res.body as { id: number }[]).map(({ id }) =>
+                      restRequest('GET', `/api/assets/${id}`).then((a) => a.body as LaunchAsset)
+                  )
+              )
+            : []
+    );
+
 // hosted renders the session's settings and scenes into the page, while here they live in the
 // worker. the launch bundle reads them on DOMContentLoaded, so the event is held until they land
 const ready = Promise.all([
     restRequest('GET', `/api/projects/${PROJECT_ID}`),
-    restRequest('GET', `/api/projects/${PROJECT_ID}/scenes`)
+    restRequest('GET', `/api/projects/${PROJECT_ID}/scenes`),
+    assets()
 ])
-    .then(([project, scenes]) => {
+    .then(([project, scenes, list]) => {
         if (project.status === 200) {
             config.project.settings = (project.body as LaunchConfig['project']).settings;
         }
@@ -84,6 +99,7 @@ const ready = Promise.all([
                 url: `${s.id}.json`
             }));
         }
+        config.wasmModules = wasmModules(list, BRANCH_ID);
     })
     .catch((err: unknown) => console.error('local launch config failed', err));
 

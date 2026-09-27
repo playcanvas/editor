@@ -60,6 +60,8 @@ export type BackendServices = {
     downloads?: Picked<'apps', 'appDownload'>;
 
     storeCatalog?: Picked<'store', 'storeList' | 'storeGet' | 'storeAssets' | 'storeAssetFile' | 'storeLicenses'>;
+    /** Searches Sketchfab's public api from the page; a third-party call, not REST. */
+    sketchfabCatalog?: true;
     storeImport?: Picked<'store', 'storeClone'> & Picked<'assets', 'assetClone'>;
     storePublishing?: Picked<'store', 'storeMove' | 'storeUpload'>;
     userAssets?: Picked<'assets', 'assetsList'>;
@@ -73,6 +75,9 @@ export type BackendServices = {
 
     /** Records onboarding progress; losing an update only replays a tip. */
     onboarding?: Picked<'home', 'homeSceneOpened' | 'homeSceneEvent'>;
+
+    /** Polls the public GitHub issues for a maintenance notice; a third-party call, not REST. */
+    maintenanceNotices?: true;
 
     /** Urls of the site's pages outside the editor. */
     pages?: {
@@ -170,6 +175,7 @@ export const services = (rest: Rest): Required<BackendServices> => ({
     storeImport: { ...pick(rest.store, 'storeClone'), ...pick(rest.assets, 'assetClone') },
     storePublishing: pick(rest.store, 'storeMove', 'storeUpload'),
     userAssets: pick(rest.assets, 'assetsList'),
+    sketchfabCatalog: true,
 
     branchList: {
         ...pick(rest.projects, 'projectBranches'),
@@ -185,6 +191,7 @@ export const services = (rest: Rest): Required<BackendServices> => ({
     merges: { ...rest.merge, ...rest.conflicts },
 
     onboarding: pick(rest.home, 'homeSceneOpened', 'homeSceneEvent'),
+    maintenanceNotices: true,
 
     pages: {
         project: (projectId) => `/project/${projectId}`,

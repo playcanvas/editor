@@ -32,6 +32,7 @@ const SERVICES: (keyof BackendServices)[] = [
     'publishing',
     'downloads',
     'storeCatalog',
+    'sketchfabCatalog',
     'storeImport',
     'storePublishing',
     'userAssets',
@@ -42,6 +43,7 @@ const SERVICES: (keyof BackendServices)[] = [
     'diffs',
     'merges',
     'onboarding',
+    'maintenanceNotices',
     'pages'
 ];
 
@@ -212,9 +214,13 @@ describe('services', () => {
 
     it('supply every existing feature as the REST client operations themselves', () => {
         const rest = new Rest();
-        const { pages, entityJobs, ...rests } = services(rest);
-        expect([...Object.keys(rests), 'pages', 'entityJobs'].sort()).to.deep.equal([...SERVICES].sort());
+        const { pages, entityJobs, maintenanceNotices, sketchfabCatalog, ...rests } = services(rest);
+        expect(
+            [...Object.keys(rests), 'pages', 'entityJobs', 'maintenanceNotices', 'sketchfabCatalog'].sort()
+        ).to.deep.equal([...SERVICES].sort());
         expect(entityJobs).to.equal(true);
+        expect(maintenanceNotices).to.equal(true);
+        expect(sketchfabCatalog).to.equal(true);
         expect(pages.project(5)).to.equal('/project/5');
         expect(pages.user('ada')).to.equal('/user/ada');
         expect(pages.account()).to.equal('/account');

@@ -11,7 +11,8 @@ import {
     UNSUPPORTED_SERVICES,
     URL_BASE,
     USERNAME,
-    USER_ID
+    USER_ID,
+    WASM_MODULES
 } from '@/backend/config-base';
 import type { EditorConfig } from '@/editor-api';
 
@@ -82,5 +83,5 @@ export const DEFAULT_CONFIG: EditorConfig = {
     oneTrustDomainKey: '',
     unsupported: UNSUPPORTED_SERVICES,
     schema: SCHEMA as EditorConfig['schema'],
-    wasmModules: []
+    wasmModules: WASM_MODULES
 };

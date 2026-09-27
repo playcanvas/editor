@@ -74,11 +74,13 @@ export const UNSUPPORTED_SERVICES: (keyof BackendServices)[] = [
     'downloads',
     'storeImport',
     'storePublishing',
+    'sketchfabCatalog',
     'branches',
     'checkpoints',
     'diffs',
     'merges',
     'onboarding',
+    'maintenanceNotices',
     'pages'
 ];
 
@@ -95,6 +97,26 @@ export const URL_BASE = {
     messenger: { http: '', ws: MESSENGER_URL },
     relay: { http: '', ws: RELAY_URL }
 };
+
+const MODULE_URL = `${location.origin}${URL_BASE.frontend}module/`;
+
+// the viewport's texture and mesh decoders, as the hosted editor config lists them
+export const WASM_MODULES = [
+    {
+        moduleName: 'BASIS',
+        glueUrl: `${MODULE_URL}basis.wasm.js`,
+        wasmUrl: `${MODULE_URL}basis.wasm.wasm`,
+        fallbackUrl: `${MODULE_URL}basis.js`,
+        preload: false
+    },
+    {
+        moduleName: 'DracoDecoderModule',
+        glueUrl: `${MODULE_URL}draco.wasm.js`,
+        wasmUrl: `${MODULE_URL}draco.wasm.wasm`,
+        fallbackUrl: `${MODULE_URL}draco.js`,
+        preload: false
+    }
+];
 
 export const ENGINE_VERSIONS = {
     current: { version: ENGINE_VERSION, description: `${ENGINE_VERSION} (Current)` },

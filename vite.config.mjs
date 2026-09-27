@@ -54,13 +54,14 @@ const STATIC_ASSETS = [
 const ENGINE_VERSION = pkg.devDependencies.playcanvas;
 const ENGINE_BUILD = 'node_modules/playcanvas/build';
 
-// the local shells, the launch page's canvas bootstrap, vendored from the monorepo, the seeded
-// project's asset files, and the engine, named like the cdn's so the engine settings panel shows its
-// version
+// the local shells, the launch page's canvas bootstrap and the editor-server's basis and draco
+// decoders, vendored from the monorepo, the seeded project's asset files, and the engine, named like
+// the cdn's so the engine settings panel shows its version
 const LOCAL_ASSETS = [
     { src: 'static/index.html', dest: 'index.html' },
     { src: 'static/code-editor.html', dest: 'code-editor.html' },
     { src: 'static/js/pc-bootstrap.js', dest: 'js/pc-bootstrap.js' },
+    { src: 'static/module', dest: 'module' },
     { src: 'static/project/files', dest: 'static/project/files' },
     { src: `${ENGINE_BUILD}/playcanvas.min.js`, dest: `js/engine/playcanvas-${ENGINE_VERSION}.min.js` },
     { src: `${ENGINE_BUILD}/playcanvas.min.mjs`, dest: `js/engine/playcanvas-${ENGINE_VERSION}.min.mjs` },
