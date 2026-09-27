@@ -14,13 +14,18 @@ type FactModule = {
     callMain: (args: string[]) => number;
 };
 
-type CreateFact = (opts: { wasmBinary: ArrayBuffer; printErr: (line: string) => void }) => Promise<FactModule>;
+type CreateFact = (opts: {
+    wasmBinary: ArrayBuffer;
+    print: (line: string) => void;
+    printErr: (line: string) => void;
+}) => Promise<FactModule>;
 
 let loaded: Promise<[CreateFact, ArrayBuffer]>;
 
 /**
- * Runs FACT, the hosted `scene-meta` job's model converter, built to wasm with only its glb/gltf
- * reader (`pipeline/fact/build-wasm.sh` in the monorepo). Each run gets a fresh instance, since fact
+ * Runs FACT, the hosted `scene-meta` job's model converter, built to wasm with its glb/gltf reader and
+ * the ufbx reader for fbx and obj in place of the fbx sdk (`pipeline/fact/build-wasm.sh` in the
+ * monorepo). Each run gets a fresh instance, since fact
  * leaks per scene.
  *
  * @param filename - The source file's name, which fact picks its reader by.
@@ -35,15 +40,17 @@ export const runFact = async (filename: string, bytes: ArrayBuffer, args: string
     ]);
     const [createFact, wasmBinary] = await loaded;
 
+    // readers report a failed load on stdout, so both streams make up the error
     let log = '';
-    const fact = await createFact({ wasmBinary, printErr: (line) => (log += `${line}\n`) });
+    const append = (line: string) => (log += `${line}\n`);
+    const fact = await createFact({ wasmBinary, print: append, printErr: append });
     const { FS } = fact;
     FS.mkdir('/w');
     FS.chdir('/w');
     FS.writeFile(filename, new Uint8Array(bytes));
 
     if (fact.callMain(['-i', filename, ...args]) !== 0) {
-        return { error: log.trim() || 'model conversion failed' };
+        return { error: log.trim().split('\n').slice(-5).join('\n') || 'model conversion failed' };
     }
 
     const files = new Map<string, Uint8Array<ArrayBuffer>>();

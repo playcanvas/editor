@@ -159,8 +159,9 @@ const ARCHIVE_TYPES = new Set(['bundle', 'material', 'model', 'cubemap', 'font']
 
 const NOT_FOUND: RestReply = { status: 404, body: { error: 'asset not found' } };
 
-// the model formats the wasm build of fact reads; the rest need the fbx sdk reader it leaves out
-const SCENE_READERS = new Set(['.glb', '.gltf']);
+// the model formats the wasm build of fact reads, with its gltf and ufbx readers; dae, 3ds and dxf
+// need the fbx sdk reader it leaves out
+const SCENE_READERS = new Set(['.glb', '.gltf', '.fbx', '.obj']);
 
 // the fact options `scene-meta` uses when the user's pipeline settings lack one
 const FACT_DEFAULTS = {
@@ -762,7 +763,7 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
 
     const ext = extension(src.part.filename);
     if (!SCENE_READERS.has(ext)) {
-        return fail(`${ext} import is not available in local mode, only glb`);
+        return fail(`${ext} import is not available in local mode, only glb, fbx and obj`);
     }
 
     const settings = conn.get('settings', PROJECT_USER_SETTINGS_ID);
@@ -791,6 +792,8 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
         return fail(error);
     }
 
+    // where fact puts the images it extracts, as `scene-meta`'s `getFbmPath` finds them
+    const fbm = `${ext === '.fbx' ? filename.slice(0, -ext.length) : filename}.fbm`;
     const json = (name: string) => JSON.parse(new TextDecoder().decode(files.get(name)));
     const manifest = json('manifest.json') as Record<string, string[]>;
     const { materialInfo } = json('materials.json') as FactMaterials;
@@ -804,7 +807,7 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
     // the source's meta, as `scene-meta` records it
     const textures = await Promise.all(
         materialInfo.textures.map(async ({ uri, srgb }) => {
-            const bytes = files.get(`${filename}.fbm/${uri}`);
+            const bytes = files.get(`${fbm}/${uri}`);
             return { name: uri, meta: bytes && (await textureMeta(uri, bytes)), data: { srgb } };
         })
     );
@@ -896,7 +899,7 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
         if (!tex.meta) {
             continue;
         }
-        const out = await textureConvert(files.get(`${filename}.fbm/${tex.name}`), tex.meta, flag('pow2'));
+        const out = await textureConvert(files.get(`${fbm}/${tex.name}`), tex.meta, flag('pow2'));
         const name = `${tex.name.slice(0, tex.name.length - extension(tex.name).length)}.${out.format}`;
         const stored = partOf(name, out.bytes);
         const texMeta = { ...tex.meta, format: out.format, width: out.width, height: out.height };
