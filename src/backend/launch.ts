@@ -15,9 +15,14 @@ import { installProjectSync } from '@/backend/project';
 import { installRestShim } from '@/backend/rest-shim';
 import { installSocketShim } from '@/backend/socket';
 import type { LaunchAsset } from '@/backend/wasm-modules';
-import { wasmModules } from '@/backend/wasm-modules';
+import { engineScripts, fileUrl, wasmModules } from '@/backend/wasm-modules';
 import { restRequest } from '@/backend/worker-client';
 import type { LaunchConfig } from '@/editor-api';
+
+// a variable, so the bundler leaves the import to the page's import map
+const ENGINE = 'playcanvas';
+
+type ImportMap = { imports?: Record<string, string> };
 
 // /launch/<sceneId>
 const sceneId = location.pathname.split('/').filter(Boolean)[1] ?? '';
@@ -69,7 +74,7 @@ installRestShim();
 installSocketShim();
 installProjectSync('Launch');
 
-// the project's assets, for the wasm modules hosted lists from them
+// the project's assets, for the wasm modules and engine scripts hosted lists from them
 const assets = () =>
     restRequest('GET', `/api/projects/${PROJECT_ID}/assets`).then((res) =>
         res.status === 200
@@ -100,8 +105,92 @@ const ready = Promise.all([
             }));
         }
         config.wasmModules = wasmModules(list, BRANCH_ID);
+        const scripts = engineScripts(list, config.project.settings, BRANCH_ID);
+        config.url.scriptsBeforeEngine = scripts.before;
+        config.url.scriptsAfterEngine = scripts.after;
+        // hosted serves its esm template, which loads the engine and these as modules, once a project
+        // has an esm script, and its classic template otherwise
+        const esm =
+            !config.project.settings.useLegacyScripts &&
+            list.some((a) => a.type === 'script' && a.file?.filename.endsWith('.mjs'));
+        if (!esm) {
+            return false;
+        }
+
+        // the esm template's import map: the project's import map asset's imports, with the engine's
+        const map = list.find((a) => String(a.id) === String(config.project.settings.importMap));
+        const user = map?.file
+            ? restRequest('GET', fileUrl(map, BRANCH_ID))
+                  .then((res) => JSON.parse(new TextDecoder().decode(res.body as ArrayBuffer)) as ImportMap | null)
+                  .catch((err: unknown) => {
+                      console.error('local launch import map failed', err);
+                      return null;
+                  })
+            : Promise.resolve(null);
+        return user.then((m) => {
+            config.importMap = JSON.stringify(
+                { imports: { ...m?.imports, playcanvas: URL_BASE.engine.replace(/\.js$/, '.mjs') } },
+                null,
+                2
+            );
+            const el = document.createElement('script');
+            el.type = 'importmap';
+            el.textContent = config.importMap;
+            document.head.appendChild(el);
+            return true;
+        });
     })
-    .catch((err: unknown) => console.error('local launch config failed', err));
+    .catch((err: unknown) => {
+        console.error('local launch config failed', err);
+        return false;
+    })
+    .then(async (esm) => {
+        // resolves once the script has run; a failed one is skipped, as a page tag is
+        const load = (src: string) =>
+            new Promise<void>((resolve) => {
+                const el = document.createElement('script');
+                el.type = esm ? 'module' : 'text/javascript';
+                el.src = src;
+                el.onload = el.onerror = () => resolve();
+                document.body.appendChild(el);
+            });
+
+        // the hosted launch template's order, which a static shell can't render
+        for (const { url } of config.url.scriptsBeforeEngine) {
+            await load(url);
+        }
+
+        if (esm) {
+            const pc = await import(ENGINE);
+
+            // ES Modules do not allow mutating imports.
+            // This provides a readable global `pc` which errors if the `pc` is mutated directly
+            let warned = false;
+            (window as unknown as { pc: typeof pc }).pc = new Proxy(pc, {
+                get: (target, prop, receiver) => Reflect.get(target, prop, receiver),
+                set: () => {
+                    if (!warned) {
+                        console.error(
+                            '\nWriting to the "pc" global is not supported in projects containing ESM Scripts.\n' +
+                                'To fix this, remove the assignment and import directly from \'playcanvas\' wherever you need to reference "pc".\n'
+                        );
+                    }
+                    warned = true;
+                    return false;
+                }
+            });
+        } else {
+            // the classic template's engine build, whose `pc` global scripts may extend
+            await load(URL_BASE.engine);
+        }
+
+        for (const { url } of config.url.scriptsAfterEngine) {
+            await load(url);
+        }
+
+        await load(`${URL_BASE.frontend}js/pc-bootstrap.js`);
+        await load(`${URL_BASE.frontend}js/launch.js`);
+    });
 
 let held = true;
 window.addEventListener(

@@ -60,6 +60,7 @@ const ENGINE_BUILD = 'node_modules/playcanvas/build';
 const LOCAL_ASSETS = [
     { src: 'static/index.html', dest: 'index.html' },
     { src: 'static/code-editor.html', dest: 'code-editor.html' },
+    { src: 'static/launch.html', dest: 'launch.html' },
     { src: 'static/js/pc-bootstrap.js', dest: 'js/pc-bootstrap.js' },
     { src: 'static/module', dest: 'module' },
     { src: 'static/project/files', dest: 'static/project/files' },
@@ -548,11 +549,6 @@ const esbuildBundlePlugin = (local) => {
             }
 
             copy(local ? [...STATIC_ASSETS, ...LOCAL_ASSETS] : STATIC_ASSETS, out);
-
-            if (local) {
-                const html = fs.readFileSync('static/launch.html', 'utf8');
-                fs.writeFileSync(path.join(out, 'launch.html'), html.replaceAll('__ENGINE_VERSION__', ENGINE_VERSION));
-            }
 
             const t0 = performance.now();
 

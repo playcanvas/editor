@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { describe, it } from 'mocha';
 
 import type { LaunchAsset } from '../../src/backend/wasm-modules';
-import { wasmModules } from '../../src/backend/wasm-modules';
+import { engineScripts, wasmModules } from '../../src/backend/wasm-modules';
 
 const file = (filename: string) => ({ filename, hash: 'h' });
 
@@ -47,5 +47,41 @@ describe('wasmModules', () => {
         expect(wasmModules(assets, 'lite')[0].wasmUrl).to.equal(
             '/api/assets/files/my%20ammo.wasm?id=1&branchId=lite&t=h'
         );
+    });
+});
+
+const script = (id: number, loadingType: number, extra: Partial<LaunchAsset> = {}): LaunchAsset => ({
+    id,
+    type: 'script',
+    data: { loadingType },
+    file: file(`s${id}.js`),
+    ...extra
+});
+
+const url = (id: number) => ({ url: `/api/assets/files/s${id}.js?id=${id}&branchId=lite&t=h` });
+
+describe('engineScripts', () => {
+    it('lists external scripts, then before and after engine assets in script order, as hosted launch does', () => {
+        const assets = [script(1, 1), script(2, 2), script(3, 1), script(4, 0), script(5, 2)];
+        expect(
+            engineScripts(assets, { externalScripts: ['https://x/a.js', ''], scripts: [3, 1, 5, 2] }, 'lite')
+        ).to.deep.equal({
+            before: [{ url: 'https://x/a.js' }, url(3), url(1)],
+            after: [url(5), url(2)]
+        });
+    });
+
+    it('skips excluded and fileless scripts', () => {
+        const assets = [script(1, 1, { exclude: true }), script(2, 2, { file: null })];
+        expect(engineScripts(assets, {}, 'lite')).to.deep.equal({ before: [], after: [] });
+    });
+
+    it('lists nothing for a legacy scripts project', () => {
+        expect(
+            engineScripts([script(1, 1)], { useLegacyScripts: true, externalScripts: ['a.js'] }, 'lite')
+        ).to.deep.equal({
+            before: [],
+            after: []
+        });
     });
 });

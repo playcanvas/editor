@@ -15,41 +15,10 @@
     <style></style>
 </head>
 <body>
-    <!-- the esm launch template, which hosted serves once a project has an esm script. it runs
-         classic scripts too, and local mode can't tell which a project needs before the page loads -->
-    <script type="importmap">
-        { "imports": { "playcanvas": "/js/engine/playcanvas-__ENGINE_VERSION__.min.mjs" } }
-    </script>
-
-    <script type="module">
-        import * as pc from 'playcanvas';
-
-        // ES Modules do not allow mutating imports.
-        // This provides a readable global `pc` which errors if the `pc` is mutated directly
-
-        let hasWarned = false;
-        window.pc = new Proxy(pc, {
-            get(target, prop, receiver) {
-                return Reflect.get(target, prop, receiver);
-            },
-            set(target, prop, value, receiver) {
-                if (!hasWarned) {
-                    console.error(`\n` +
-                    `Writing to the "pc" global is not supported in projects containing ESM Scripts.\n` +
-                    `To fix this, remove the assignment and import directly from 'playcanvas' wherever you need to reference "pc".\n`
-                    );
-                }
-                hasWarned = true;
-                return false;
-            }
-        });
-    </script>
-
-    <script type='module' src='/js/pc-bootstrap.js'></script>
-
-    <!-- stands in for the server's injected config: sets config and routes the page's requests and sockets to the local backend.
-         a module like the bundle after it, so the two run in order -->
-    <script type='module' src='/js/backend/launch.js'></script>
-    <script type='module' src='/js/launch.js'></script>
+    <!-- stands in for the server's injected config: sets config and routes the page's requests and sockets to the local backend,
+         then, once it has the project's assets, picks the hosted template the project gets and adds its import map, before engine
+         scripts, engine, after engine scripts, canvas bootstrap and launch bundle in that template's order. a classic script, so
+         no module load starts before the import map is in -->
+    <script src='/js/backend/launch.js'></script>
 </body>
 </html>
