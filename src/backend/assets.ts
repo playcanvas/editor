@@ -100,6 +100,9 @@ const COMPRESS = {
     quality: 128
 };
 
+// the thumbnail sizes the hosted `texture-thumbnails` job renders, named as the editor requests them
+const THUMB_SIZES = { xlarge: 512, large: 256, medium: 128, small: 64 };
+
 // printable ascii, the characters a font gets when the upload names none
 const FONT_CHARS = String.fromCharCode(...Array.from({ length: 0x7f - 0x20 }, (_, i) => 0x20 + i));
 
@@ -169,7 +172,7 @@ export type Form = Record<string, string | Part>;
 // the client-side connection type, which is what `Backend.connect()` hands back
 type Conn = ReturnType<ShareDB['connect']>;
 
-type Entry = { doc: ReturnType<Conn['get']>; created: string; part?: Part };
+type Entry = { doc: ReturnType<Conn['get']>; created: string; part?: Part; thumbs?: Record<string, ArrayBuffer> };
 
 type ParsedAttr = {
     name?: string;
@@ -225,6 +228,51 @@ const digest = async (bytes: ArrayBuffer) => {
         .map((b) => b.toString(16).padStart(2, '0'))
         .join('')
         .slice(0, 32);
+};
+
+/**
+ * Renders a texture's thumbnails the way the hosted `texture-thumbnails` job does: squashed to each
+ * square size, rgbm decoded, as quality 75 jpegs, whose encoder flattens alpha onto black as the
+ * job does.
+ *
+ * @param data - The asset document.
+ * @param stored - The asset's file.
+ * @returns The jpeg bytes by size name, or undefined for a type the job skips or a file the
+ * browser can't decode (a source .tga/.hdr/.exr/.dds/.tif, which local mode never converts).
+ */
+const thumbnails = async (data: Record<string, unknown>, stored?: Part) => {
+    if ((data.type !== 'texture' && data.type !== 'textureatlas') || data.source || !stored) {
+        return undefined;
+    }
+
+    const bmp = await createImageBitmap(new Blob([stored.bytes], { type: stored.type })).catch(() => undefined);
+    if (!bmp) {
+        return undefined;
+    }
+
+    const out: Record<string, ArrayBuffer> = {};
+    for (const [name, size] of Object.entries(THUMB_SIZES)) {
+        const canvas = new OffscreenCanvas(size, size);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(bmp, 0, 0, size, size);
+
+        if ((data.data as { rgbm?: boolean } | null)?.rgbm) {
+            const img = ctx.getImageData(0, 0, size, size);
+            const px = img.data;
+            for (let i = 0; i < px.length; i += 4) {
+                const a = px[i + 3] / 255;
+                for (let c = i; c < i + 3; c++) {
+                    px[c] = Math.min(1, Math.pow(Math.pow((px[c] / 255) * 8 * a, 2), 1 / 2.2)) * 255;
+                }
+                px[i + 3] = 255;
+            }
+            ctx.putImageData(img, 0, 0);
+        }
+
+        out[name] = await (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.75 })).arrayBuffer();
+    }
+    bmp.close();
+    return out;
 };
 
 const wait = (fn: (cb: (err: unknown) => void) => void) =>
@@ -364,12 +412,13 @@ export const initAssets = (connection: Conn, send: typeof broadcast) => {
  * @param stored - The asset's file, if it has one.
  */
 export const assetImport = async (id: number, data: Record<string, unknown>, stored?: Part) => {
+    const thumbs = await thumbnails(data, stored);
     const doc = conn.get('assets', `${id}`);
-    await wait((cb) => doc.create(data, cb));
+    await wait((cb) => doc.create({ ...data, has_thumbnail: !!thumbs }, cb));
     await wait((cb) => doc.subscribe(cb));
     watchPreload(id, doc);
 
-    assets.set(id, { doc, created: new Date().toISOString(), part: stored });
+    assets.set(id, { doc, created: new Date().toISOString(), part: stored, thumbs });
     next = Math.max(next, id + 1);
 };
 
@@ -383,12 +432,15 @@ export const assetImport = async (id: number, data: Record<string, unknown>, sto
  */
 const insert = async (id: number, data: Record<string, unknown>, stored?: Part) => {
     const created = new Date().toISOString();
+
+    // rendered before the doc exists, so a page never asks for a thumbnail that isn't there yet
+    const thumbs = await thumbnails(data, stored);
     const doc = conn.get('assets', `${id}`);
-    await wait((cb) => doc.create(data, cb));
+    await wait((cb) => doc.create({ ...data, has_thumbnail: !!thumbs }, cb));
     await wait((cb) => doc.subscribe(cb));
     watchPreload(id, doc);
 
-    assets.set(id, { doc, created, part: stored });
+    assets.set(id, { doc, created, part: stored, thumbs });
 
     if (data.type === 'script' && data.preload) {
         await orderAdd(id);
@@ -791,7 +843,6 @@ export const assetPaste = async (body: unknown): Promise<RestReply> => {
                 ...src,
                 item_id: `${dup}`,
                 path: [...parent, ...inner.map((f) => ids.get(f) ?? f)],
-                has_thumbnail: false,
                 ...(src.type === 'template' &&
                     src.data?.entities && { data: { ...src.data, entities: remapTemplate(src.data.entities) } })
             },
@@ -837,6 +888,33 @@ export const assetFile = (id: number): RestReply => {
         return { status: 200, body: bundleFile(entry.doc.data.data?.assets ?? []), type: 'application/x-tar' };
     }
     return entry?.part ? { status: 200, body: entry.part.bytes, type: entry.part.type } : NOT_FOUND;
+};
+
+/**
+ * Serves a texture thumbnail, standing in for hosted `GET /api/assets/:id/thumbnail/:size`.
+ *
+ * @param id - The asset id.
+ * @param size - The size name: small, medium, large or xlarge.
+ * @returns The jpeg bytes.
+ */
+export const assetThumbnail = (id: number, size: string): RestReply => {
+    const bytes = assets.get(id)?.thumbs?.[size];
+    return bytes ? { status: 200, body: bytes, type: 'image/jpeg' } : NOT_FOUND;
+};
+
+/**
+ * Re-renders a texture's thumbnails for the `thumbnails` pipeline message a page sends when
+ * `data.rgbm` changes, then sets the flag the page cleared on its side.
+ *
+ * @param id - The asset id.
+ */
+export const assetThumbnails = async (id: number) => {
+    const entry = assets.get(id);
+    if (!entry) {
+        return;
+    }
+    entry.thumbs = await thumbnails(entry.doc.data, entry.part);
+    await submit(id, [{ p: ['has_thumbnail'], oi: !!entry.thumbs, od: entry.doc.data.has_thumbnail }]);
 };
 
 /**
@@ -1035,10 +1113,23 @@ export const assetUpdate = async (id: number, form: Form): Promise<RestReply> =>
                   ]
                 : [{ p: ['file'], oi: { filename: entry.part.filename, size, hash }, od: null }])
         );
+
+        // hosted clears the flag with the new file and sets it once the thumbnails exist, which is
+        // what makes a page reload them
+        if (d.has_thumbnail) {
+            ops.push({ p: ['has_thumbnail'], oi: false, od: true });
+        }
     }
 
     if (ops.length) {
         await submit(id, ops);
+    }
+
+    if (file) {
+        entry.thumbs = await thumbnails(entry.doc.data, entry.part);
+        if (entry.thumbs) {
+            await submit(id, [{ p: ['has_thumbnail'], oi: true, od: false }]);
+        }
     }
 
     // an open document follows its file, as the upload job's `updateScriptDocument` does

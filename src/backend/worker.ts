@@ -16,6 +16,8 @@ import {
     assetMove,
     assetPaste,
     assetScriptAttrs,
+    assetThumbnail,
+    assetThumbnails,
     assetUpdate,
     cubemapClear,
     documentLoad,
@@ -198,6 +200,10 @@ const ROUTES: [RegExp, Handler][] = [
     [/^\/api\/assets\/files\/([^?]+)/, (req, m) => assetFileByPath(m[1])],
     [/^\/api\/assets\/(\d+)\/file\//, (req, m) => assetFile(Number(m[1]))],
     [/^\/api\/assets\/(\d+)\/download(\?|$)/, (req, m) => assetDownload(Number(m[1]))],
+    [
+        /^\/api\/assets\/(\d+)\/thumbnail\/(small|medium|large|xlarge)(\?|$)/,
+        (req, m) => assetThumbnail(Number(m[1]), m[2])
+    ],
     [/^\/api\/assets\/(\d+)(\?|$)/, (req, m) => assetGet(Number(m[1]))],
     [/^POST \/api\/assets(\?|$)/, (req) => assetCreate(form(req.body))],
     [/^POST \/api\/assets\/(\d+)\/duplicate(\?|$)/, (req, m) => assetDuplicate(Number(m[1]), req.body)],
@@ -435,8 +441,14 @@ const pipeline = async (body: string) => {
             script_added_to_ent: string;
             dst_scene_id: string | number;
             dst_ent_ids: string[];
+            target?: number | string;
         };
     };
+
+    if (name === 'thumbnails') {
+        await assetThumbnails(Number(data.target));
+        return;
+    }
 
     if (name !== 'script-attributes') {
         const reply = JOB_REPLIES[name];
