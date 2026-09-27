@@ -154,6 +154,14 @@ const ARCHIVE_TYPES = new Set(['bundle', 'material', 'model', 'cubemap', 'font']
 
 const NOT_FOUND: RestReply = { status: 404, body: { error: 'asset not found' } };
 
+// the store items `project:module:addModule` imports by name, vendored in `static/module` as
+// `<file>.js` (fallback), `<file>.wasm.js` (glue) and `<file>.wasm.wasm`
+const STORE_MODULES = [
+    { id: 1, name: 'ammo.js', moduleName: 'Ammo', file: 'ammo' },
+    { id: 2, name: 'basis.js', moduleName: 'BASIS', file: 'basis' },
+    { id: 3, name: 'draco.js', moduleName: 'DracoDecoderModule', file: 'draco' }
+];
+
 export type Part = { filename: string; type: string; bytes: ArrayBuffer };
 
 export type Form = Record<string, string | Part>;
@@ -486,6 +494,81 @@ export const assetCreate = async (form: Form): Promise<RestReply> => {
     );
 
     return { status: 201, body: render(id) };
+};
+
+/**
+ * Answers the exact-name store search `project:module:addModule` runs with the vendored module of
+ * that name. Regex searches, which the store picker and MCP send, find nothing.
+ *
+ * @param url - The request url.
+ * @returns The matching store items.
+ */
+export const storeList = (url: string): RestReply => {
+    const query = new URLSearchParams(url.split('?')[1]);
+    const result = query.has('regexp')
+        ? []
+        : STORE_MODULES.filter((m) => m.name === query.get('search')).map(({ id, name }) => ({ id, name }));
+    return {
+        status: 200,
+        body: { result, pagination: { skip: 0, limit: 0, total: result.length, hasMore: false } }
+    };
+};
+
+/**
+ * Clones a vendored module into the project, standing in for the `storeitem-clone` pipeline job: a
+ * folder named after the store item, holding the fallback and glue scripts and the preloaded wasm
+ * asset that names them.
+ *
+ * @param id - The store item id.
+ * @param body - The JSON body, with the optional `store` and `targetFolderId`.
+ * @returns The created asset ids.
+ */
+export const storeClone = async (id: number, body: unknown): Promise<RestReply> => {
+    const { store, targetFolderId } = JSON.parse((body as string) || '{}') as {
+        store?: string;
+        targetFolderId?: string | null;
+    };
+    const mod = STORE_MODULES.find((m) => m.id === id);
+
+    // my assets and sketchfab clone through the same route
+    if (!mod || (store && store !== 'playcanvas')) {
+        return { status: 404, body: { error: 'store item not found' } };
+    }
+
+    const files = await Promise.all(
+        [`${mod.file}.js`, `${mod.file}.wasm.js`, `${mod.file}.wasm.wasm`].map(async (filename) => {
+            const res = await fetch(`/module/${filename}`);
+            return res.ok
+                ? { filename, type: res.headers.get('content-type') ?? '', bytes: await res.arrayBuffer() }
+                : null;
+        })
+    );
+    if (files.includes(null)) {
+        return { status: 500, body: { error: `module ${mod.name} is missing its files` } };
+    }
+
+    const folder = await assetCreate({
+        type: 'folder',
+        name: mod.name,
+        ...(targetFolderId && { parent: targetFolderId })
+    });
+    if (folder.status !== 201) {
+        return folder;
+    }
+
+    const idOf = (res: RestReply) => (res.body as { id: number }).id;
+    const [js, glueJs, wasmFile] = files as Part[];
+    const parent = String(idOf(folder));
+    const fallback = await assetCreate({ file: js, parent, preload: 'false' });
+    const glue = await assetCreate({ file: glueJs, parent, preload: 'false' });
+    const wasm = await assetCreate({
+        file: wasmFile,
+        parent,
+        preload: 'true',
+        data: JSON.stringify({ moduleName: mod.moduleName, glueScriptId: idOf(glue), fallbackScriptId: idOf(fallback) })
+    });
+
+    return { status: 201, body: { assets: [folder, fallback, glue, wasm].map(idOf) } };
 };
 
 /**

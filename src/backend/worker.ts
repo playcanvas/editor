@@ -21,7 +21,9 @@ import {
     documentLoad,
     documentSave,
     entityScriptDefaults,
-    initAssets
+    initAssets,
+    storeClone,
+    storeList
 } from './assets';
 import {
     BRANCH_ID,
@@ -165,7 +167,10 @@ const ROUTES: [RegExp, Handler][] = [
     // nothing is ever published, checkpointed or shared locally, so these lists are empty
     [/^\/api\/projects\/\d+\/(apps|builds|collaborators|activity)(\?|$)/, () => NONE],
     [/^\/api\/branches\/[^/]+\/checkpoints(\?|$)/, () => NONE],
-    [/^\/api\/(apps|invitations|store)(\?|$)/, () => NONE],
+    [/^\/api\/(apps|invitations)(\?|$)/, () => NONE],
+    // the store holds only the vendored wasm modules the editor imports by name
+    [/^\/api\/store(\?|$)/, (req) => storeList(req.url)],
+    [/^POST \/api\/store\/(\d+)\/clone(\?|$)/, (req, m) => storeClone(Number(m[1]), req.body)],
     [/^\/api\/assets(\?|$)/, () => NONE],
     [new RegExp(`^/api/users/${USER_ID}/projects(\\?|$)`), () => ok({ result: [project] })],
     [/^\/api\/users\/\d+\/collaborators(\?|$)/, () => NONE],

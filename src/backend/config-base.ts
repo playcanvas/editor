@@ -72,7 +72,6 @@ export const UNSUPPORTED_SERVICES: (keyof BackendServices)[] = [
     'entityJobs',
     'publishing',
     'downloads',
-    'storeImport',
     'storePublishing',
     'sketchfabCatalog',
     'branches',
