@@ -2,7 +2,7 @@ import { type as text } from 'ot-text';
 import ShareDB from 'sharedb';
 import StreamSocket from 'sharedb/lib/stream-socket';
 
-import type { Form, ParseResult } from './assets';
+import type { Form, ParseResult, TemplateInstanceData } from './assets';
 import {
     assetCreate,
     assetDelete,
@@ -26,7 +26,8 @@ import {
     entityScriptDefaults,
     initAssets,
     storeClone,
-    storeList
+    storeList,
+    templateInstance
 } from './assets';
 import {
     BRANCH_ID,
@@ -72,7 +73,6 @@ const SETTINGS_DOC_FIELDS = ['name', 'project', 'item_id', 'branch_id', 'checkpo
 
 // the messenger message each hosted job finishes with, which its caller waits on
 const JOB_REPLIES: Record<string, string> = {
-    'template-instance': 'template.instance',
     'template-apply': 'template.apply',
     'template-apply-override': 'template.apply',
     'entities-copy': 'entity.copy',
@@ -449,6 +449,22 @@ const pipeline = async (body: string) => {
 
     if (name === 'thumbnails') {
         await assetThumbnails(Number(data.target));
+        return;
+    }
+
+    if (name === 'template-instance') {
+        const [err, roots] = await templateInstance(data as unknown as TemplateInstanceData).then(
+            (r) => [null, r] as const,
+            (e: unknown) => [String(e), null] as const
+        );
+        broadcast('template.instance', {
+            job_id: (data as unknown as TemplateInstanceData).jobId,
+            project_id: PROJECT_ID,
+            branch_id: BRANCH_ID,
+            ...(err
+                ? { status: 'error', message: err, multTaskResults: [] }
+                : { status: 'success', multTaskResults: roots.map((newRootId) => ({ status: 'success', newRootId })) })
+        });
         return;
     }
 

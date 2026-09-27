@@ -1216,6 +1216,8 @@ type TemplateEntity = {
         script?: { scripts?: Record<string, { attributes?: Record<string, unknown> }> };
     };
     template_ent_ids?: Record<string, string>;
+    template_id?: number | null;
+    name?: string;
 };
 
 // the declaration a script class has in whichever script asset parsed it
@@ -1230,12 +1232,18 @@ const scriptDecl = (name: string) =>
  * entity script attributes (json ones included) and the keys of nested `template_ent_ids`.
  *
  * @param entities - The template's entities by id.
+ * @param given - New ids to keep, by old id; the other entities get fresh ones.
  * @returns The remapped entities by their new ids.
  */
-const remapTemplate = (entities: Record<string, TemplateEntity>) => {
-    const ids: Record<string, string> = Object.fromEntries(
-        Object.keys(entities).map((id) => [id, crypto.randomUUID()])
-    );
+const remapTemplate = (entities: Record<string, TemplateEntity>, given: Record<string, string> = {}) => {
+    const ids: Record<string, string> = {
+        ...given,
+        ...Object.fromEntries(
+            Object.keys(entities)
+                .filter((id) => !given[id])
+                .map((id) => [id, crypto.randomUUID()])
+        )
+    };
     const map = (v: unknown) => (typeof v === 'string' && ids[v]) || v;
 
     // rewrites the ids at a dotted path, where `*` walks every key
@@ -1294,6 +1302,91 @@ const remapTemplate = (entities: Record<string, TemplateEntity>) => {
             return [ent.resource_id, ent];
         })
     );
+};
+
+/** The `template-instance` pipeline message a page sends to add instances of templates to a scene. */
+export type TemplateInstanceData = {
+    jobId: string;
+    parentId: string;
+    sceneId: string | number;
+    children: string[];
+    childIndex?: number;
+    templates: { id: number; opts?: { subtreeRootId?: string; srcToDst?: Record<string, string> } }[];
+};
+
+/**
+ * Adds instances of templates to a scene, standing in for the hosted `template-instance` job's
+ * `AddInstanceHandler`: each template's entities are copied under new ids with every reference
+ * remapped, the instance root is linked to its template, and the roots join the parent's children
+ * from `childIndex` on. A `subtreeRootId` copies only that entity and what is under it, reusing the
+ * ids `srcToDst` gives, which is how a page reverts a deleted entity of an instance.
+ *
+ * @param data - The message data.
+ * @returns The `template.instance` reply, with each new root's id.
+ */
+export const templateInstance = async (data: TemplateInstanceData) => {
+    const doc = conn.get('scenes', `${data.sceneId}`);
+    await wait((cb) => doc.fetch(cb));
+    const parent = doc.data?.entities?.[data.parentId];
+    if (!parent) {
+        throw new Error(`entity ${data.parentId} not found`);
+    }
+
+    const ops: object[] = [];
+    const roots: string[] = [];
+    const children = [...parent.children];
+    for (const [i, { id, opts = {} }] of data.templates.entries()) {
+        const tpl = assets.get(Number(id))?.doc.data;
+        if (tpl?.type !== 'template') {
+            throw new Error(`template asset ${id} not found`);
+        }
+
+        // the whole template, or the subtree being restored
+        const all = tpl.data.entities as Record<string, TemplateEntity>;
+        const sub = opts.subtreeRootId && all[opts.subtreeRootId] ? opts.subtreeRootId : null;
+        const picked: Record<string, TemplateEntity> = {};
+        const pick = (eid: string) => {
+            picked[eid] = all[eid];
+            all[eid].children.forEach(pick);
+        };
+        if (sub) {
+            pick(sub);
+        } else {
+            Object.assign(picked, all);
+        }
+
+        const srcToDst = { ...opts.srcToDst };
+        for (const eid of Object.keys(picked)) {
+            srcToDst[eid] ??= crypto.randomUUID();
+        }
+        const ents = remapTemplate(picked, srcToDst);
+        const root = ents[srcToDst[sub ?? Object.values(picked).find((e) => !e.parent).resource_id]];
+        root.parent = data.parentId;
+
+        // only a whole instance is linked to its template, as `setRootFields` does
+        if (!sub) {
+            root.template_id = Number(id);
+            root.template_ent_ids = Object.fromEntries(Object.entries(srcToDst).map(([src, dst]) => [dst, src]));
+            root.name = tpl.name;
+        }
+
+        // each entity lands without children, which are then inserted one by one, as hosted
+        // serializes them so pages see a consistent hierarchy
+        for (const ent of Object.values(ents)) {
+            ops.push({ p: ['entities', ent.resource_id], oi: { ...ent, children: [] } });
+        }
+        for (const ent of Object.values(ents)) {
+            ent.children.forEach((c, at) => ops.push({ p: ['entities', ent.resource_id, 'children', at], li: c }));
+        }
+
+        const at = Math.min((data.childIndex ?? 0) + i, children.length);
+        children.splice(at, 0, root.resource_id);
+        ops.push({ p: ['entities', data.parentId, 'children', at], li: root.resource_id });
+        roots.push(root.resource_id);
+    }
+
+    await wait((cb) => doc.submitOp(ops, {}, cb));
+    return roots;
 };
 
 /**
