@@ -159,9 +159,9 @@ const ARCHIVE_TYPES = new Set(['bundle', 'material', 'model', 'cubemap', 'font']
 
 const NOT_FOUND: RestReply = { status: 404, body: { error: 'asset not found' } };
 
-// the model formats the wasm build of fact reads, with its gltf and ufbx readers; dae, 3ds and dxf
-// need the fbx sdk reader it leaves out
-const SCENE_READERS = new Set(['.glb', '.gltf', '.fbx', '.obj']);
+// the model formats the wasm build of fact reads, with its gltf, ufbx, collada and 3ds readers; dxf
+// needs the fbx sdk reader it leaves out
+const SCENE_READERS = new Set(['.glb', '.gltf', '.fbx', '.obj', '.dae', '.3ds']);
 
 // the fact options `scene-meta` uses when the user's pipeline settings lack one
 const FACT_DEFAULTS = {
@@ -763,7 +763,7 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
 
     const ext = extension(src.part.filename);
     if (!SCENE_READERS.has(ext)) {
-        return fail(`${ext} import is not available in local mode, only glb, fbx and obj`);
+        return fail(`${ext} import is not available in local mode, only glb, fbx, obj, dae and 3ds`);
     }
 
     const settings = conn.get('settings', PROJECT_USER_SETTINGS_ID);
