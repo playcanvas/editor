@@ -1,6 +1,8 @@
 import type ShareDB from 'sharedb';
 
-import { BRANCH_ID, PROJECT_ID, PROJECT_SETTINGS_ID, USER_ID, schema } from './config-base';
+import { BRANCH_ID, PROJECT_ID, PROJECT_SETTINGS_ID, PROJECT_USER_SETTINGS_ID, USER_ID, schema } from './config-base';
+import { runFact } from './fact';
+import { node } from './scene-data';
 import { sceneIds } from './scenes';
 import type { RestReply } from './worker-client';
 
@@ -156,6 +158,31 @@ const ENT_SCRIPTS_PATH = ['components', 'script', 'scripts'];
 const ARCHIVE_TYPES = new Set(['bundle', 'material', 'model', 'cubemap', 'font']);
 
 const NOT_FOUND: RestReply = { status: 404, body: { error: 'asset not found' } };
+
+// the model formats the wasm build of fact reads; the rest need the fbx sdk reader it leaves out
+const SCENE_READERS = new Set(['.glb', '.gltf']);
+
+// the fact options `scene-meta` uses when the user's pipeline settings lack one
+const FACT_DEFAULTS = {
+    useGlb: false,
+    useContainers: false,
+    meshCompression: 'none',
+    dracoMeshSize: 0.5,
+    animSampleRate: 10,
+    animCurveTolerance: 0,
+    animEnableCubic: false,
+    animUseFbxFilename: false,
+    unwrapUv: false,
+    unwrapUvTexelsPerMeter: 16,
+    importMorphNormals: true,
+    useUniqueIndices: false
+};
+
+// the texture formats an import keeps, as `getTextureOptions` does; everything else becomes jpeg or png
+const KEPT_TEXTURE_FORMATS = new Set(['gif', 'avif', 'webp']);
+
+// the formats a resize can encode, which `convertToBlob` would otherwise silently turn into png
+const ENCODABLE_FORMATS = new Set(['jpeg', 'png', 'webp']);
 
 // the store items `project:module:addModule` imports by name, vendored in `static/module` as
 // `<file>.js` (fallback), `<file>.wasm.js` (glue) and `<file>.wasm.wasm`
@@ -460,6 +487,40 @@ const insert = async (id: number, data: Record<string, unknown>, stored?: Part) 
 };
 
 /**
+ * A new asset document: the fields every hosted create job writes, under the given ones.
+ *
+ * @param id - The new asset id.
+ * @param fields - The document's own fields.
+ * @returns The asset document.
+ */
+const newDoc = (id: number, fields: Record<string, unknown>) => ({
+    branch_id: BRANCH_ID,
+    checkpoint_id: 0,
+    data: null,
+    has_thumbnail: false,
+    file: null,
+    immutable_backup: null,
+    item_id: `${id}`,
+    license: null,
+    i18n: {},
+    meta: null,
+    path: [],
+    preload: false,
+    exclude: false,
+    region: null,
+    revision: 1,
+    same_as_backup: 0,
+    scope: { type: 'project', id: PROJECT_ID },
+    source: false,
+    source_asset_id: null,
+    tags: [],
+    task: null,
+    taskInfo: null,
+    user_id: USER_ID,
+    ...fields
+});
+
+/**
  * Creates an asset from a `POST /api/assets` form, mirroring the field handling of the backend's
  * `Asset.create()` and the document shape of `pipeline.asset.create`.
  *
@@ -513,39 +574,524 @@ export const assetCreate = async (form: Form): Promise<RestReply> => {
         ? { filename: stored.filename, size: stored.bytes.byteLength, hash: await digest(stored.bytes) }
         : null;
 
+    // a model is imported after the reply, as hosted converts it once the upload has answered
+    const scene = type === 'scene' && !!stored;
+
     await insert(
         id,
-        {
-            branch_id: BRANCH_ID,
-            checkpoint_id: 0,
+        newDoc(id, {
             data,
-            has_thumbnail: false,
             file,
-            immutable_backup: null,
-            item_id: `${id}`,
-            license: null,
-            i18n: {},
             meta,
             name,
             path: path(parent),
             preload: !source && str(form, 'preload') === 'true',
-            exclude: false,
-            region: null,
-            revision: 1,
-            same_as_backup: 0,
-            scope: { type: 'project', id: PROJECT_ID },
             source,
             source_asset_id: sourceAssetId ? Number(sourceAssetId) : null,
             tags: tags ? tags.split('\n').filter(Boolean) : [],
-            task: null,
-            taskInfo: null,
-            type,
-            user_id: USER_ID
-        },
+            task: scene ? 'running' : null,
+            type
+        }),
         stored
     );
 
+    if (scene) {
+        sceneImport(id, form).catch((err: unknown) => console.error('local model import failed', err));
+    }
+
     return { status: 201, body: render(id) };
+};
+
+// the parts of fact's `materials.json` an import reads
+type FactMaterials = {
+    materialInfo: {
+        textures: { uri: string; srgb: boolean }[];
+        materials: { name: string; parameters: { name: string; type: string; data: unknown }[] }[];
+        mappings: { material: number }[];
+    };
+};
+
+// a node of fact's `scene.json`, and the render component it gives a mesh node
+type FactEntity = {
+    name: string;
+    parent: number;
+    position: number[];
+    rotation: number[];
+    scale: number[];
+    children?: number[];
+    components?: Record<string, Record<string, unknown>> & {
+        render?: { id: number; materials: string[]; rootBone?: number };
+    };
+};
+
+type FactScene = {
+    scene: {
+        assets: {
+            renders?: {
+                name: string;
+                index: number;
+                meshes?: number;
+                numMeshes?: number;
+                skinned?: boolean;
+                vertices?: number;
+                triangles?: number;
+                attributes?: Record<string, number>;
+                meshCompression?: string;
+            }[];
+        };
+        entities: Record<string, FactEntity>;
+    };
+};
+
+// what `texture-meta` records for an image
+type TextureMeta = {
+    format: string;
+    type: string;
+    width: number;
+    height: number;
+    alpha: boolean;
+    depth: number;
+    srgb: boolean;
+    interlaced: boolean;
+};
+
+const partOf = (filename: string, bytes: Uint8Array): Part => ({
+    filename,
+    type: MIME[extension(filename)] ?? 'application/octet-stream',
+    bytes: bytes.slice().buffer
+});
+
+const fileOf = async ({ filename, bytes }: Part) => ({ filename, size: bytes.byteLength, hash: await digest(bytes) });
+
+// the json chunk of a glb
+const glbJson = (bytes: Uint8Array) =>
+    JSON.parse(
+        new TextDecoder().decode(
+            bytes.subarray(20, 20 + new DataView(bytes.buffer, bytes.byteOffset).getUint32(12, true))
+        )
+    );
+
+/**
+ * Reads an extracted image's meta as `texture-meta` does, for the formats the browser decodes. A
+ * png has alpha when its IHDR colour type carries it.
+ *
+ * @param name - The image's filename, whose extension names its format.
+ * @param bytes - The image.
+ * @returns The meta, or null for an image the browser can't decode, which hosted also skips.
+ */
+const textureMeta = async (name: string, bytes: Uint8Array<ArrayBuffer>): Promise<TextureMeta | null> => {
+    const bmp = await createImageBitmap(new Blob([bytes])).catch(() => null);
+    if (!bmp) {
+        return null;
+    }
+    const { width, height } = bmp;
+    bmp.close();
+
+    const ext = extension(name).slice(1);
+    const format = ext === 'jpg' ? 'jpeg' : ext;
+    const alpha = format === 'png' && (bytes[25] === 4 || bytes[25] === 6);
+    return {
+        format,
+        type: alpha ? 'TrueColorAlpha' : 'TrueColor',
+        width,
+        height,
+        alpha,
+        depth: 8,
+        srgb: true,
+        interlaced: false
+    };
+};
+
+/**
+ * Converts an extracted image as the hosted `texture-convert` job does with the options
+ * `getTextureOptions` picks: jpeg unless the image is png or has alpha, gif/avif/webp kept, and a
+ * resize to the nearest power of two. An image that needs neither is kept as it is.
+ *
+ * @param bytes - The image.
+ * @param meta - Its meta.
+ * @param pow2 - Whether to resize to powers of two.
+ * @returns The image bytes, and the format and size they have.
+ */
+const textureConvert = async (bytes: Uint8Array<ArrayBuffer>, meta: TextureMeta, pow2: boolean) => {
+    const format = KEPT_TEXTURE_FORMATS.has(meta.format)
+        ? meta.format
+        : meta.format === 'png' || meta.alpha
+          ? 'png'
+          : 'jpeg';
+    const nearest = (size: number) => (pow2 ? 2 ** Math.round(Math.log2(size)) : size);
+    const width = nearest(meta.width);
+    const height = nearest(meta.height);
+
+    if (
+        format === meta.format &&
+        ((width === meta.width && height === meta.height) || !ENCODABLE_FORMATS.has(format))
+    ) {
+        return { bytes, format, width: meta.width, height: meta.height };
+    }
+
+    const bmp = await createImageBitmap(new Blob([bytes]));
+    const canvas = new OffscreenCanvas(width, height);
+    canvas.getContext('2d').drawImage(bmp, 0, 0, width, height);
+    bmp.close();
+    const blob = await canvas.convertToBlob({ type: `image/${format}`, quality: 0.92 });
+    return { bytes: new Uint8Array(await blob.arrayBuffer()), format, width, height };
+};
+
+/**
+ * Imports a model the way the hosted `scene-meta` job and the `scene-convert` job after it do on
+ * the glb and containers path. Fact converts the source, which gets the meta hosted gives it, then
+ * the animation, texture, material, container, render and template assets are made next to it, or
+ * updated where an earlier import of it made them, as the overwrite options say.
+ *
+ * Unlike hosted, an existing template's instances are not updated, since local mode has no
+ * template apply, and a kept texture is still mapped onto the materials.
+ *
+ * @param id - The source scene asset id.
+ * @param opts - The convert options the upload form or reimport body sent.
+ */
+const sceneImport = async (id: number, opts: Record<string, unknown>) => {
+    const src = assets.get(id);
+    const d = src.doc.data;
+    const flag = (key: string) => opts[key] === undefined || `${opts[key]}` === 'true';
+
+    const fail = (message: string) =>
+        submit(id, [
+            { p: ['task'], oi: 'failed', od: d.task },
+            { p: ['taskInfo'], oi: message, od: d.taskInfo }
+        ]);
+
+    const ext = extension(src.part.filename);
+    if (!SCENE_READERS.has(ext)) {
+        return fail(`${ext} import is not available in local mode, only glb`);
+    }
+
+    const settings = conn.get('settings', PROJECT_USER_SETTINGS_ID);
+    await wait((cb) => settings.fetch(cb));
+    const pipeline = { ...FACT_DEFAULTS, ...settings.data?.editor?.pipeline };
+    if (!pipeline.useGlb || !pipeline.useContainers) {
+        return fail('importing models without glb containers is not available in local mode');
+    }
+
+    // bits per channel from the mesh size, as `scene-meta` derives them
+    const lerp = (a: number, b: number) => Math.floor(a + (b - a) * pipeline.dracoMeshSize);
+    const { filename } = src.part;
+    const { files, error } = await runFact(filename, src.part.bytes, [
+        ...['-m', 'model.glb', '-a', 'animation.glb', '-r', 'materials.json', '-n', 'manifest.json'],
+        ...['-g', 'scene.json', '-l', 'true', '-c', 'true', '-f', 'numbered'],
+        ...['-k', `${pipeline.animSampleRate > 0 ? 1 / pipeline.animSampleRate : 0}`],
+        ...['-t', `${pipeline.animCurveTolerance}`, '-b', `${!!pipeline.animEnableCubic}`],
+        ...['-u', `${!!pipeline.unwrapUv}`, '-q', `${pipeline.unwrapUvTexelsPerMeter}`],
+        ...['-N', `${!!pipeline.importMorphNormals}`, '-U', `${!!pipeline.useUniqueIndices}`],
+        ...['-C', pipeline.meshCompression === 'draco' ? 'draco' : 'none', '--draco-encode-speed', '0'],
+        ...['--draco-decode-speed', `${lerp(0, 10)}`, '--draco-position-bits', `${lerp(2, 20)}`],
+        ...['--draco-normal-bits', `${lerp(2, 16)}`, '--draco-color-bits', `${Math.min(8, lerp(1, 16))}`],
+        ...['--draco-texcoord-bits', `${lerp(1, 20)}`, '--draco-generic-bits', `${lerp(1, 16)}`]
+    ]);
+    if (error) {
+        return fail(error);
+    }
+
+    const json = (name: string) => JSON.parse(new TextDecoder().decode(files.get(name)));
+    const manifest = json('manifest.json') as Record<string, string[]>;
+    const { materialInfo } = json('materials.json') as FactMaterials;
+    const { scene } = json('scene.json') as FactScene;
+    const tagged = (tag: string) =>
+        Object.keys(manifest)
+            .filter((file) => manifest[file].includes(tag))
+            .map((file) => file.slice(file.lastIndexOf('/') + 1));
+    const base = filename.slice(0, filename.length - ext.length);
+
+    // the source's meta, as `scene-meta` records it
+    const textures = await Promise.all(
+        materialInfo.textures.map(async ({ uri, srgb }) => {
+            const bytes = files.get(`${filename}.fbm/${uri}`);
+            return { name: uri, meta: bytes && (await textureMeta(uri, bytes)), data: { srgb } };
+        })
+    );
+    const animFiles = tagged('animation');
+    const meta = {
+        model: { file: tagged('model')[0], name: `${base}.glb` },
+        textures,
+        materials: materialInfo.materials.map((m) => ({
+            name: m.name,
+            textures: m.parameters.filter((p) => p.type === 'texture').map((p) => p.data)
+        })),
+        mappings: materialInfo.mappings.map((m) => m.material),
+        animations: animFiles.map((file, i) => {
+            const anim = glbJson(files.get(file)).animations[0];
+            const times = anim.samplers
+                .map((s: { input: number }) => glbJson(files.get(file)).accessors[s.input])
+                .filter((a: { type: string; min?: number[] }) => a?.type === 'SCALAR' && a.min?.length === 1);
+            const name = pipeline.animUseFbxFilename ? `${base}${animFiles.length > 1 ? `_${i}` : ''}` : anim.name;
+            return {
+                name: `${name}.glb`,
+                file,
+                meta: {
+                    name: anim.name,
+                    duration: times.length
+                        ? Math.max(...times.map((a: { max: number[] }) => a.max[0])) -
+                          Math.min(...times.map((a: { min: number[] }) => a.min[0]))
+                        : 0
+                }
+            };
+        }),
+        ...(Object.keys(scene.entities).length && { scene: { file: 'scene.json', name: base } })
+    };
+    await submit(id, [{ p: ['meta'], oi: meta, od: d.meta }]);
+
+    const related = flag('searchRelatedAssets');
+    const preload = flag('preload');
+
+    // an earlier import's asset, found as `getTargetAsset` does
+    const target = (type: string, name: string) =>
+        [...assets].find(
+            ([, { doc }]) =>
+                doc.data.source_asset_id === id &&
+                doc.data.type === type &&
+                doc.data.name === name &&
+                (related || doc.data.path.join() === d.path.join())
+        )?.[0];
+
+    const make = async (fields: Record<string, unknown>, stored?: Part) => {
+        const nid = next++;
+        await insert(
+            nid,
+            newDoc(nid, {
+                path: d.path,
+                preload,
+                source_asset_id: id,
+                ...fields,
+                ...(stored && { file: await fileOf(stored) })
+            }),
+            stored
+        );
+        return nid;
+    };
+
+    // gives an existing asset a new file, and its thumbnails with it
+    const replace = async (tid: number, stored: Part, ops: object[] = []) => {
+        const entry = assets.get(tid);
+        entry.part = stored;
+        entry.thumbs = await thumbnails(entry.doc.data, stored);
+        await submit(tid, [
+            { p: ['file'], oi: await fileOf(stored), od: entry.doc.data.file },
+            { p: ['has_thumbnail'], oi: !!entry.thumbs, od: entry.doc.data.has_thumbnail },
+            ...ops
+        ]);
+    };
+
+    for (const anim of meta.animations) {
+        const stored = partOf(anim.name, files.get(anim.file));
+        const tid = target('animation', anim.name);
+        if (tid === undefined) {
+            await make({ type: 'animation', name: anim.name, meta: anim.meta }, stored);
+        } else if (flag('overwriteAnimation')) {
+            await replace(tid, stored, [{ p: ['meta'], oi: anim.meta, od: assets.get(tid).doc.data.meta }]);
+        }
+    }
+
+    // fact's texture index to the texture asset holding it
+    const textureIds = new Map<number, number>();
+    for (const [i, tex] of textures.entries()) {
+        if (!tex.meta) {
+            continue;
+        }
+        const out = await textureConvert(files.get(`${filename}.fbm/${tex.name}`), tex.meta, flag('pow2'));
+        const name = `${tex.name.slice(0, tex.name.length - extension(tex.name).length)}.${out.format}`;
+        const stored = partOf(name, out.bytes);
+        const texMeta = { ...tex.meta, format: out.format, width: out.width, height: out.height };
+        const tid = target('texture', name);
+        if (tid === undefined) {
+            textureIds.set(
+                i,
+                await make(
+                    {
+                        type: 'texture',
+                        name,
+                        data: { ...TEXTURE_DATA, srgb: tex.data.srgb ?? tex.meta.srgb },
+                        meta: { ...texMeta, compress: { ...COMPRESS, normals: false } }
+                    },
+                    stored
+                )
+            );
+        } else {
+            textureIds.set(i, tid);
+            if (flag('overwriteTexture')) {
+                const old = assets.get(tid).doc.data.meta;
+                await replace(tid, stored, [{ p: ['meta'], oi: { ...old, ...texMeta }, od: old }]);
+            }
+        }
+    }
+
+    // the material asset for each name, which the template's render components point at
+    const defaults = schema.assets.getDefaultData('material');
+    const materialIds = new Map<string, number>();
+    for (const [i, mat] of materialInfo.materials.entries()) {
+        const data: Record<string, unknown> = Object.fromEntries(mat.parameters.map((p) => [p.name, p.data]));
+
+        // `material-convert` blends a material with opacity that doesn't name its blend type
+        if (
+            ((Object.hasOwn(data, 'opacity') && data.opacity !== 1) || data.opacityMap) &&
+            !Object.hasOwn(data, 'blendType')
+        ) {
+            data.blendType = 2;
+        }
+        for (const [key, value] of Object.entries(defaults)) {
+            if (key.endsWith('Map')) {
+                data[key] = Object.hasOwn(data, key) ? (textureIds.get(data[key] as number) ?? null) : null;
+            } else if (!Object.hasOwn(data, key)) {
+                data[key] = structuredClone(value);
+            }
+        }
+
+        const tid = target('material', mat.name);
+        if (tid === undefined) {
+            materialIds.set(mat.name, await make({ type: 'material', name: mat.name, data, meta: { index: i } }));
+        } else {
+            materialIds.set(mat.name, tid);
+            if (flag('overwriteMaterial')) {
+                const old = assets.get(tid).doc.data;
+                await submit(tid, [
+                    { p: ['data'], oi: data, od: old.data },
+                    { p: ['meta'], oi: { index: i }, od: old.meta }
+                ]);
+            }
+        }
+    }
+
+    // `scene-convert` has no container to make when fact found no nodes
+    if (meta.scene) {
+        const model = partOf(meta.model.name, files.get(meta.model.file));
+        let cid = target('container', meta.model.name);
+        if (cid === undefined) {
+            cid = await make({ type: 'container', name: meta.model.name, data: {} }, model);
+        } else {
+            await replace(cid, model);
+        }
+
+        // renders match an earlier import's by name and occurrence, as `container-convert` does
+        const keyed = <T extends { name: string }>(list: T[]) => {
+            const seen: Record<string, number> = {};
+            return new Map(list.map((a) => [`${a.name}#${(seen[a.name] = (seen[a.name] ?? -1) + 1)}`, a]));
+        };
+        const existing = keyed(
+            [...assets]
+                .filter(([, { doc }]) => doc.data.type === 'render' && doc.data.data?.containerAsset === cid)
+                .map(([rid, { doc }]) => ({ id: rid, name: doc.data.name as string, doc }))
+                .sort((a, b) => a.doc.data.data.renderIndex - b.doc.data.data.renderIndex)
+        );
+        const renders = keyed(scene.assets.renders ?? []);
+        const renderIds: number[] = [];
+        for (const [key, r] of renders) {
+            const rmeta = {
+                meshes: r.meshes || r.numMeshes,
+                skinned: !!r.skinned,
+                vertices: r.vertices || -1,
+                triangles: r.triangles || -1,
+                attributes: r.attributes || {},
+                meshCompression: r.meshCompression || 'none'
+            };
+            const old = existing.get(key);
+            if (old) {
+                await submit(old.id, [
+                    { p: ['data', 'renderIndex'], oi: r.index, od: old.doc.data.data.renderIndex },
+                    { p: ['meta'], oi: rmeta, od: old.doc.data.meta }
+                ]);
+                renderIds[r.index] = old.id;
+            } else {
+                renderIds[r.index] = await make({
+                    type: 'render',
+                    name: r.name,
+                    source_asset_id: null,
+                    meta: rmeta,
+                    data: { containerAsset: cid, renderIndex: r.index }
+                });
+            }
+        }
+        const stale = [...existing].filter(([key]) => !renders.has(key)).map(([, a]) => a.id);
+        if (stale.length) {
+            await assetDelete(stale);
+        }
+
+        // the template's entities, as `template-convert` builds them from fact's nodes
+        const ents = scene.entities;
+        const ids = Object.fromEntries(Object.keys(ents).map((k) => [k, crypto.randomUUID()]));
+        const entities = Object.fromEntries(
+            Object.entries(ents).map(([k, e]) => {
+                const components: Record<string, unknown> = {};
+                for (const [name, c] of Object.entries(e.components ?? {})) {
+                    if (name === 'render') {
+                        const { id: index, materials, rootBone } = c as FactEntity['components']['render'];
+                        components.render = {
+                            ...schema.components.getDefaultData('render'),
+                            type: 'asset',
+                            asset: renderIds[index] ?? null,
+                            rootBone: rootBone ? (ids[rootBone] ?? null) : null,
+                            materialAssets: materials.length ? materials.map((m) => materialIds.get(m) ?? null) : [null]
+                        };
+                    } else if (name === 'camera' || name === 'light') {
+                        components[name] = { ...schema.components.getDefaultData(name), ...c };
+                    }
+                }
+                return [
+                    ids[k],
+                    {
+                        ...node(e.name, ids[k], ids[e.parent] ?? null),
+                        position: e.position,
+                        rotation: e.rotation,
+                        scale: e.scale,
+                        components,
+                        children: (e.children ?? []).map((c) => ids[c]).filter(Boolean)
+                    }
+                ];
+            })
+        );
+
+        const tpl = [...assets].find(
+            ([, { doc }]) => doc.data.type === 'template' && doc.data.meta?.containerAsset === cid
+        )?.[0];
+        if (tpl === undefined) {
+            await make({
+                type: 'template',
+                name: base,
+                source_asset_id: null,
+                meta: { containerAsset: cid },
+                data: { entities }
+            });
+        } else {
+            await submit(tpl, [{ p: ['data'], oi: { entities }, od: assets.get(tpl).doc.data.data }]);
+        }
+    }
+
+    await submit(id, [
+        { p: ['task'], oi: null, od: d.task },
+        { p: ['taskInfo'], oi: null, od: d.taskInfo }
+    ]);
+};
+
+/**
+ * Reimports a model, standing in for hosted `POST /api/assets/:id/reimport`: fact reruns on the
+ * source and the assets it made are updated as the body's options say.
+ *
+ * @param id - The source scene asset id.
+ * @param body - The JSON body, with the pipeline options.
+ * @returns The source asset JSON, once the import is done.
+ */
+export const assetReimport = async (id: number, body: unknown): Promise<RestReply> => {
+    const entry = assets.get(id);
+    if (!entry) {
+        return NOT_FOUND;
+    }
+    if (entry.doc.data.type !== 'scene' || !entry.part) {
+        return { status: 400, body: { error: 'only models can be reimported in local mode' } };
+    }
+
+    await submit(id, [
+        { p: ['task'], oi: 'running', od: entry.doc.data.task },
+        { p: ['taskInfo'], oi: null, od: entry.doc.data.taskInfo }
+    ]);
+    await sceneImport(id, JSON.parse((body as string) || '{}'));
+    return { status: 200, body: render(id) };
 };
 
 /**

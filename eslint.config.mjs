@@ -52,7 +52,7 @@ export default [
             'src/realtime/share.uncompressed.js', // added when serving
             'src/wasm/**/*.js',
             'static/js/**', // vendored verbatim from the monorepo shells
-            'static/module/**', // the editor-server's basis and draco decoders, verbatim
+            'static/module/**', // the editor-server's wasm modules and the monorepo's fact build, verbatim
             'test/editor-api',
             'test-suite'
         ]

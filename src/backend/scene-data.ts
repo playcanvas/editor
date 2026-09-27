@@ -41,7 +41,7 @@ const STARTER = [
 
 const uuid = () => crypto.randomUUID();
 
-const node = (name: string, id: string, parent: string | null) => ({
+export const node = (name: string, id: string, parent: string | null) => ({
     name,
     parent,
     resource_id: id,

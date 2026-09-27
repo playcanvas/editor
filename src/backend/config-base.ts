@@ -61,7 +61,6 @@ export const PROJECT_SETTINGS = {
 
 // the workflows the local backend cannot serve; their pickers still open where the reads are served
 export const UNSUPPORTED_SERVICES: (keyof BackendServices)[] = [
-    'assetReimport',
     'projectManagement',
     'projectTransfer',
     'teamManagement',
@@ -97,7 +96,7 @@ export const URL_BASE = {
     relay: { http: '', ws: RELAY_URL }
 };
 
-const MODULE_URL = `${location.origin}${URL_BASE.frontend}module/`;
+export const MODULE_URL = `${location.origin}${URL_BASE.frontend}module/`;
 
 // the viewport's texture and mesh decoders, as the hosted editor config lists them
 export const WASM_MODULES = [
