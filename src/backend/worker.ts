@@ -44,6 +44,7 @@ import {
     USER_ID,
     schema
 } from './config-base';
+import { CowMemoryDB } from './memory-db';
 import { Relay } from './relay';
 import {
     initScenes,
@@ -310,7 +311,7 @@ const route = (req: RestRequest) => {
 // the code editor's `documents` are plain text
 ShareDB.types.register(text);
 
-const backend = new ShareDB({ db: new ShareDB.MemoryDB() });
+const backend = new ShareDB({ db: new CowMemoryDB() });
 
 // a text asset's document and a scene's user data only exist once a page asks for them, and a
 // scene that does not exist fails to load, as on hosted's realtime server
