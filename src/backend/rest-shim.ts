@@ -5,6 +5,10 @@ import { restRequest } from './worker-client';
 const JSON_TYPE = 'application/json';
 const CONTENT_TYPE = 'content-type';
 
+// the largest asset file hosted's upload parser takes, and its error past that
+const MAX_FILE_SIZE = 512 * 1024 * 1024;
+const SIZE_ERROR = 'file: size limit exceeded';
+
 // captured before `installRestShim` replaces the global
 const nativeFetch = globalThis.fetch.bind(globalThis);
 
@@ -50,13 +54,40 @@ const serialize = async (body: unknown) => {
 
     const form: Record<string, unknown> = {};
     for (const [key, value] of entries) {
+        if (typeof value !== 'string' && value.size > MAX_FILE_SIZE) {
+            throw new Error(SIZE_ERROR);
+        }
         form[key] =
             typeof value === 'string'
                 ? value
-                : { filename: value.name, type: value.type, bytes: await value.arrayBuffer() };
+                : {
+                      filename: value.name,
+                      type: value.type,
+                      bytes: await value.arrayBuffer().catch((err: unknown) => {
+                          throw new Error(`file: ${value.name} could not be read (${err})`);
+                      })
+                  };
     }
     return { form };
 };
+
+/**
+ * Serializes a request and routes it. A body that can't be sent, a file too big or unreadable,
+ * answers as hosted's upload parser does, a 400 whose error the editor shows.
+ *
+ * @param method - The HTTP method.
+ * @param url - The request path.
+ * @param body - The body handed to `fetch` or `XMLHttpRequest.send`.
+ * @returns The reply.
+ */
+const answer = (method: string, url: string, body: unknown) =>
+    serialize(body).then(
+        (data) => request(method, url, data),
+        (err: unknown): RestReply => ({
+            status: 400,
+            body: { error: err instanceof Error ? err.message : String(err) }
+        })
+    );
 
 const text = (reply: RestReply | null) => {
     const body = reply?.body;
@@ -153,15 +184,13 @@ export class ApiXhr extends XMLHttpRequest {
             super.send(body);
             return;
         }
-        serialize(body)
-            .then((data) => request(this.#method, this.#url, data))
-            .then(
-                (reply) => this.#finish(reply, 'load'),
-                (err: unknown) => {
-                    console.error('local request failed', this.#url, err);
-                    this.#finish(null, 'error');
-                }
-            );
+        answer(this.#method, this.#url, body).then(
+            (reply) => this.#finish(reply, 'load'),
+            (err: unknown) => {
+                console.error('local request failed', this.#url, err);
+                this.#finish(null, 'error');
+            }
+        );
     }
 
     override abort() {
@@ -245,8 +274,12 @@ export const localFetch: typeof fetch = async (input, init) => {
         return nativeFetch(input, init);
     }
     const method = init?.method ?? req?.method ?? 'GET';
-    const body = await serialize(init?.body ?? (req ? await req.text() : null));
-    const { status, body: data, type, disposition } = await request(method, path(url), body);
+    const {
+        status,
+        body: data,
+        type,
+        disposition
+    } = await answer(method, path(url), init?.body ?? (req ? await req.text() : null));
     return new Response(data instanceof ArrayBuffer ? data : JSON.stringify(data), {
         status,
         headers: { 'Content-Type': type ?? JSON_TYPE, ...(disposition && { 'Content-Disposition': disposition }) }

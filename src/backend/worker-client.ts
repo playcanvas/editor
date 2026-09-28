@@ -48,6 +48,9 @@ export const restRequest = (method: string, url: string, body?: unknown) => {
     const id = ++nextId;
     return new Promise<RestReply>((resolve) => {
         pending.set(id, resolve);
-        rest.postMessage({ type: 'rest', id, method, url, body });
+        // a form's file bytes were read just for this request, so they move instead of being copied
+        const form = (body as { form?: Record<string, { bytes?: unknown }> } | undefined)?.form ?? {};
+        const files = Object.values(form).flatMap((v) => (v?.bytes instanceof ArrayBuffer ? [v.bytes] : []));
+        rest.postMessage({ type: 'rest', id, method, url, body }, files);
     });
 };
