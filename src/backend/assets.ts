@@ -2,7 +2,11 @@ import type ShareDB from 'sharedb';
 
 import { animationMeta, glbJson, gsplatMeta, isNormalMap, modelMeta, pngInfo, textureMetaOps } from './asset-meta';
 import { BRANCH_ID, PROJECT_ID, PROJECT_SETTINGS_ID, PROJECT_USER_SETTINGS_ID, USER_ID, schema } from './config-base';
+import { decodeExr } from './exr';
 import { runFact } from './fact';
+import type { FloatImage } from './hdr';
+import { decodeHdr } from './hdr';
+import { rgbmPng } from './rgbm';
 import { node } from './scene-data';
 import { sceneIds } from './scenes';
 import { initTemplateJobs, templateUpdate } from './template-jobs';
@@ -187,6 +191,16 @@ const KEPT_TEXTURE_FORMATS = new Set(['gif', 'avif', 'webp']);
 // the formats a resize can encode, which `convertToBlob` would otherwise silently turn into png
 const ENCODABLE_FORMATS = new Set(['jpeg', 'png', 'webp']);
 
+// the float decoders by meta format, for the sources `getTextureOptions` converts to rgbm png when
+// their depth is above 8
+const FLOAT_DECODERS: Record<string, (bytes: Uint8Array) => FloatImage | Promise<FloatImage>> = {
+    hdr: decodeHdr,
+    exr: decodeExr
+};
+
+// the texture sources hosted can't read, which it keeps without meta, target or error
+const UNREAD_TEXTURES = new Set(['.dds']);
+
 // the store items `project:module:addModule` imports by name, vendored in `static/module` as
 // `<file>.js` (fallback), `<file>.wasm.js` (glue) and `<file>.wasm.wasm`
 const STORE_MODULES = [
@@ -267,17 +281,34 @@ const digest = async (bytes: ArrayBuffer) => {
  *
  * @param data - The asset document.
  * @param stored - The asset's file.
+ * @param float - The float source an rgbm target was made from, which the job tonemaps instead.
  * @returns The jpeg bytes by size name, or undefined for a type the job skips or a file the
  * browser can't decode.
  */
-const thumbnails = async (data: Record<string, unknown>, stored?: Part) => {
+const thumbnails = async (data: Record<string, unknown>, stored?: Part, float?: FloatImage) => {
     if ((data.type !== 'texture' && data.type !== 'textureatlas') || data.source || !stored) {
         return undefined;
     }
 
-    const bmp = await createImageBitmap(new Blob([stored.bytes], { type: stored.type })).catch(() => undefined);
-    if (!bmp) {
-        return undefined;
+    let bmp: ImageBitmap | OffscreenCanvas;
+    if (float) {
+        // reinhard then gamma 2.2, as the job's `readImageHDR`
+        const { width, height } = float;
+        const img = new ImageData(width, height);
+        for (let i = 0; i < width * height; i++) {
+            for (let c = 0; c < 3; c++) {
+                const v = Math.max(0, float.data[i * 3 + c]);
+                img.data[i * 4 + c] = Math.pow(v / (1 + v), 1 / 2.2) * 255;
+            }
+            img.data[i * 4 + 3] = 255;
+        }
+        bmp = new OffscreenCanvas(width, height);
+        bmp.getContext('2d').putImageData(img, 0, 0);
+    } else {
+        bmp = await createImageBitmap(new Blob([stored.bytes], { type: stored.type })).catch(() => undefined);
+        if (!bmp) {
+            return undefined;
+        }
     }
 
     const out: Record<string, ArrayBuffer> = {};
@@ -286,7 +317,7 @@ const thumbnails = async (data: Record<string, unknown>, stored?: Part) => {
         const ctx = canvas.getContext('2d');
         ctx.drawImage(bmp, 0, 0, size, size);
 
-        if ((data.data as { rgbm?: boolean } | null)?.rgbm) {
+        if (!float && (data.data as { rgbm?: boolean } | null)?.rgbm) {
             const img = ctx.getImageData(0, 0, size, size);
             const px = img.data;
             for (let i = 0; i < px.length; i += 4) {
@@ -301,7 +332,9 @@ const thumbnails = async (data: Record<string, unknown>, stored?: Part) => {
 
         out[name] = await (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.75 })).arrayBuffer();
     }
-    bmp.close();
+    if (bmp instanceof ImageBitmap) {
+        bmp.close();
+    }
     return out;
 };
 
@@ -479,12 +512,13 @@ export const assetImport = async (id: number, data: Record<string, unknown>, sto
  * @param id - The new asset id.
  * @param data - The asset document.
  * @param stored - The asset's file, if it has one.
+ * @param float - The float source of an rgbm texture, for its thumbnails.
  */
-const insert = async (id: number, data: Record<string, unknown>, stored?: Part) => {
+const insert = async (id: number, data: Record<string, unknown>, stored?: Part, float?: FloatImage) => {
     const created = new Date().toISOString();
 
     // rendered before the doc exists, so a page never asks for a thumbnail that isn't there yet
-    const thumbs = await thumbnails(data, stored);
+    const thumbs = await thumbnails(data, stored, float);
     const doc = conn.get('assets', `${id}`);
     await wait((cb) => doc.create({ ...data, has_thumbnail: !!thumbs }, cb));
     await wait((cb) => doc.subscribe(cb));
@@ -693,8 +727,8 @@ const partOf = (filename: string, bytes: Uint8Array): Part => ({
 const fileOf = async ({ filename, bytes }: Part) => ({ filename, size: bytes.byteLength, hash: await digest(bytes) });
 
 /**
- * Reads an image's meta as `texture-meta` does, for the formats the browser decodes and TGA. A png
- * takes its depth, grayscale and alpha from its IHDR and tRNS chunks.
+ * Reads an image's meta as `texture-meta` does, for the formats the browser decodes, TGA and the
+ * float formats. A png takes its depth, grayscale and alpha from its IHDR and tRNS chunks.
  *
  * @param name - The image's filename, whose extension names its format.
  * @param bytes - The image.
@@ -703,6 +737,10 @@ const fileOf = async ({ filename, bytes }: Part) => ({ filename, size: bytes.byt
 const textureMeta = async (name: string, bytes: Uint8Array<ArrayBuffer>): Promise<TextureMeta | null> => {
     const ext = extension(name).slice(1);
     const format = ext === 'jpg' ? 'jpeg' : ext;
+    if (FLOAT_DECODERS[format]) {
+        const { width, height } = await FLOAT_DECODERS[format](bytes);
+        return { format, type: 'TrueColor', width, height, alpha: false, depth: 32, srgb: false, interlaced: false };
+    }
     const tga = format === 'tga' ? decodeTga(bytes) : null;
     const bmp = tga ? null : await createImageBitmap(new Blob([bytes])).catch(() => null);
     if (!tga && !bmp) {
@@ -731,14 +769,21 @@ const textureMeta = async (name: string, bytes: Uint8Array<ArrayBuffer>): Promis
 /**
  * Converts an image as the hosted `texture-convert` job does with the options
  * `getTextureOptions` picks: jpeg unless the image is png or has alpha, gif/avif/webp kept, and a
- * resize to the nearest power of two. An image that needs neither is kept as it is.
+ * resize to the nearest power of two. An image that needs neither is kept as it is. A float image
+ * becomes an rgbm png at its own size, which the job never resizes.
  *
  * @param bytes - The image.
  * @param meta - Its meta.
  * @param pow2 - Whether to resize to powers of two.
- * @returns The image bytes, and the format and size they have.
+ * @returns The image bytes, the format and size they have, and the float image of an rgbm one.
  */
 const textureConvert = async (bytes: Uint8Array<ArrayBuffer>, meta: TextureMeta, pow2: boolean) => {
+    const decode = meta.depth > 8 && FLOAT_DECODERS[meta.format];
+    if (decode) {
+        const float = await decode(bytes);
+        return { bytes: await rgbmPng(float), format: 'png', width: float.width, height: float.height, float };
+    }
+
     const format = KEPT_TEXTURE_FORMATS.has(meta.format)
         ? meta.format
         : meta.format === 'png' || meta.alpha
@@ -774,6 +819,13 @@ const importTexture = async (id: number, opts: Record<string, unknown>) => {
     const src = assets.get(id);
     const d = src.doc.data;
     const meta = await textureMeta(src.part.filename, new Uint8Array(src.part.bytes));
+    if (!meta && UNREAD_TEXTURES.has(extension(src.part.filename))) {
+        await submit(id, [
+            { p: ['task'], oi: null, od: d.task },
+            { p: ['taskInfo'], oi: null, od: d.taskInfo }
+        ]);
+        return;
+    }
     if (!meta) {
         throw new Error(`${extension(src.part.filename)} texture import is not available in local mode`);
     }
@@ -803,6 +855,9 @@ const importTexture = async (id: number, opts: Record<string, unknown>) => {
             format: out.format,
             width: out.width,
             height: out.height,
+
+            // what `texture-meta` reads back from the rgbm png
+            ...(out.float && { type: 'TrueColorAlpha', alpha: true, depth: 8, srgb: true }),
             compress: { ...COMPRESS, alpha: meta.alpha }
         };
 
@@ -816,17 +871,20 @@ const importTexture = async (id: number, opts: Record<string, unknown>) => {
                     path: d.path,
                     preload: opts.preload === undefined || `${opts.preload}` === 'true',
                     source_asset_id: id,
-                    data: { ...TEXTURE_DATA, srgb: d.data?.srgb ?? meta.srgb },
+                    data: out.float
+                        ? { ...TEXTURE_DATA, rgbm: true, srgb: meta.srgb }
+                        : { ...TEXTURE_DATA, srgb: d.data?.srgb ?? meta.srgb },
                     meta: nextMeta,
                     file: await fileOf(stored)
                 }),
-                stored
+                stored,
+                out.float
             );
         } else {
             const entry = assets.get(target);
             nextMeta.compress = entry.doc.data.meta?.compress ?? nextMeta.compress;
             entry.part = stored;
-            entry.thumbs = await thumbnails({ ...entry.doc.data, meta: nextMeta }, stored);
+            entry.thumbs = await thumbnails({ ...entry.doc.data, meta: nextMeta }, stored, out.float);
             await submit(target, [
                 { p: ['file'], oi: await fileOf(stored), od: entry.doc.data.file },
                 { p: ['meta'], oi: nextMeta, od: entry.doc.data.meta },
@@ -995,7 +1053,7 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
                     {
                         type: 'texture',
                         name,
-                        data: { ...TEXTURE_DATA, srgb: tex.data.srgb ?? tex.meta.srgb },
+                        data: { ...TEXTURE_DATA, rgbm: !!out.float, srgb: tex.data.srgb ?? tex.meta.srgb },
                         meta: { ...texMeta, compress: { ...COMPRESS, normals: false } }
                     },
                     stored
