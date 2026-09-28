@@ -429,9 +429,13 @@ editor.once('load', () => {
     };
 
     editor.method('fonts:reprocess', (font: any, chars: string, invert: boolean, pxrange?: number) => {
-        return reprocess(font, chars, invert, pxrange).catch((err) => {
-            editor.call('status:error', `Font reprocess failed: ${err?.message ?? err}`);
-        });
+        return reprocess(font, chars, invert, pxrange).then(
+            () => null,
+            (err) => {
+                editor.call('status:error', `Font reprocess failed: ${err?.message ?? err}`);
+                return err;
+            }
+        );
     });
 
     // unpack a raw font cloned from a legacy store item without duplicating its source asset
