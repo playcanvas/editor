@@ -1,18 +1,14 @@
 import type ShareDB from 'sharedb';
 
 import { animationMeta, glbJson, gsplatMeta, isNormalMap, modelMeta, pngInfo, textureMetaOps } from './asset-meta';
-import { runBasisu, variantOpt } from './basisu';
+import { variantOpt } from './basisu';
 import { BRANCH_ID, PROJECT_ID, PROJECT_SETTINGS_ID, PROJECT_USER_SETTINGS_ID, USER_ID, schema } from './config-base';
-import { decodeExr } from './exr';
-import { runFact } from './fact';
 import type { FloatImage } from './hdr';
-import { decodeHdr } from './hdr';
-import { rgbmPng } from './rgbm';
+import { job } from './jobs';
 import { node } from './scene-data';
 import { sceneIds } from './scenes';
 import { initTemplateJobs, templateUpdate } from './template-jobs';
 import { decodeTga } from './tga';
-import { decodeTif } from './tif';
 import type { RestReply } from './worker-client';
 
 // item id, sharedb doc id and unique id are all the same number here; starts above the seeded ids
@@ -201,11 +197,11 @@ const ENCODABLE_FORMATS = new Set(['jpeg', 'png', 'webp']);
 
 // the float decoders by meta format, for the sources `getTextureOptions` converts to rgbm png when
 // their depth is above 8
-const FLOAT_DECODERS: Record<string, (bytes: Uint8Array) => FloatImage | Promise<FloatImage>> = {
-    hdr: decodeHdr,
-    exr: decodeExr,
-    tiff: (bytes) => {
-        const { width, height, float } = decodeTif(bytes);
+const FLOAT_DECODERS: Record<string, (bytes: Uint8Array) => Promise<FloatImage>> = {
+    hdr: (bytes) => job('hdr', bytes),
+    exr: (bytes) => job('exr', bytes),
+    tiff: async (bytes) => {
+        const { width, height, float } = await job('tif', bytes);
         return { width, height, data: float };
     }
 };
@@ -311,16 +307,8 @@ const thumbnails = async (data: Record<string, unknown>, stored?: Part, float?: 
 
     let bmp: ImageBitmap | OffscreenCanvas;
     if (float) {
-        // reinhard then gamma 2.2, as the job's `readImageHDR`
         const { width, height } = float;
-        const img = new ImageData(width, height);
-        for (let i = 0; i < width * height; i++) {
-            for (let c = 0; c < 3; c++) {
-                const v = Math.max(0, float.data[i * 3 + c]);
-                img.data[i * 4 + c] = Math.pow(v / (1 + v), 1 / 2.2) * 255;
-            }
-            img.data[i * 4 + 3] = 255;
-        }
+        const img = new ImageData(await job('tonemap', float), width, height);
         bmp = new OffscreenCanvas(width, height);
         bmp.getContext('2d').putImageData(img, 0, 0);
     } else {
@@ -756,7 +744,7 @@ const fileOf = async ({ filename, bytes }: Part) => ({ filename, size: bytes.byt
 const textureMeta = async (name: string, bytes: Uint8Array<ArrayBuffer>): Promise<TextureMeta | null> => {
     const ext = extension(name).slice(1);
     if (ext === 'tif' || ext === 'tiff') {
-        const { width, height, depth, channels, alpha, srgb } = decodeTif(bytes);
+        const { width, height, depth, channels, alpha, srgb } = await job('tif', bytes);
         return {
             format: 'tiff',
             type: `${channels <= 2 ? 'Grayscale' : 'TrueColor'}${alpha ? 'Alpha' : ''}`,
@@ -814,9 +802,9 @@ const textureConvert = async (bytes: Uint8Array<ArrayBuffer>, meta: TextureMeta,
     const decode = meta.depth > 8 && FLOAT_DECODERS[meta.format];
     if (decode) {
         const float = await decode(bytes);
-        return { bytes: await rgbmPng(float), format: 'png', width: float.width, height: float.height, float };
+        return { bytes: await job('rgbm', float), format: 'png', width: float.width, height: float.height, float };
     }
-    const tif = meta.format === 'tiff' ? decodeTif(bytes) : null;
+    const tif = meta.format === 'tiff' ? await job('tif', bytes) : null;
 
     const format = KEPT_TEXTURE_FORMATS.has(meta.format)
         ? meta.format
@@ -972,7 +960,7 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
     // bits per channel from the mesh size, as `scene-meta` derives them
     const lerp = (a: number, b: number) => Math.floor(a + (b - a) * pipeline.dracoMeshSize);
     const { filename } = src.part;
-    const { files, error } = await runFact(filename, src.part.bytes, [
+    const { files, error } = await job('fact', filename, src.part.bytes, [
         ...['-m', 'model.glb', '-a', 'animation.glb', '-r', 'materials.json', '-n', 'manifest.json'],
         ...['-g', 'scene.json', '-l', 'true', '-c', 'true', '-f', 'numbered'],
         ...['-k', `${pipeline.animSampleRate > 0 ? 1 / pipeline.animSampleRate : 0}`],
@@ -1875,7 +1863,7 @@ const compressBasis = async (id: number, opts: CompressData['options']) => {
         png = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer());
     }
 
-    const out = await runBasisu(png, { ...opts, quality: opts.quality });
+    const out = await job('basisu', png, { ...opts, quality: opts.quality });
     if (out.error) {
         throw new Error(out.error);
     }

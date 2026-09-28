@@ -44,6 +44,7 @@ import {
     USER_ID,
     schema
 } from './config-base';
+import { useJobPort } from './jobs';
 import { CowMemoryDB } from './memory-db';
 import { Relay } from './relay';
 import {
@@ -65,7 +66,7 @@ type Reply = { status: number; body: unknown; type?: string; disposition?: strin
 type RestRequest = { type: 'rest'; id: number; method: string; url: string; body?: unknown };
 
 // selects the port's protocol, or ends its connection when the page closes the socket
-type SocketTag = { type: 'messenger' } | { type: 'relay' } | { type: 'close' };
+type SocketTag = { type: 'messenger' } | { type: 'relay' } | { type: 'close' } | { type: 'jobs' };
 
 const MAX_RELAY_MESSAGE = 10000;
 const ENCODER = new TextEncoder();
@@ -544,6 +545,10 @@ const attach = (port: MessagePort) => {
         if (typeof msg !== 'string') {
             if (msg.type === 'messenger') {
                 messengers.add(port);
+                return;
+            }
+            if (msg.type === 'jobs') {
+                useJobPort(e.ports[0]);
                 return;
             }
             if (msg.type === 'relay') {

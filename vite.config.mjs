@@ -466,6 +466,13 @@ const LOCAL_TARGETS = [
     },
     {
         ...shared,
+        entryPoints: ['src/backend/job-worker.ts'],
+        outfile: 'js/backend/jobs.js',
+        format: /** @type {const} */ ('esm'),
+        plugins: [stubNodeBuiltins, polyfillNode()]
+    },
+    {
+        ...shared,
         entryPoints: ['src/backend/api.sw.ts'],
         outfile: 'js/backend/api.sw.js',
         format: /** @type {const} */ ('esm'),

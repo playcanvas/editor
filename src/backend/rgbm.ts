@@ -11,6 +11,25 @@ const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
 });
 
 /**
+ * Tonemaps float rgb to opaque rgba bytes, reinhard then gamma 2.2, as the hosted `texture-thumbnails`
+ * job's `readImageHDR` does.
+ *
+ * @param img - The float image.
+ * @returns The rgba bytes.
+ */
+export const tonemap = ({ width, height, data }: FloatImage) => {
+    const out = new Uint8ClampedArray(width * height * 4);
+    for (let i = 0; i < width * height; i++) {
+        for (let c = 0; c < 3; c++) {
+            const v = Math.max(0, data[i * 3 + c]);
+            out[i * 4 + c] = Math.pow(v / (1 + v), 1 / 2.2) * 255;
+        }
+        out[i * 4 + 3] = 255;
+    }
+    return out;
+};
+
+/**
  * Encodes float rgb as rgbm bytes, as the hosted `texture-convert` job's `encodeRGBM` and
  * `encodePixels` do: sqrt, / 8, the multiplier rounded up to a byte, then `min(255, 256 * v)`
  * truncated.
