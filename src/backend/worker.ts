@@ -13,6 +13,7 @@ import {
     assetGet,
     assetImport,
     assetList,
+    assetMeta,
     assetMove,
     assetPaste,
     assetReimport,
@@ -432,8 +433,9 @@ const fs = async (body: string) => {
  * @param body - The message payload, i.e. everything after the `pipeline` prefix.
  */
 const pipeline = async (body: string) => {
-    const { name, data } = JSON.parse(body) as {
+    const { name, data, id } = JSON.parse(body) as {
         name: string;
+        id?: number | string;
         data: {
             script_task_type: string;
             asset_id: number;
@@ -470,6 +472,11 @@ const pipeline = async (body: string) => {
 
     if (name === 'template-apply' || name === 'template-apply-override') {
         await templateApply(name, data as unknown as TemplateApplyData);
+        return;
+    }
+
+    if (name === 'meta') {
+        await assetMeta(Number(id));
         return;
     }
 

@@ -1,8 +1,18 @@
 import { readFileSync } from 'fs';
+import { deflateRawSync } from 'zlib';
 
 import { expect } from 'chai';
 import { afterEach, beforeEach, describe, it } from 'mocha';
+import ShareDB from 'sharedb';
 
+import {
+    animationMeta,
+    gsplatMeta,
+    isNormalMap,
+    modelMeta,
+    pngInfo,
+    textureMetaOps
+} from '../../src/backend/asset-meta';
 import type { BackendClients, BackendServices } from '../../src/common/backend';
 import { backend, initBackend, resetBackend, services } from '../../src/common/backend';
 import { RelayServer } from '../../src/editor/relay/relay-server';
@@ -290,5 +300,200 @@ describe('transport routing', () => {
         expect(events).to.deep.equal(['connect', 'leave 1', 'leave 2', 'disconnect']);
         expect(sockets.map((s) => s.url)).to.deep.equal(['wss://relay', 'wss://relay']);
         expect(relay.isConnected).to.equal(false);
+    });
+});
+
+// a glb holding just a json chunk
+const glb = (json: object) => {
+    const text = JSON.stringify(json);
+    const chunk = new TextEncoder().encode(text.padEnd(Math.ceil(text.length / 4) * 4, ' '));
+    const out = new Uint8Array(20 + chunk.length);
+    const view = new DataView(out.buffer);
+    view.setUint32(0, 0x46546c67, true);
+    view.setUint32(4, 2, true);
+    view.setUint32(8, out.length, true);
+    view.setUint32(12, chunk.length, true);
+    view.setUint32(16, 0x4e4f534a, true);
+    out.set(chunk, 20);
+    return out;
+};
+
+// a zip of one deflated file
+const zip = (name: string, text: string) => {
+    const path = Buffer.from(name);
+    const data = deflateRawSync(Buffer.from(text));
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(text.length, 22);
+    local.writeUInt16LE(path.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(text.length, 24);
+    central.writeUInt16LE(path.length, 28);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(1, 8);
+    eocd.writeUInt16LE(1, 10);
+    eocd.writeUInt32LE(46 + path.length, 12);
+    eocd.writeUInt32LE(30 + path.length + data.length, 16);
+    return new Uint8Array(Buffer.concat([local, path, data, central, path, eocd]));
+};
+
+const ply = (header: string[]) =>
+    new Uint8Array(Buffer.concat([Buffer.from(['ply', ...header, 'end_header', ''].join('\n')), Buffer.alloc(64)]));
+
+const png = (depth: number, color: number, chunks: string[] = []) => {
+    const out = Buffer.alloc(33 + chunks.length * 12);
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(out);
+    out.writeUInt32BE(13, 8);
+    out.write('IHDR', 12);
+    out[24] = depth;
+    out[25] = color;
+    chunks.forEach((type, i) => out.write(type, 37 + i * 12));
+    return new Uint8Array(out);
+};
+
+const TEX_META = {
+    format: 'png',
+    type: 'TrueColor',
+    width: 4,
+    height: 4,
+    alpha: false,
+    depth: 8,
+    srgb: true,
+    interlaced: false
+};
+
+describe('local asset meta', () => {
+    // a texture doc after the ops `texture-meta` writes
+    const applied = async (data: Record<string, unknown>, normals: boolean) => {
+        const doc = new ShareDB({ db: new ShareDB.MemoryDB() }).connect().get('assets', '1');
+        await new Promise((resolve) => {
+            doc.create(data, resolve);
+        });
+        await new Promise((resolve) => {
+            doc.submitOp(textureMetaOps(doc.data, TEX_META, normals), {}, resolve);
+        });
+        return doc.data;
+    };
+
+    it('writes texture meta under an existing compress, with the normal map flag', async () => {
+        const data = await applied(
+            { task: 'running', meta: { compress: { alpha: false, normals: false, basis: true } } },
+            true
+        );
+        expect(data).to.deep.equal({
+            task: null,
+            meta: { ...TEX_META, compress: { alpha: false, normals: true, basis: true } }
+        });
+    });
+
+    it('replaces texture meta that has no compress', async () => {
+        const data = await applied({ task: null, meta: { stale: 1 } }, true);
+        expect(data).to.deep.equal({ task: null, meta: TEX_META });
+    });
+
+    it('reads png depth, grayscale and alpha from its header and tRNS chunk', () => {
+        expect(pngInfo(png(8, 6))).to.deep.equal({ depth: 8, grey: false, alpha: true });
+        expect(pngInfo(png(16, 0))).to.deep.equal({ depth: 16, grey: true, alpha: false });
+        expect(pngInfo(png(8, 3, ['PLTE', 'tRNS', 'IDAT']))).to.deep.equal({ depth: 8, grey: false, alpha: true });
+        expect(pngInfo(png(8, 2, ['IDAT', 'tRNS']))).to.deep.equal({ depth: 8, grey: false, alpha: false });
+    });
+
+    it('detects normal maps as the hosted fuzzy test does', () => {
+        expect(isNormalMap([128, 128, 255, 255, 128, 128, 255, 255])).to.equal(true);
+        expect(isNormalMap([255, 255, 255, 255, 0, 0, 0, 255])).to.equal(false);
+        expect(isNormalMap([0, 0, 0, 0])).to.equal(false);
+    });
+
+    it('counts a glb model as model-meta does', () => {
+        const meta = modelMeta(
+            'box.glb',
+            glb({
+                accessors: [{ count: 24 }, { count: 36 }, { count: 24 }],
+                meshes: [
+                    {
+                        primitives: [
+                            { attributes: { POSITION: 0, NORMAL: 2 }, indices: 1, mode: 4 },
+                            { attributes: { POSITION: 0 }, mode: 4, extensions: { KHR_draco_mesh_compression: {} } }
+                        ]
+                    }
+                ],
+                nodes: [{ name: 'root' }, { name: 'box', mesh: 0 }, { name: 'skinned', mesh: 0, skin: 0 }]
+            })
+        );
+        expect(meta).to.deep.equal({
+            meshes: 2,
+            meshInstances: 4,
+            meshInstancesNames: ['box', 'box', 'skinned', 'skinned'],
+            nodes: 3,
+            skins: 1,
+            vertices: 24,
+            triangles: 20,
+            attributes: { POSITION: 2, NORMAL: 1 },
+            meshCompression: 'draco'
+        });
+    });
+
+    it('reads an animation glb as animation-meta does', () => {
+        const json = {
+            accessors: [
+                { count: 2, type: 'SCALAR', min: [0.5], max: [2] },
+                { count: 2, type: 'SCALAR', min: [0], max: [1.5] },
+                { count: 2, type: 'VEC3' }
+            ],
+            animations: [{ name: 'walk', samplers: [{ input: 0 }, { input: 1 }, { input: 2 }] }]
+        };
+        expect(animationMeta(json)).to.deep.equal({ name: 'walk', duration: 2 });
+        expect(() => animationMeta({})).to.throw('no animations found');
+    });
+
+    it('reads a ply header as gsplat-meta does, with the schema defaults', async () => {
+        const rest = Array.from({ length: 45 }, (_, i) => `property float f_rest_${i}`);
+        const meta = await gsplatMeta(
+            'splat.ply',
+            ply(['format binary_little_endian 1.0', 'comment made', 'element vertex 3', 'property float x', ...rest])
+        );
+        expect(meta).to.deep.equal({
+            format: 'PLY',
+            count: 3,
+            bands: 3,
+            bounds: { min: [0, 0, 0], max: [0, 0, 0] },
+            comments: [],
+            elements: {}
+        });
+
+        const compressed = await gsplatMeta(
+            'splat.compressed.ply',
+            ply([
+                'element chunk 1',
+                'property float min_x',
+                'element vertex 256',
+                'property uint packed_position',
+                'element sh 256',
+                ...rest.slice(0, 9)
+            ])
+        );
+        expect(compressed).to.include({ format: 'COMPRESSED.PLY', count: 256, bands: 1 });
+
+        const err = await gsplatMeta('bad.ply', new Uint8Array(Buffer.from('nope'))).catch((e: Error) => e.message);
+        expect(err).to.equal('Invalid ply header');
+    });
+
+    it('reads a sog meta.json from its zip', async () => {
+        const json = { count: 10, shN: { bands: 2 }, means: { mins: [-1, -2, -3], maxs: [1, 2, 3] } };
+        expect(await gsplatMeta('scene.sog', zip('meta.json', JSON.stringify(json)))).to.deep.equal({
+            format: 'SOG',
+            count: 10,
+            bands: 2,
+            bounds: { min: [-1, -2, -3], max: [1, 2, 3] },
+            comments: [],
+            elements: {}
+        });
+        expect(await gsplatMeta('scene.sog', zip('meta.json', '{'))).to.include({ format: '?', count: -1 });
     });
 });

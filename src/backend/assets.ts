@@ -1,5 +1,6 @@
 import type ShareDB from 'sharedb';
 
+import { animationMeta, glbJson, gsplatMeta, isNormalMap, modelMeta, pngInfo, textureMetaOps } from './asset-meta';
 import { BRANCH_ID, PROJECT_ID, PROJECT_SETTINGS_ID, PROJECT_USER_SETTINGS_ID, USER_ID, schema } from './config-base';
 import { runFact } from './fact';
 import { node } from './scene-data';
@@ -623,6 +624,8 @@ export const assetCreate = async (form: Form): Promise<RestReply> => {
         importScene(id, form).catch(console.error);
     } else if (texture) {
         importTexture(id, form).catch((err: unknown) => importError(id, err));
+    } else if (stored && (type === 'model' || type === 'gsplat')) {
+        assetMeta(id).catch((err: unknown) => console.error('local asset meta failed', err));
     }
 
     return { status: 201, body: render(id) };
@@ -689,17 +692,9 @@ const partOf = (filename: string, bytes: Uint8Array): Part => ({
 
 const fileOf = async ({ filename, bytes }: Part) => ({ filename, size: bytes.byteLength, hash: await digest(bytes) });
 
-// the json chunk of a glb
-const glbJson = (bytes: Uint8Array) =>
-    JSON.parse(
-        new TextDecoder().decode(
-            bytes.subarray(20, 20 + new DataView(bytes.buffer, bytes.byteOffset).getUint32(12, true))
-        )
-    );
-
 /**
  * Reads an image's meta as `texture-meta` does, for the formats the browser decodes and TGA. A png
- * has alpha when its IHDR colour type carries it.
+ * takes its depth, grayscale and alpha from its IHDR and tRNS chunks.
  *
  * @param name - The image's filename, whose extension names its format.
  * @param bytes - The image.
@@ -717,15 +712,18 @@ const textureMeta = async (name: string, bytes: Uint8Array<ArrayBuffer>): Promis
     const height = tga?.image.height ?? bmp.height;
     bmp?.close();
 
-    const alpha = tga?.alpha ?? (format === 'png' && (bytes[25] === 4 || bytes[25] === 6));
+    // sharp reads a grayscale or 16 bit png as a non-srgb space
+    const png = format === 'png' ? pngInfo(bytes) : null;
+    const alpha = tga?.alpha ?? !!png?.alpha;
+    const grey = !!png?.grey;
     return {
         format,
-        type: alpha ? 'TrueColorAlpha' : 'TrueColor',
+        type: `${grey ? 'Grayscale' : 'TrueColor'}${alpha ? 'Alpha' : ''}`,
         width,
         height,
         alpha,
-        depth: 8,
-        srgb: true,
+        depth: png?.depth ?? 8,
+        srgb: !grey && png?.depth !== 16,
         interlaced: false
     };
 };
@@ -920,22 +918,9 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
         })),
         mappings: materialInfo.mappings.map((m) => m.material),
         animations: animFiles.map((file, i) => {
-            const anim = glbJson(files.get(file)).animations[0];
-            const times = anim.samplers
-                .map((s: { input: number }) => glbJson(files.get(file)).accessors[s.input])
-                .filter((a: { type: string; min?: number[] }) => a?.type === 'SCALAR' && a.min?.length === 1);
-            const name = pipeline.animUseFbxFilename ? `${base}${animFiles.length > 1 ? `_${i}` : ''}` : anim.name;
-            return {
-                name: `${name}.glb`,
-                file,
-                meta: {
-                    name: anim.name,
-                    duration: times.length
-                        ? Math.max(...times.map((a: { max: number[] }) => a.max[0])) -
-                          Math.min(...times.map((a: { min: number[] }) => a.min[0]))
-                        : 0
-                }
-            };
+            const meta = animationMeta(glbJson(files.get(file)));
+            const name = pipeline.animUseFbxFilename ? `${base}${animFiles.length > 1 ? `_${i}` : ''}` : meta.name;
+            return { name: `${name}.glb`, file, meta };
         }),
         ...(Object.keys(scene.entities).length && { scene: { file: 'scene.json', name: base } })
     };
@@ -1178,6 +1163,62 @@ const importScene = (id: number, opts: Record<string, unknown>) =>
     );
 
 /**
+ * Recomputes an asset's meta as the hosted `pipeline.<type>.meta` jobs the realtime `meta` message
+ * and uploads queue. An asset without a file, or a type with no local meta job, is left as it is.
+ *
+ * @param id - The asset id.
+ */
+export const assetMeta = async (id: number) => {
+    const entry = assets.get(id);
+    const d = entry?.doc.data;
+    if (!d?.file) {
+        return;
+    }
+    const { part } = entry;
+    const bytes = part && new Uint8Array(part.bytes);
+
+    if (d.type === 'texture' || d.type === 'textureatlas') {
+        if (!bytes) {
+            await submit(id, [{ p: ['task'], oi: 'failed', od: d.task }]);
+            return;
+        }
+        const meta = await textureMeta(part.filename, bytes);
+        if (!meta) {
+            return;
+        }
+
+        // the pixels the normal map test reads; hdr and other undecodable images are never one
+        let px: ArrayLike<number> | null = null;
+        if (meta.format === 'tga') {
+            px = decodeTga(bytes).image.data;
+        } else {
+            const bmp = await createImageBitmap(new Blob([bytes])).catch(() => null);
+            if (bmp) {
+                const ctx = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d');
+                ctx.drawImage(bmp, 0, 0);
+                px = ctx.getImageData(0, 0, bmp.width, bmp.height).data;
+                bmp.close();
+            }
+        }
+        const own = { ...meta, interlaced: !!d.meta?.interlaced };
+        await submit(id, textureMetaOps(d, own, !!px && isNormalMap(px)));
+    } else if (d.type === 'model' && bytes) {
+        const meta = {
+            ...modelMeta(part.filename, bytes),
+            ...(d.meta?.userMapping && { userMapping: d.meta.userMapping })
+        };
+        await submit(id, [
+            { p: ['meta'], oi: meta, od: d.meta },
+            { p: ['task'], oi: null, od: d.task }
+        ]);
+    } else if (d.type === 'gsplat' && bytes) {
+        await submit(id, [{ p: ['meta'], oi: await gsplatMeta(part.filename, bytes), od: d.meta }]);
+    } else if (d.type === 'animation' && bytes) {
+        await submit(id, [{ p: ['meta'], oi: animationMeta(glbJson(bytes)), od: d.meta }]);
+    }
+};
+
+/**
  * Reimports a model or texture and updates the assets made from its source.
  *
  * @param id - The source scene asset id.
@@ -1190,8 +1231,14 @@ export const assetReimport = async (id: number, body: unknown): Promise<RestRepl
         return NOT_FOUND;
     }
     const type = entry.doc.data.type;
-    if ((type !== 'scene' && type !== 'texture' && type !== 'textureatlas') || !entry.part) {
-        return { status: 400, body: { error: 'only models and textures can be reimported in local mode' } };
+
+    // hosted converts only sources and textures; of the rest it reruns just a model's meta
+    if (type !== 'scene' && type !== 'texture' && type !== 'textureatlas') {
+        const error = type === 'model' ? await assetMeta(id).then(() => null, String) : null;
+        return error ? { status: 500, body: { error } } : { status: 200, body: render(id) };
+    }
+    if (!entry.part) {
+        return { status: 400, body: { error: 'only models and textures with a file can be reimported in local mode' } };
     }
 
     const source = type === 'scene' ? id : (entry.doc.data.source_asset_id ?? id);
@@ -1911,6 +1958,8 @@ export const assetUpdate = async (id: number, form: Form): Promise<RestReply> =>
         } else {
             importTexture(id, form).catch((err: unknown) => importError(id, err));
         }
+    } else if (file && (d.type === 'model' || d.type === 'gsplat')) {
+        assetMeta(id).catch((err: unknown) => console.error('local asset meta failed', err));
     }
 
     return { status: 200, body: render(id) };
