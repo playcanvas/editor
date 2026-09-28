@@ -12,6 +12,7 @@ import { node } from './scene-data';
 import { sceneIds } from './scenes';
 import { initTemplateJobs, templateUpdate } from './template-jobs';
 import { decodeTga } from './tga';
+import { decodeTif } from './tif';
 import type { RestReply } from './worker-client';
 
 // item id, sharedb doc id and unique id are all the same number here; starts above the seeded ids
@@ -202,7 +203,11 @@ const ENCODABLE_FORMATS = new Set(['jpeg', 'png', 'webp']);
 // their depth is above 8
 const FLOAT_DECODERS: Record<string, (bytes: Uint8Array) => FloatImage | Promise<FloatImage>> = {
     hdr: decodeHdr,
-    exr: decodeExr
+    exr: decodeExr,
+    tiff: (bytes) => {
+        const { width, height, float } = decodeTif(bytes);
+        return { width, height, data: float };
+    }
 };
 
 // the texture sources hosted can't read, which it keeps without meta, target or error
@@ -741,8 +746,8 @@ const partOf = (filename: string, bytes: Uint8Array): Part => ({
 const fileOf = async ({ filename, bytes }: Part) => ({ filename, size: bytes.byteLength, hash: await digest(bytes) });
 
 /**
- * Reads an image's meta as `texture-meta` does, for the formats the browser decodes, TGA and the
- * float formats. A png takes its depth, grayscale and alpha from its IHDR and tRNS chunks.
+ * Reads an image's meta as `texture-meta` does, for the formats the browser decodes, TGA, TIFF and
+ * the float formats. A png takes its depth, grayscale and alpha from its IHDR and tRNS chunks.
  *
  * @param name - The image's filename, whose extension names its format.
  * @param bytes - The image.
@@ -750,6 +755,20 @@ const fileOf = async ({ filename, bytes }: Part) => ({ filename, size: bytes.byt
  */
 const textureMeta = async (name: string, bytes: Uint8Array<ArrayBuffer>): Promise<TextureMeta | null> => {
     const ext = extension(name).slice(1);
+    if (ext === 'tif' || ext === 'tiff') {
+        const { width, height, depth, channels, alpha, srgb } = decodeTif(bytes);
+        return {
+            format: 'tiff',
+            type: `${channels <= 2 ? 'Grayscale' : 'TrueColor'}${alpha ? 'Alpha' : ''}`,
+            width,
+            height,
+            alpha,
+            depth,
+            srgb,
+            interlaced: false
+        };
+    }
+
     const format = ext === 'jpg' ? 'jpeg' : ext;
     if (FLOAT_DECODERS[format]) {
         const { width, height } = await FLOAT_DECODERS[format](bytes);
@@ -784,7 +803,7 @@ const textureMeta = async (name: string, bytes: Uint8Array<ArrayBuffer>): Promis
  * Converts an image as the hosted `texture-convert` job does with the options
  * `getTextureOptions` picks: jpeg unless the image is png or has alpha, gif/avif/webp kept, and a
  * resize to the nearest power of two. An image that needs neither is kept as it is. A float image
- * becomes an rgbm png at its own size, which the job never resizes.
+ * or a tiff deeper than 8 bits becomes an rgbm png at its own size, which the job never resizes.
  *
  * @param bytes - The image.
  * @param meta - Its meta.
@@ -797,6 +816,7 @@ const textureConvert = async (bytes: Uint8Array<ArrayBuffer>, meta: TextureMeta,
         const float = await decode(bytes);
         return { bytes: await rgbmPng(float), format: 'png', width: float.width, height: float.height, float };
     }
+    const tif = meta.format === 'tiff' ? decodeTif(bytes) : null;
 
     const format = KEPT_TEXTURE_FORMATS.has(meta.format)
         ? meta.format
@@ -815,8 +835,8 @@ const textureConvert = async (bytes: Uint8Array<ArrayBuffer>, meta: TextureMeta,
     }
 
     const canvas = new OffscreenCanvas(width, height);
-    if (meta.format === 'tga') {
-        const { image } = decodeTga(bytes);
+    if (meta.format === 'tga' || tif) {
+        const image = tif ? new ImageData(tif.rgba, tif.width, tif.height) : decodeTga(bytes).image;
         const source = new OffscreenCanvas(image.width, image.height);
         source.getContext('2d').putImageData(image, 0, 0);
         canvas.getContext('2d').drawImage(source, 0, 0, width, height);
