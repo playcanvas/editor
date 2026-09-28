@@ -5,6 +5,7 @@ import { runFact } from './fact';
 import { node } from './scene-data';
 import { sceneIds } from './scenes';
 import { initTemplateJobs, templateUpdate } from './template-jobs';
+import { decodeTga } from './tga';
 import type { RestReply } from './worker-client';
 
 // item id, sharedb doc id and unique id are all the same number here; starts above the seeded ids
@@ -266,7 +267,7 @@ const digest = async (bytes: ArrayBuffer) => {
  * @param data - The asset document.
  * @param stored - The asset's file.
  * @returns The jpeg bytes by size name, or undefined for a type the job skips or a file the
- * browser can't decode (a source .tga/.hdr/.exr/.dds/.tif, which local mode never converts).
+ * browser can't decode.
  */
 const thumbnails = async (data: Record<string, unknown>, stored?: Part) => {
     if ((data.type !== 'texture' && data.type !== 'textureatlas') || data.source || !stored) {
@@ -347,6 +348,19 @@ const render = (id: number) => {
 };
 
 const submit = (id: number, op: object[]) => wait((cb) => assets.get(id).doc.submitOp(op, {}, cb));
+
+const importError = async (id: number, err: unknown) => {
+    const message = err instanceof Error ? err.message : String(err);
+    const d = assets.get(id)?.doc.data;
+    if (d) {
+        await submit(id, [
+            { p: ['task'], oi: 'failed', od: d.task },
+            { p: ['taskInfo'], oi: message, od: d.taskInfo }
+        ]);
+    }
+    console.error('local asset import failed', err);
+    return message;
+};
 
 const submitDoc = (doc: Entry['doc'], ops: object[]) =>
     ops.length ? wait((cb) => doc.submitOp(ops, {}, cb)) : undefined;
@@ -582,8 +596,10 @@ export const assetCreate = async (form: Form): Promise<RestReply> => {
         ? { filename: stored.filename, size: stored.bytes.byteLength, hash: await digest(stored.bytes) }
         : null;
 
-    // a model is imported after the reply, as hosted converts it once the upload has answered
-    const scene = type === 'scene' && !!stored;
+    // imports run after the upload replies
+    const convert = !!stored && str(form, 'noConvert') !== 'true';
+    const scene = convert && type === 'scene';
+    const texture = convert && (type === 'texture' || type === 'textureatlas');
 
     await insert(
         id,
@@ -597,14 +613,16 @@ export const assetCreate = async (form: Form): Promise<RestReply> => {
             source,
             source_asset_id: sourceAssetId ? Number(sourceAssetId) : null,
             tags: tags ? tags.split('\n').filter(Boolean) : [],
-            task: scene ? 'running' : null,
+            task: scene || texture ? 'running' : null,
             type
         }),
         stored
     );
 
     if (scene) {
-        sceneImport(id, form).catch((err: unknown) => console.error('local model import failed', err));
+        importScene(id, form).catch(console.error);
+    } else if (texture) {
+        importTexture(id, form).catch((err: unknown) => importError(id, err));
     }
 
     return { status: 201, body: render(id) };
@@ -680,24 +698,26 @@ const glbJson = (bytes: Uint8Array) =>
     );
 
 /**
- * Reads an extracted image's meta as `texture-meta` does, for the formats the browser decodes. A
- * png has alpha when its IHDR colour type carries it.
+ * Reads an image's meta as `texture-meta` does, for the formats the browser decodes and TGA. A png
+ * has alpha when its IHDR colour type carries it.
  *
  * @param name - The image's filename, whose extension names its format.
  * @param bytes - The image.
- * @returns The meta, or null for an image the browser can't decode, which hosted also skips.
+ * @returns The meta, or null for an image the browser can't decode.
  */
 const textureMeta = async (name: string, bytes: Uint8Array<ArrayBuffer>): Promise<TextureMeta | null> => {
-    const bmp = await createImageBitmap(new Blob([bytes])).catch(() => null);
-    if (!bmp) {
-        return null;
-    }
-    const { width, height } = bmp;
-    bmp.close();
-
     const ext = extension(name).slice(1);
     const format = ext === 'jpg' ? 'jpeg' : ext;
-    const alpha = format === 'png' && (bytes[25] === 4 || bytes[25] === 6);
+    const tga = format === 'tga' ? decodeTga(bytes) : null;
+    const bmp = tga ? null : await createImageBitmap(new Blob([bytes])).catch(() => null);
+    if (!tga && !bmp) {
+        return null;
+    }
+    const width = tga?.image.width ?? bmp.width;
+    const height = tga?.image.height ?? bmp.height;
+    bmp?.close();
+
+    const alpha = tga?.alpha ?? (format === 'png' && (bytes[25] === 4 || bytes[25] === 6));
     return {
         format,
         type: alpha ? 'TrueColorAlpha' : 'TrueColor',
@@ -711,7 +731,7 @@ const textureMeta = async (name: string, bytes: Uint8Array<ArrayBuffer>): Promis
 };
 
 /**
- * Converts an extracted image as the hosted `texture-convert` job does with the options
+ * Converts an image as the hosted `texture-convert` job does with the options
  * `getTextureOptions` picks: jpeg unless the image is png or has alpha, gif/avif/webp kept, and a
  * resize to the nearest power of two. An image that needs neither is kept as it is.
  *
@@ -737,12 +757,93 @@ const textureConvert = async (bytes: Uint8Array<ArrayBuffer>, meta: TextureMeta,
         return { bytes, format, width: meta.width, height: meta.height };
     }
 
-    const bmp = await createImageBitmap(new Blob([bytes]));
     const canvas = new OffscreenCanvas(width, height);
-    canvas.getContext('2d').drawImage(bmp, 0, 0, width, height);
-    bmp.close();
+    if (meta.format === 'tga') {
+        const { image } = decodeTga(bytes);
+        const source = new OffscreenCanvas(image.width, image.height);
+        source.getContext('2d').putImageData(image, 0, 0);
+        canvas.getContext('2d').drawImage(source, 0, 0, width, height);
+    } else {
+        const bmp = await createImageBitmap(new Blob([bytes]));
+        canvas.getContext('2d').drawImage(bmp, 0, 0, width, height);
+        bmp.close();
+    }
     const blob = await canvas.convertToBlob({ type: `image/${format}`, quality: 0.92 });
     return { bytes: new Uint8Array(await blob.arrayBuffer()), format, width, height };
+};
+
+const importTexture = async (id: number, opts: Record<string, unknown>) => {
+    const src = assets.get(id);
+    const d = src.doc.data;
+    const meta = await textureMeta(src.part.filename, new Uint8Array(src.part.bytes));
+    if (!meta) {
+        throw new Error(`${extension(src.part.filename)} texture import is not available in local mode`);
+    }
+
+    const own = {
+        ...d.meta,
+        ...meta,
+        ...(!d.source && { compress: { ...d.meta?.compress, alpha: meta.alpha } })
+    };
+    await submit(id, [{ p: ['meta'], oi: own, od: d.meta }]);
+
+    if (d.source) {
+        const pow2 = opts.pow2 === undefined || `${opts.pow2}` === 'true';
+        const out = await textureConvert(new Uint8Array(src.part.bytes), meta, pow2);
+        const name = `${src.part.filename.slice(0, -extension(src.part.filename).length)}.${out.format}`;
+        const stored = partOf(name, out.bytes);
+        const target = [...assets].find(
+            ([, { doc }]) =>
+                doc.data.source_asset_id === id &&
+                doc.data.type === d.type &&
+                doc.data.name === name &&
+                (opts.searchRelatedAssets === undefined || `${opts.searchRelatedAssets}` === 'true' ||
+                    doc.data.path.join() === d.path.join())
+        )?.[0];
+        const nextMeta = {
+            ...meta,
+            format: out.format,
+            width: out.width,
+            height: out.height,
+            compress: { ...COMPRESS, alpha: meta.alpha }
+        };
+
+        if (target === undefined) {
+            const nid = next++;
+            await insert(
+                nid,
+                newDoc(nid, {
+                    type: d.type,
+                    name,
+                    path: d.path,
+                    preload: opts.preload === undefined || `${opts.preload}` === 'true',
+                    source_asset_id: id,
+                    data: { ...TEXTURE_DATA, srgb: d.data?.srgb ?? meta.srgb },
+                    meta: nextMeta,
+                    file: await fileOf(stored)
+                }),
+                stored
+            );
+        } else {
+            const entry = assets.get(target);
+            nextMeta.compress = entry.doc.data.meta?.compress ?? nextMeta.compress;
+            entry.part = stored;
+            entry.thumbs = await thumbnails({ ...entry.doc.data, meta: nextMeta }, stored);
+            await submit(target, [
+                { p: ['file'], oi: await fileOf(stored), od: entry.doc.data.file },
+                { p: ['meta'], oi: nextMeta, od: entry.doc.data.meta },
+                { p: ['has_thumbnail'], oi: !!entry.thumbs, od: entry.doc.data.has_thumbnail }
+            ]);
+        }
+    } else {
+        src.thumbs = await thumbnails({ ...d, meta: own }, src.part);
+        await submit(id, [{ p: ['has_thumbnail'], oi: !!src.thumbs, od: d.has_thumbnail }]);
+    }
+
+    await submit(id, [
+        { p: ['task'], oi: null, od: d.task },
+        { p: ['taskInfo'], oi: null, od: d.taskInfo }
+    ]);
 };
 
 /**
@@ -750,9 +851,6 @@ const textureConvert = async (bytes: Uint8Array<ArrayBuffer>, meta: TextureMeta,
  * the glb and containers path. Fact converts the source, which gets the meta hosted gives it, then
  * the animation, texture, material, container, render and template assets are made next to it, or
  * updated where an earlier import of it made them, as the overwrite options say.
- *
- * Unlike hosted, an existing template's instances are not updated, since local mode has no
- * template apply, and a kept texture is still mapped onto the materials.
  *
  * @param id - The source scene asset id.
  * @param opts - The convert options the upload form or reimport body sent.
@@ -762,22 +860,16 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
     const d = src.doc.data;
     const flag = (key: string) => opts[key] === undefined || `${opts[key]}` === 'true';
 
-    const fail = (message: string) =>
-        submit(id, [
-            { p: ['task'], oi: 'failed', od: d.task },
-            { p: ['taskInfo'], oi: message, od: d.taskInfo }
-        ]);
-
     const ext = extension(src.part.filename);
     if (!SCENE_READERS.has(ext)) {
-        return fail(`${ext} import is not available in local mode, only glb, fbx, obj, dae, 3ds and dxf`);
+        throw new Error(`${ext} import is not available in local mode, only glb, fbx, obj, dae, 3ds and dxf`);
     }
 
     const settings = conn.get('settings', PROJECT_USER_SETTINGS_ID);
     await wait((cb) => settings.fetch(cb));
     const pipeline = { ...FACT_DEFAULTS, ...settings.data?.editor?.pipeline };
     if (!pipeline.useGlb || !pipeline.useContainers) {
-        return fail('importing models without glb containers is not available in local mode');
+        throw new Error('importing models without glb containers is not available in local mode');
     }
 
     // bits per channel from the mesh size, as `scene-meta` derives them
@@ -796,7 +888,7 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
         ...['--draco-texcoord-bits', `${lerp(1, 20)}`, '--draco-generic-bits', `${lerp(1, 16)}`]
     ]);
     if (error) {
-        return fail(error);
+        throw new Error(error);
     }
 
     // where fact puts the images it extracts, as `scene-meta`'s `getFbmPath` finds them
@@ -815,7 +907,7 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
     const textures = await Promise.all(
         materialInfo.textures.map(async ({ uri, srgb }) => {
             const bytes = files.get(`${fbm}/${uri}`);
-            return { name: uri, meta: bytes && (await textureMeta(uri, bytes)), data: { srgb } };
+            return { name: uri, meta: bytes && (await textureMeta(uri, bytes).catch(() => null)), data: { srgb } };
         })
     );
     const animFiles = tagged('animation');
@@ -1079,9 +1171,14 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
     ]);
 };
 
+const importScene = (id: number, opts: Record<string, unknown>) =>
+    sceneImport(id, opts).then(
+        () => null,
+        (err: unknown) => importError(id, err)
+    );
+
 /**
- * Reimports a model, standing in for hosted `POST /api/assets/:id/reimport`: fact reruns on the
- * source and the assets it made are updated as the body's options say.
+ * Reimports a model or texture and updates the assets made from its source.
  *
  * @param id - The source scene asset id.
  * @param body - The JSON body, with the pipeline options.
@@ -1092,16 +1189,28 @@ export const assetReimport = async (id: number, body: unknown): Promise<RestRepl
     if (!entry) {
         return NOT_FOUND;
     }
-    if (entry.doc.data.type !== 'scene' || !entry.part) {
-        return { status: 400, body: { error: 'only models can be reimported in local mode' } };
+    const type = entry.doc.data.type;
+    if ((type !== 'scene' && type !== 'texture' && type !== 'textureatlas') || !entry.part) {
+        return { status: 400, body: { error: 'only models and textures can be reimported in local mode' } };
     }
 
-    await submit(id, [
-        { p: ['task'], oi: 'running', od: entry.doc.data.task },
-        { p: ['taskInfo'], oi: null, od: entry.doc.data.taskInfo }
+    const source = type === 'scene' ? id : (entry.doc.data.source_asset_id ?? id);
+    const src = assets.get(source);
+    if (!src?.part) {
+        return { status: 404, body: { error: 'source asset not found' } };
+    }
+    await submit(source, [
+        { p: ['task'], oi: 'running', od: src.doc.data.task },
+        { p: ['taskInfo'], oi: null, od: src.doc.data.taskInfo }
     ]);
-    await sceneImport(id, JSON.parse((body as string) || '{}'));
-    return { status: 200, body: render(id) };
+    const opts = JSON.parse((body as string) || '{}');
+    const error = type === 'scene'
+        ? await importScene(source, opts)
+        : await importTexture(source, opts).then(
+              () => null,
+              (err: unknown) => importError(source, err)
+          );
+    return error ? { status: 500, body: { error } } : { status: 200, body: render(id) };
 };
 
 /**
@@ -1789,6 +1898,18 @@ export const assetUpdate = async (id: number, form: Form): Promise<RestReply> =>
         if (old !== text) {
             const op = [...(old ? [{ d: old.length }] : []), ...(text ? [text] : [])];
             await wait((cb) => doc.submitOp(op, {}, cb));
+        }
+    }
+
+    if (file && str(form, 'noConvert') !== 'true' && (d.type === 'scene' || d.type === 'texture' || d.type === 'textureatlas')) {
+        await submit(id, [
+            { p: ['task'], oi: 'running', od: d.task },
+            { p: ['taskInfo'], oi: null, od: d.taskInfo }
+        ]);
+        if (d.type === 'scene') {
+            importScene(id, form).catch(console.error);
+        } else {
+            importTexture(id, form).catch((err: unknown) => importError(id, err));
         }
     }
 
