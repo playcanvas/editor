@@ -1,6 +1,7 @@
 import type ShareDB from 'sharedb';
 
 import { animationMeta, glbJson, gsplatMeta, isNormalMap, modelMeta, pngInfo, textureMetaOps } from './asset-meta';
+import { runBasisu, variantOpt } from './basisu';
 import { BRANCH_ID, PROJECT_ID, PROJECT_SETTINGS_ID, PROJECT_USER_SETTINGS_ID, USER_ID, schema } from './config-base';
 import { decodeExr } from './exr';
 import { runFact } from './fact';
@@ -109,6 +110,12 @@ const COMPRESS = {
     quality: 128
 };
 
+// the formats the hosted `texture-compress` job takes, of which only basis compresses here
+const COMPRESS_FORMATS = ['dxt', 'pvr', 'etc1', 'etc2', 'basis'];
+
+// the largest side the hosted `texture-compress` job accepts
+const MAX_COMPRESS_SIZE = 4096;
+
 // the thumbnail sizes the hosted `texture-thumbnails` job renders, named as the editor requests them
 const THUMB_SIZES = { xlarge: 512, large: 256, medium: 128, small: 64 };
 
@@ -216,7 +223,14 @@ export type Form = Record<string, string | Part>;
 // the client-side connection type, which is what `Backend.connect()` hands back
 type Conn = ReturnType<ShareDB['connect']>;
 
-type Entry = { doc: ReturnType<Conn['get']>; created: string; part?: Part; thumbs?: Record<string, ArrayBuffer> };
+type Entry = {
+    doc: ReturnType<Conn['get']>;
+    created: string;
+    part?: Part;
+    thumbs?: Record<string, ArrayBuffer>;
+    // compressed files by format, as `file.variants` names them
+    variants?: Record<string, Part>;
+};
 
 type ParsedAttr = {
     name?: string;
@@ -884,12 +898,14 @@ const importTexture = async (id: number, opts: Record<string, unknown>) => {
             const entry = assets.get(target);
             nextMeta.compress = entry.doc.data.meta?.compress ?? nextMeta.compress;
             entry.part = stored;
+            entry.variants = {};
             entry.thumbs = await thumbnails({ ...entry.doc.data, meta: nextMeta }, stored, out.float);
             await submit(target, [
-                { p: ['file'], oi: await fileOf(stored), od: entry.doc.data.file },
+                { p: ['file'], oi: { ...(await fileOf(stored)), variants: {} }, od: entry.doc.data.file },
                 { p: ['meta'], oi: nextMeta, od: entry.doc.data.meta },
                 { p: ['has_thumbnail'], oi: !!entry.thumbs, od: entry.doc.data.has_thumbnail }
             ]);
+            compressFromMeta(target, id);
         }
     } else {
         src.thumbs = await thumbnails({ ...d, meta: own }, src.part);
@@ -900,6 +916,11 @@ const importTexture = async (id: number, opts: Record<string, unknown>) => {
         { p: ['task'], oi: null, od: d.task },
         { p: ['taskInfo'], oi: null, od: d.taskInfo }
     ]);
+
+    // after the task clears, since compression runs its own on the same asset
+    if (!d.source) {
+        compressFromMeta(id, id);
+    }
 };
 
 /**
@@ -1427,6 +1448,7 @@ export const assetDuplicate = async (id: number, body: unknown): Promise<RestRep
         },
         entry.part && { ...entry.part }
     );
+    assets.get(dup).variants = { ...entry.variants };
 
     return { status: 201, body: render(dup) };
 };
@@ -1739,18 +1761,21 @@ export const assetList = (): RestReply => ({
 });
 
 /**
- * Serves an asset's bytes. The filename in the url is ignored, since a rename moves it while the
- * engine and the editor may still be holding an older url.
+ * Serves an asset's bytes, or a variant's for a filename with its extension. Otherwise the filename
+ * is ignored, since a rename moves it while the engine and the editor may still hold an older url.
  *
  * @param id - The asset id.
+ * @param filename - The filename in the url.
  * @returns The file bytes.
  */
-export const assetFile = (id: number): RestReply => {
+export const assetFile = (id: number, filename = ''): RestReply => {
     const entry = assets.get(id);
     if (entry && !entry.part && entry.doc.data.type === 'bundle') {
         return { status: 200, body: bundleFile(entry.doc.data.data?.assets ?? []), type: 'application/x-tar' };
     }
-    return entry?.part ? { status: 200, body: entry.part.bytes, type: entry.part.type } : NOT_FOUND;
+    const file =
+        Object.values(entry?.variants ?? {}).find((v) => extension(v.filename) === extension(filename)) ?? entry?.part;
+    return file ? { status: 200, body: file.bytes, type: file.type } : NOT_FOUND;
 };
 
 /**
@@ -1778,6 +1803,185 @@ export const assetThumbnails = async (id: number) => {
     }
     entry.thumbs = await thumbnails(entry.doc.data, entry.part);
     await submit(id, [{ p: ['has_thumbnail'], oi: !!entry.thumbs, od: entry.doc.data.has_thumbnail }]);
+};
+
+/** The `compress` pipeline message data `assets:textures:compress` sends. */
+export type CompressData = {
+    asset: number;
+    source?: number;
+    options: {
+        formats: string[];
+        alpha?: boolean;
+        mipmaps?: boolean;
+        normals?: boolean;
+        noFlip?: boolean;
+        compressionMode?: string;
+        quality?: number;
+        pvrBpp?: number;
+    };
+};
+
+/**
+ * Compresses a texture to basis as the hosted `texture-compress-basis` job does: from the source
+ * texture when the target isn't a png, as a png flipped unless `noFlip` says it already is, into
+ * `file.variants.basis` unless the asset went or was renamed meanwhile.
+ *
+ * @param id - The target asset id.
+ * @param opts - The compress options.
+ */
+const compressBasis = async (id: number, opts: CompressData['options']) => {
+    const target = assets.get(id);
+    const d = target.doc.data;
+    const name = d.name;
+    const from = d.source_asset_id && d.meta?.format !== 'png' ? assets.get(Number(d.source_asset_id)) : undefined;
+    const src = from?.doc.data.type === 'texture' && from.doc.data.meta ? from : target;
+    if (typeof opts.quality !== 'number' || !d.file || !src.part) {
+        throw new Error(`asset ${id} can't be compressed`);
+    }
+
+    if (!d.file.variants) {
+        await submit(id, [{ p: ['file', 'variants'], oi: {} }]);
+    }
+
+    let png = new Uint8Array(src.part.bytes);
+    const ext = extension(src.part.filename);
+    if (ext !== '.png' || !opts.noFlip) {
+        const bmp = await createImageBitmap(ext === '.tga' ? decodeTga(png).image : new Blob([png]), {
+            imageOrientation: opts.noFlip ? 'from-image' : 'flipY'
+        });
+        const canvas = new OffscreenCanvas(bmp.width, bmp.height);
+        canvas.getContext('2d').drawImage(bmp, 0, 0);
+        bmp.close();
+        png = new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer());
+    }
+
+    const out = await runBasisu(png, { ...opts, quality: opts.quality });
+    if (out.error) {
+        throw new Error(out.error);
+    }
+    const entry = assets.get(id);
+    if (!entry || entry.doc.data.name !== name) {
+        throw new Error(`asset ${id} deleted or renamed before finishing compression`);
+    }
+
+    const own = entry.doc.data.file.filename as string;
+    const stored = {
+        filename: `${own.slice(0, own.length - extension(own).length)}.basis`,
+        type: 'image/basis',
+        bytes: out.bytes.slice().buffer
+    };
+    const gz = await new Response(new Blob([stored.bytes]).stream().pipeThrough(new CompressionStream('gzip')))
+        .arrayBuffer();
+    entry.variants = { ...entry.variants, basis: stored };
+    await submit(id, [
+        {
+            p: ['file', 'variants', 'basis'],
+            oi: {
+                ...(await fileOf(stored)),
+                sizeGzip: gz.byteLength,
+                opt: variantOpt(opts),
+                quality: opts.quality,
+                compressionMode: opts.compressionMode,
+                noFlip: opts.noFlip
+            },
+            od: entry.doc.data.file.variants.basis ?? null
+        }
+    ]);
+};
+
+/**
+ * Runs the `compress` pipeline message as the hosted `texture-compress` job does. The target's task
+ * runs while its formats compress; only basis compresses here, so the others end like a failed
+ * hosted job, with the task cleared and no variant.
+ *
+ * @param data - The message data.
+ */
+export const textureCompress = async ({ asset, source, options }: CompressData) => {
+    const id = Number(asset);
+    const target = assets.get(id);
+    const meta = assets.get(Number(source ?? id))?.doc.data.meta;
+
+    // what hosted rejects before starting the task
+    if (
+        !target ||
+        !meta ||
+        !Array.isArray(options?.formats) ||
+        options.formats.some((f) => !COMPRESS_FORMATS.includes(f)) ||
+        meta.width > MAX_COMPRESS_SIZE ||
+        meta.height > MAX_COMPRESS_SIZE
+    ) {
+        return;
+    }
+
+    await submit(id, [{ p: ['task'], oi: 'running', od: target.doc.data.task }]);
+    const [err] = await Promise.all(options.formats.map((f) => f === 'basis' && compressBasis(id, options))).then(
+        () => [null],
+        (e: unknown) => [e]
+    );
+    if (assets.has(id)) {
+        await submit(id, [{ p: ['task'], oi: null, od: assets.get(id).doc.data.task }]);
+    }
+    if (err) {
+        throw err;
+    }
+};
+
+/**
+ * Compresses a converted texture again in the formats its `meta.compress` enables, as the hosted
+ * `texture-convert` job's `startTextureCompressJob` does.
+ *
+ * @param id - The converted texture asset id.
+ * @param source - The asset it was converted from.
+ */
+const compressFromMeta = (id: number, source: number) => {
+    const d = assets.get(id)?.doc.data;
+    const c = d?.meta?.compress;
+    const formats = COMPRESS_FORMATS.filter((f) => c?.[f]);
+    if (formats.length) {
+        textureCompress({
+            asset: id,
+            source,
+            options: {
+                formats,
+                alpha: c.alpha && (d.meta.alpha || d.meta.type?.toLowerCase() === 'truecoloralpha'),
+                pvrBpp: c.pvrBpp,
+                mipmaps: d.data?.mipmaps,
+                normals: c.normals,
+                quality: c.quality,
+                compressionMode: c.compressionMode,
+                noFlip: true
+            }
+        }).catch(console.error);
+    }
+};
+
+/**
+ * Drops texture variants for the `delete-variant` pipeline message, as the hosted
+ * `asset-delete-variant` job does, leaving the task alone.
+ *
+ * @param data - The message data: the `asset` and the `options.formats` to drop.
+ */
+export const deleteVariant = async ({
+    asset,
+    options
+}: {
+    asset: number;
+    options?: { formats?: string[]; format?: string };
+}) => {
+    const id = Number(asset);
+    const entry = assets.get(id);
+    const variants = entry?.doc.data.file?.variants;
+    const gone = (options?.formats ?? (options?.format ? [options.format] : [])).filter((f) => variants?.[f]);
+    if (!gone.length) {
+        return;
+    }
+    for (const f of gone) {
+        delete entry.variants?.[f];
+    }
+    await submit(
+        id,
+        gone.map((f) => ({ p: ['file', 'variants', f], od: variants[f] }))
+    );
 };
 
 /**
@@ -1872,11 +2076,11 @@ export const assetFileByPath = (path: string): RestReply => {
     const names = path.split('/').map(decodeURIComponent);
     const filename = names.pop();
     const match = [...assets].find(
-        ([, { doc, part }]) =>
-            part?.filename === filename &&
+        ([, { doc, part, variants }]) =>
+            [part, ...Object.values(variants ?? {})].some((f) => f?.filename === filename) &&
             (doc.data.path as number[]).map((id) => assets.get(id)?.doc.data.name).join('/') === names.join('/')
     );
-    return match ? assetFile(match[0]) : NOT_FOUND;
+    return match ? assetFile(match[0], filename) : NOT_FOUND;
 };
 
 /**
@@ -1948,6 +2152,14 @@ export const assetUpdate = async (id: number, form: Form): Promise<RestReply> =>
             const filename = extension(name) === ext ? name : name + ext;
             if (filename !== entry.part.filename) {
                 ops.push({ p: ['file', 'filename'], oi: filename, od: entry.part.filename });
+
+                // variants keep their own extensions, as hosted's rename replaces only the base name
+                const [from, to] = [entry.part.filename, filename].map((f) => f.slice(0, f.length - ext.length));
+                for (const [fmt, v] of Object.entries(entry.variants ?? {})) {
+                    const renamed = v.filename.replace(from, to);
+                    ops.push({ p: ['file', 'variants', fmt, 'filename'], oi: renamed, od: v.filename });
+                    entry.variants[fmt] = { ...v, filename: renamed };
+                }
                 entry.part = { ...entry.part, filename };
             }
         }
@@ -1976,6 +2188,12 @@ export const assetUpdate = async (id: number, form: Form): Promise<RestReply> =>
                   ]
                 : [{ p: ['file'], oi: { filename: entry.part.filename, size, hash }, od: null }])
         );
+
+        // the upload job starts a texture's variants over
+        if (d.file && (d.type === 'texture' || d.type === 'textureatlas') && !d.source) {
+            ops.push({ p: ['file', 'variants'], oi: {}, od: d.file.variants ?? null });
+            entry.variants = {};
+        }
 
         // hosted clears the flag with the new file and sets it once the thumbnails exist, which is
         // what makes a page reload them

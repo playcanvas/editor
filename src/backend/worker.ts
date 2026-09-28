@@ -2,7 +2,7 @@ import { type as text } from 'ot-text';
 import ShareDB from 'sharedb';
 import StreamSocket from 'sharedb/lib/stream-socket';
 
-import type { Form, ParseResult, TemplateInstanceData } from './assets';
+import type { CompressData, Form, ParseResult, TemplateInstanceData } from './assets';
 import {
     assetCreate,
     assetDelete,
@@ -22,13 +22,15 @@ import {
     assetThumbnails,
     assetUpdate,
     cubemapClear,
+    deleteVariant,
     documentLoad,
     documentSave,
     entityScriptDefaults,
     initAssets,
     storeClone,
     storeList,
-    templateInstance
+    templateInstance,
+    textureCompress
 } from './assets';
 import {
     BRANCH_ID,
@@ -197,10 +199,13 @@ const ROUTES: [RegExp, Handler][] = [
     // comes from the store, so the empty list hosted returns for no licenses is the whole answer
     [/^\/api\/store\/licenses/, () => ok({ result: [] })],
     // the launch page's asset urls carry the id in the query, the editor's in the path
-    [/^\/api\/assets\/files\/.*[?&]id=(\d+)/, (req, m) => assetFile(Number(m[1]))],
+    [
+        /^\/api\/assets\/files\/(?:[^?]*\/)?([^/?]*)\?(?:.*&)?id=(\d+)/,
+        (req, m) => assetFile(Number(m[2]), decodeURIComponent(m[1]))
+    ],
     // a module import has only the virtual path, which hosted `url-map.sw.ts` maps back to the id
     [/^\/api\/assets\/files\/([^?]+)/, (req, m) => assetFileByPath(m[1])],
-    [/^\/api\/assets\/(\d+)\/file\//, (req, m) => assetFile(Number(m[1]))],
+    [/^\/api\/assets\/(\d+)\/file\/([^?]*)/, (req, m) => assetFile(Number(m[1]), decodeURIComponent(m[2]))],
     [/^\/api\/assets\/(\d+)\/download(\?|$)/, (req, m) => assetDownload(Number(m[1]))],
     [
         /^\/api\/assets\/(\d+)\/thumbnail\/(small|medium|large|xlarge)(\?|$)/,
@@ -477,6 +482,16 @@ const pipeline = async (body: string) => {
 
     if (name === 'meta') {
         await assetMeta(Number(id));
+        return;
+    }
+
+    if (name === 'compress') {
+        await textureCompress(data as unknown as CompressData);
+        return;
+    }
+
+    if (name === 'delete-variant') {
+        await deleteVariant(data as unknown as Parameters<typeof deleteVariant>[0]);
         return;
     }
 
