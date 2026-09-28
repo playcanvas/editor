@@ -193,8 +193,8 @@ export const sceneDelete = async (id: number): Promise<RestReply> => {
 };
 
 /**
- * Creates a scene's `user_data` doc the first time a page fetches or subscribes to it, as the
- * collab server does. Other ids are left alone.
+ * Creates a scene's `user_data` doc the first time a page fetches or subscribes to it, as hosted's
+ * realtime server does. Other ids are left alone.
  *
  * @param id - The doc id, `<scene>_<user>`.
  * @returns Settles once the document exists.

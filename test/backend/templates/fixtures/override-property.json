@@ -1,0 +1,1255 @@
+{
+    "input": {
+        "scenes": {
+            "1": {
+                "name": "Scene 1",
+                "item_id": "1",
+                "branch_id": "branch-1",
+                "entities": {
+                    "s1-root": {
+                        "name": "Root",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "s1-root",
+                        "parent": null,
+                        "children": [
+                            "i1-root",
+                            "i2-root"
+                        ],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {}
+                    },
+                    "i1-root": {
+                        "name": "Lamp",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i1-root",
+                        "parent": "s1-root",
+                        "children": [
+                            "i1-a",
+                            "i1-b"
+                        ],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {},
+                        "template_id": 10,
+                        "template_ent_ids": {
+                            "i1-root": "t-root",
+                            "i1-a": "t-a",
+                            "i1-b": "t-b"
+                        }
+                    },
+                    "i1-a": {
+                        "name": "A",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i1-a",
+                        "parent": "i1-root",
+                        "children": [],
+                        "position": [
+                            1,
+                            2,
+                            3
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {
+                            "light": {
+                                "enabled": true,
+                                "type": "directional",
+                                "color": [
+                                    1,
+                                    1,
+                                    1
+                                ],
+                                "intensity": 1
+                            },
+                            "script": {
+                                "enabled": true,
+                                "order": [
+                                    "mover"
+                                ],
+                                "scripts": {
+                                    "mover": {
+                                        "enabled": true,
+                                        "attributes": {
+                                            "speed": 1,
+                                            "target": "i1-b"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "i1-b": {
+                        "name": "B2",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i1-b",
+                        "parent": "i1-root",
+                        "children": [],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {
+                            "render": {
+                                "enabled": true,
+                                "type": "box",
+                                "materialAssets": [
+                                    null
+                                ],
+                                "rootBone": "i1-a"
+                            }
+                        }
+                    },
+                    "i2-root": {
+                        "name": "Lamp",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i2-root",
+                        "parent": "s1-root",
+                        "children": [
+                            "i2-a",
+                            "i2-b"
+                        ],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {},
+                        "template_id": 10,
+                        "template_ent_ids": {
+                            "i2-root": "t-root",
+                            "i2-a": "t-a",
+                            "i2-b": "t-b"
+                        }
+                    },
+                    "i2-a": {
+                        "name": "A",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i2-a",
+                        "parent": "i2-root",
+                        "children": [],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {
+                            "light": {
+                                "enabled": true,
+                                "type": "directional",
+                                "color": [
+                                    1,
+                                    1,
+                                    1
+                                ],
+                                "intensity": 1
+                            },
+                            "script": {
+                                "enabled": true,
+                                "order": [
+                                    "mover"
+                                ],
+                                "scripts": {
+                                    "mover": {
+                                        "enabled": true,
+                                        "attributes": {
+                                            "speed": 1,
+                                            "target": "i2-b"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "i2-b": {
+                        "name": "B",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i2-b",
+                        "parent": "i2-root",
+                        "children": [],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {
+                            "render": {
+                                "enabled": true,
+                                "type": "box",
+                                "materialAssets": [
+                                    null
+                                ],
+                                "rootBone": "i2-a"
+                            }
+                        }
+                    }
+                }
+            },
+            "2": {
+                "name": "Scene 2",
+                "item_id": "2",
+                "branch_id": "branch-1",
+                "entities": {
+                    "s2-root": {
+                        "name": "Root",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "s2-root",
+                        "parent": null,
+                        "children": [
+                            "i3-root"
+                        ],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {}
+                    },
+                    "i3-root": {
+                        "name": "Lamp",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i3-root",
+                        "parent": "s2-root",
+                        "children": [
+                            "i3-a",
+                            "i3-b"
+                        ],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {},
+                        "template_id": 10,
+                        "template_ent_ids": {
+                            "i3-root": "t-root",
+                            "i3-a": "t-a",
+                            "i3-b": "t-b"
+                        }
+                    },
+                    "i3-a": {
+                        "name": "A",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i3-a",
+                        "parent": "i3-root",
+                        "children": [],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {
+                            "light": {
+                                "enabled": true,
+                                "type": "directional",
+                                "color": [
+                                    1,
+                                    1,
+                                    1
+                                ],
+                                "intensity": 1
+                            },
+                            "script": {
+                                "enabled": true,
+                                "order": [
+                                    "mover"
+                                ],
+                                "scripts": {
+                                    "mover": {
+                                        "enabled": true,
+                                        "attributes": {
+                                            "speed": 1,
+                                            "target": "i3-b"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "i3-b": {
+                        "name": "B",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i3-b",
+                        "parent": "i3-root",
+                        "children": [],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {
+                            "render": {
+                                "enabled": true,
+                                "type": "box",
+                                "materialAssets": [
+                                    null
+                                ],
+                                "rootBone": "i3-a"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "assets": {
+            "10": {
+                "name": "Lamp",
+                "type": "template",
+                "item_id": "10",
+                "branch_id": "branch-1",
+                "data": {
+                    "entities": {
+                        "t-root": {
+                            "name": "Lamp",
+                            "tags": [],
+                            "enabled": true,
+                            "resource_id": "t-root",
+                            "parent": null,
+                            "children": [
+                                "t-a",
+                                "t-b"
+                            ],
+                            "position": [
+                                0,
+                                0,
+                                0
+                            ],
+                            "rotation": [
+                                0,
+                                0,
+                                0
+                            ],
+                            "scale": [
+                                1,
+                                1,
+                                1
+                            ],
+                            "components": {}
+                        },
+                        "t-a": {
+                            "name": "A",
+                            "tags": [],
+                            "enabled": true,
+                            "resource_id": "t-a",
+                            "parent": "t-root",
+                            "children": [],
+                            "position": [
+                                0,
+                                0,
+                                0
+                            ],
+                            "rotation": [
+                                0,
+                                0,
+                                0
+                            ],
+                            "scale": [
+                                1,
+                                1,
+                                1
+                            ],
+                            "components": {
+                                "light": {
+                                    "enabled": true,
+                                    "type": "directional",
+                                    "color": [
+                                        1,
+                                        1,
+                                        1
+                                    ],
+                                    "intensity": 1
+                                },
+                                "script": {
+                                    "enabled": true,
+                                    "order": [
+                                        "mover"
+                                    ],
+                                    "scripts": {
+                                        "mover": {
+                                            "enabled": true,
+                                            "attributes": {
+                                                "speed": 1,
+                                                "target": "t-b"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "t-b": {
+                            "name": "B",
+                            "tags": [],
+                            "enabled": true,
+                            "resource_id": "t-b",
+                            "parent": "t-root",
+                            "children": [],
+                            "position": [
+                                0,
+                                0,
+                                0
+                            ],
+                            "rotation": [
+                                0,
+                                0,
+                                0
+                            ],
+                            "scale": [
+                                1,
+                                1,
+                                1
+                            ],
+                            "components": {
+                                "render": {
+                                    "enabled": true,
+                                    "type": "box",
+                                    "materialAssets": [
+                                        null
+                                    ],
+                                    "rootBone": "t-a"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "20": {
+                "name": "mover.js",
+                "type": "script",
+                "item_id": "20",
+                "branch_id": "branch-1",
+                "data": {
+                    "scripts": {
+                        "mover": {
+                            "attributes": {
+                                "speed": {
+                                    "type": "number"
+                                },
+                                "target": {
+                                    "type": "entity"
+                                }
+                            }
+                        },
+                        "extra": {
+                            "attributes": {
+                                "flag": {
+                                    "type": "boolean"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "message": [
+        "template-apply-override",
+        {
+            "jobId": "job-1",
+            "entityId": "i1-root",
+            "templateId": 10,
+            "templateItemId": 10,
+            "branchId": "branch-1",
+            "resourceId": "i1-a",
+            "overrides": [
+                {
+                    "path": "position"
+                }
+            ],
+            "path": "position"
+        }
+    ],
+    "uuids": 71,
+    "submits": [
+        {
+            "collection": "scenes",
+            "id": "1",
+            "ops": [
+                {
+                    "p": [
+                        "entities",
+                        "i2-a",
+                        "position"
+                    ],
+                    "oi": [
+                        1,
+                        2,
+                        3
+                    ],
+                    "od": [
+                        0,
+                        0,
+                        0
+                    ]
+                }
+            ]
+        },
+        {
+            "collection": "scenes",
+            "id": "2",
+            "ops": [
+                {
+                    "p": [
+                        "entities",
+                        "i3-a",
+                        "position"
+                    ],
+                    "oi": [
+                        1,
+                        2,
+                        3
+                    ],
+                    "od": [
+                        0,
+                        0,
+                        0
+                    ]
+                }
+            ]
+        },
+        {
+            "collection": "assets",
+            "id": "10",
+            "ops": [
+                {
+                    "p": [
+                        "data",
+                        "entities",
+                        "t-a",
+                        "position"
+                    ],
+                    "oi": [
+                        1,
+                        2,
+                        3
+                    ],
+                    "od": [
+                        0,
+                        0,
+                        0
+                    ]
+                }
+            ]
+        }
+    ],
+    "expected": {
+        "scenes": {
+            "1": {
+                "name": "Scene 1",
+                "item_id": "1",
+                "branch_id": "branch-1",
+                "entities": {
+                    "s1-root": {
+                        "name": "Root",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "s1-root",
+                        "parent": null,
+                        "children": [
+                            "i1-root",
+                            "i2-root"
+                        ],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {}
+                    },
+                    "i1-root": {
+                        "name": "Lamp",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i1-root",
+                        "parent": "s1-root",
+                        "children": [
+                            "i1-a",
+                            "i1-b"
+                        ],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {},
+                        "template_id": 10,
+                        "template_ent_ids": {
+                            "i1-root": "t-root",
+                            "i1-a": "t-a",
+                            "i1-b": "t-b"
+                        }
+                    },
+                    "i1-a": {
+                        "name": "A",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i1-a",
+                        "parent": "i1-root",
+                        "children": [],
+                        "position": [
+                            1,
+                            2,
+                            3
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {
+                            "light": {
+                                "enabled": true,
+                                "type": "directional",
+                                "color": [
+                                    1,
+                                    1,
+                                    1
+                                ],
+                                "intensity": 1
+                            },
+                            "script": {
+                                "enabled": true,
+                                "order": [
+                                    "mover"
+                                ],
+                                "scripts": {
+                                    "mover": {
+                                        "enabled": true,
+                                        "attributes": {
+                                            "speed": 1,
+                                            "target": "i1-b"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "i1-b": {
+                        "name": "B2",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i1-b",
+                        "parent": "i1-root",
+                        "children": [],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {
+                            "render": {
+                                "enabled": true,
+                                "type": "box",
+                                "materialAssets": [
+                                    null
+                                ],
+                                "rootBone": "i1-a"
+                            }
+                        }
+                    },
+                    "i2-root": {
+                        "name": "Lamp",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i2-root",
+                        "parent": "s1-root",
+                        "children": [
+                            "i2-a",
+                            "i2-b"
+                        ],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {},
+                        "template_id": 10,
+                        "template_ent_ids": {
+                            "i2-root": "t-root",
+                            "i2-a": "t-a",
+                            "i2-b": "t-b"
+                        }
+                    },
+                    "i2-a": {
+                        "name": "A",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i2-a",
+                        "parent": "i2-root",
+                        "children": [],
+                        "position": [
+                            1,
+                            2,
+                            3
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {
+                            "light": {
+                                "enabled": true,
+                                "type": "directional",
+                                "color": [
+                                    1,
+                                    1,
+                                    1
+                                ],
+                                "intensity": 1
+                            },
+                            "script": {
+                                "enabled": true,
+                                "order": [
+                                    "mover"
+                                ],
+                                "scripts": {
+                                    "mover": {
+                                        "enabled": true,
+                                        "attributes": {
+                                            "speed": 1,
+                                            "target": "i2-b"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "i2-b": {
+                        "name": "B",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i2-b",
+                        "parent": "i2-root",
+                        "children": [],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {
+                            "render": {
+                                "enabled": true,
+                                "type": "box",
+                                "materialAssets": [
+                                    null
+                                ],
+                                "rootBone": "i2-a"
+                            }
+                        }
+                    }
+                }
+            },
+            "2": {
+                "name": "Scene 2",
+                "item_id": "2",
+                "branch_id": "branch-1",
+                "entities": {
+                    "s2-root": {
+                        "name": "Root",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "s2-root",
+                        "parent": null,
+                        "children": [
+                            "i3-root"
+                        ],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {}
+                    },
+                    "i3-root": {
+                        "name": "Lamp",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i3-root",
+                        "parent": "s2-root",
+                        "children": [
+                            "i3-a",
+                            "i3-b"
+                        ],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {},
+                        "template_id": 10,
+                        "template_ent_ids": {
+                            "i3-root": "t-root",
+                            "i3-a": "t-a",
+                            "i3-b": "t-b"
+                        }
+                    },
+                    "i3-a": {
+                        "name": "A",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i3-a",
+                        "parent": "i3-root",
+                        "children": [],
+                        "position": [
+                            1,
+                            2,
+                            3
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {
+                            "light": {
+                                "enabled": true,
+                                "type": "directional",
+                                "color": [
+                                    1,
+                                    1,
+                                    1
+                                ],
+                                "intensity": 1
+                            },
+                            "script": {
+                                "enabled": true,
+                                "order": [
+                                    "mover"
+                                ],
+                                "scripts": {
+                                    "mover": {
+                                        "enabled": true,
+                                        "attributes": {
+                                            "speed": 1,
+                                            "target": "i3-b"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "i3-b": {
+                        "name": "B",
+                        "tags": [],
+                        "enabled": true,
+                        "resource_id": "i3-b",
+                        "parent": "i3-root",
+                        "children": [],
+                        "position": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "rotation": [
+                            0,
+                            0,
+                            0
+                        ],
+                        "scale": [
+                            1,
+                            1,
+                            1
+                        ],
+                        "components": {
+                            "render": {
+                                "enabled": true,
+                                "type": "box",
+                                "materialAssets": [
+                                    null
+                                ],
+                                "rootBone": "i3-a"
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "assets": {
+            "10": {
+                "name": "Lamp",
+                "type": "template",
+                "item_id": "10",
+                "branch_id": "branch-1",
+                "data": {
+                    "entities": {
+                        "t-root": {
+                            "name": "Lamp",
+                            "tags": [],
+                            "enabled": true,
+                            "resource_id": "t-root",
+                            "parent": null,
+                            "children": [
+                                "t-a",
+                                "t-b"
+                            ],
+                            "position": [
+                                0,
+                                0,
+                                0
+                            ],
+                            "rotation": [
+                                0,
+                                0,
+                                0
+                            ],
+                            "scale": [
+                                1,
+                                1,
+                                1
+                            ],
+                            "components": {}
+                        },
+                        "t-a": {
+                            "name": "A",
+                            "tags": [],
+                            "enabled": true,
+                            "resource_id": "t-a",
+                            "parent": "t-root",
+                            "children": [],
+                            "position": [
+                                1,
+                                2,
+                                3
+                            ],
+                            "rotation": [
+                                0,
+                                0,
+                                0
+                            ],
+                            "scale": [
+                                1,
+                                1,
+                                1
+                            ],
+                            "components": {
+                                "light": {
+                                    "enabled": true,
+                                    "type": "directional",
+                                    "color": [
+                                        1,
+                                        1,
+                                        1
+                                    ],
+                                    "intensity": 1
+                                },
+                                "script": {
+                                    "enabled": true,
+                                    "order": [
+                                        "mover"
+                                    ],
+                                    "scripts": {
+                                        "mover": {
+                                            "enabled": true,
+                                            "attributes": {
+                                                "speed": 1,
+                                                "target": "t-b"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "t-b": {
+                            "name": "B",
+                            "tags": [],
+                            "enabled": true,
+                            "resource_id": "t-b",
+                            "parent": "t-root",
+                            "children": [],
+                            "position": [
+                                0,
+                                0,
+                                0
+                            ],
+                            "rotation": [
+                                0,
+                                0,
+                                0
+                            ],
+                            "scale": [
+                                1,
+                                1,
+                                1
+                            ],
+                            "components": {
+                                "render": {
+                                    "enabled": true,
+                                    "type": "box",
+                                    "materialAssets": [
+                                        null
+                                    ],
+                                    "rootBone": "t-a"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "20": {
+                "name": "mover.js",
+                "type": "script",
+                "item_id": "20",
+                "branch_id": "branch-1",
+                "data": {
+                    "scripts": {
+                        "mover": {
+                            "attributes": {
+                                "speed": {
+                                    "type": "number"
+                                },
+                                "target": {
+                                    "type": "entity"
+                                }
+                            }
+                        },
+                        "extra": {
+                            "attributes": {
+                                "flag": {
+                                    "type": "boolean"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    },
+    "messages": [
+        {
+            "name": "template.apply",
+            "data": {
+                "status": "success",
+                "msgName": "template.apply",
+                "template_id": 10,
+                "branch_id": "branch-1",
+                "project_id": 7,
+                "task_type": "propagate_single",
+                "entity_id": "i1-root",
+                "resource_id": "i1-a",
+                "overrides": [
+                    {
+                        "path": "position"
+                    }
+                ],
+                "job_id": "job-1",
+                "path": "position",
+                "single_apply": {
+                    "override_path": "position",
+                    "src_resource_id": "i1-a"
+                }
+            }
+        }
+    ],
+    "error": null
+}

@@ -4,13 +4,14 @@ import { BRANCH_ID, PROJECT_ID, PROJECT_SETTINGS_ID, PROJECT_USER_SETTINGS_ID, U
 import { runFact } from './fact';
 import { node } from './scene-data';
 import { sceneIds } from './scenes';
+import { initTemplateJobs, templateUpdate } from './template-jobs';
 import type { RestReply } from './worker-client';
 
 // item id, sharedb doc id and unique id are all the same number here; starts above the seeded ids
 const FIRST_ID = 100;
 
 // extensions the backend treats as already-converted, i.e. not a source asset. mirrors
-// `TARGET_EXTENSIONS` in the monorepo's shared libs
+// `TARGET_EXTENSIONS` in hosted's shared libs
 const TARGET_EXTENSIONS = new Set([
     '.jpg',
     '.jpeg',
@@ -51,8 +52,8 @@ const MIME: Record<string, string> = {
 
 const SCRIPT_DATA = { order: 100, scripts: {}, lastParsedHash: '0' };
 
-// the type an uploaded file gets from its extension, mirroring `TYPE_TO_EXT` in the monorepo's
-// shared libs
+// the type an uploaded file gets from its extension, mirroring `TYPE_TO_EXT` in hosted's shared
+// libs
 const EXT_TYPE: Record<string, string> = Object.fromEntries(
     Object.entries({
         script: ['.mjs', '.js'],
@@ -112,12 +113,12 @@ const FONT_CHARS = String.fromCharCode(...Array.from({ length: 0x7f - 0x20 }, (_
 const TEMPLATE_FIELDS = ['template_id', 'template_ent_ids'];
 
 // the asset types the code editor opens, each backed by a `documents` doc holding its file as text.
-// mirrors the collab server's `documents.ts`
+// mirrors hosted's realtime server
 const TEXT_TYPES = new Set(['css', 'html', 'json', 'script', 'shader', 'text']);
 
 // the js type a declared attribute default must have to be usable, and the value used when it
-// hasn't one. both mirror `ATTR_DECL_TO_JS_TYPE` / `ATTR_TYPE_TO_DEFAULT` in the monorepo's
-// `script-attrs/script-attr-utils.js`, including the types missing from either map
+// hasn't one. both mirror `ATTR_DECL_TO_JS_TYPE` / `ATTR_TYPE_TO_DEFAULT` in hosted's script
+// attribute utils, including the types missing from either map
 const ATTR_JS_TYPE: Record<string, string> = {
     boolean: 'boolean',
     number: 'number',
@@ -390,7 +391,7 @@ const orderRemove = (ids: Set<number>) =>
     });
 
 /**
- * Keeps a script in the loading order while it is preloaded, as the collab server does when a page
+ * Keeps a script in the loading order while it is preloaded, as hosted's realtime server does when a page
  * toggles `preload`.
  *
  * @param id - The asset id.
@@ -408,7 +409,7 @@ const watchPreload = (id: number, doc: Entry['doc']) => {
     });
 };
 
-// the collab server stores documents with LF line endings
+// hosted's realtime server stores documents with LF line endings
 const textOf = (part?: Part) => (part ? new TextDecoder().decode(part.bytes) : '').replace(/\r\n?/g, '\n');
 
 // a document's latest snapshot, since pages submit ops on their own connections
@@ -429,6 +430,13 @@ const fetchDocument = async (id: number) => {
 export const initAssets = (connection: Conn, send: typeof broadcast) => {
     conn = connection;
     broadcast = send;
+    initTemplateJobs(connection, send, {
+        schema,
+        projectId: PROJECT_ID,
+        branchId: BRANCH_ID,
+        assets: () => [...assets].map(([id, { doc }]) => [id, doc.data]),
+        sceneIds
+    });
 };
 
 /**
@@ -1062,7 +1070,7 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
                 data: { entities }
             });
         } else {
-            await submit(tpl, [{ p: ['data'], oi: { entities }, od: assets.get(tpl).doc.data.data }]);
+            await templateUpdate(tpl, { entities });
         }
     }
 
@@ -1660,7 +1668,7 @@ export const assetFileByPath = (path: string): RestReply => {
 
 /**
  * Creates a text asset's `documents` doc from its file the first time a page fetches or subscribes
- * to it, as the collab server's `documents.getOrLoad` does. Other ids are left alone.
+ * to it, as hosted's realtime server does. Other ids are left alone.
  *
  * @param id - The asset id, which is also the document id.
  * @returns Settles once the document exists.
@@ -2179,7 +2187,7 @@ export const entityScriptDefaults = async (sceneId: string, name: string, entIds
  * @param to - The target folder id, or null for the root.
  */
 export const assetMove = async (ids: number[], to: number | null) => {
-    // the checks and messages of the hosted `asset-move` job, which the collab server only logs
+    // the checks and messages of the hosted `asset-move` job, which hosted's realtime server only logs
     if (to !== null && assets.get(to)?.doc.data.type !== 'folder') {
         throw new Error('not found: parent');
     }

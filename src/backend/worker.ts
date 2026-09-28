@@ -53,6 +53,8 @@ import {
     userDataLoad
 } from './scenes';
 import { createSeed, createSeedAssets, createSeedScenes } from './seed';
+import type { TemplateApplyData } from './template-jobs';
+import { templateApply } from './template-jobs';
 
 type Reply = { status: number; body: unknown; type?: string; disposition?: string };
 
@@ -73,8 +75,6 @@ const SETTINGS_DOC_FIELDS = ['name', 'project', 'item_id', 'branch_id', 'checkpo
 
 // the messenger message each hosted job finishes with, which its caller waits on
 const JOB_REPLIES: Record<string, string> = {
-    'template-apply': 'template.apply',
-    'template-apply-override': 'template.apply',
     'entities-copy': 'entity.copy',
     'entities-duplicate': 'entity.copy',
     'entities-delete': 'entity.delete'
@@ -307,7 +307,7 @@ ShareDB.types.register(text);
 const backend = new ShareDB({ db: new ShareDB.MemoryDB() });
 
 // a text asset's document and a scene's user data only exist once a page asks for them, and a
-// scene that does not exist fails to load, as on the collab server
+// scene that does not exist fails to load, as on hosted's realtime server
 backend.use('receive', (ctx, next) => {
     const { a, c, d } = ctx.data;
     if (a !== 's' && a !== 'f') {
@@ -409,7 +409,7 @@ const messenger = (port: MessagePort, msg: string) => {
 
 /**
  * Applies the `fs` realtime message the asset panel sends for drag-moves and deletes. The hosted
- * collab server turns these into pipeline jobs; here they are the same document ops the REST
+ * realtime server turns these into pipeline jobs; here they are the same document ops the REST
  * routes submit.
  *
  * @param body - The message payload, i.e. everything after the `fs` prefix.
@@ -465,6 +465,11 @@ const pipeline = async (body: string) => {
                 ? { status: 'error', message: err, multTaskResults: [] }
                 : { status: 'success', multTaskResults: roots.map((newRootId) => ({ status: 'success', newRootId })) })
         });
+        return;
+    }
+
+    if (name === 'template-apply' || name === 'template-apply-override') {
+        await templateApply(name, data as unknown as TemplateApplyData);
         return;
     }
 
@@ -579,7 +584,7 @@ const attach = (port: MessagePort) => {
             return;
         }
 
-        // answered to the saving page only, as the collab server does
+        // answered to the saving page only, as hosted's realtime server does
         if (msg.startsWith('doc:save:')) {
             const id = parseInt(msg.slice('doc:save:'.length), 10);
             documentSave(id).then(

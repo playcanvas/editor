@@ -152,7 +152,7 @@ export const duplicateEntities = (entities: Entities, schema: Schema, newId: () 
 };
 
 /**
- * The camera state the collab server stores the first time a user opens a scene.
+ * The camera state hosted's realtime server stores the first time a user opens a scene.
  *
  * @param schema - The editor schema.
  * @param scene - The scene id.

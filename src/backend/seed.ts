@@ -50,7 +50,7 @@ export const createSeedScenes = (schema: Schema) =>
 
 /**
  * The project and user settings documents the editor expects to already exist: the project
- * settings from the seeded project, then the settings the collab server creates from schema
+ * settings from the seeded project, then the settings hosted's realtime server creates from schema
  * defaults on a user's first load.
  *
  * @param schema - The editor schema.

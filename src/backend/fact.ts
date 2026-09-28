@@ -24,8 +24,8 @@ let loaded: Promise<[CreateFact, ArrayBuffer]>;
 
 /**
  * Runs FACT, the hosted `scene-meta` job's model converter, built to wasm with its glb/gltf reader and
- * the ufbx reader for fbx and obj in place of the fbx sdk (`pipeline/fact/build-wasm.sh` in the
- * monorepo). Each run gets a fresh instance, since fact
+ * the ufbx reader for fbx and obj in place of the fbx sdk (hosted's wasm build of it). Each run
+ * gets a fresh instance, since fact
  * leaks per scene.
  *
  * @param filename - The source file's name, which fact picks its reader by.
