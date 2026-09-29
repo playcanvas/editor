@@ -2,7 +2,8 @@ import { runBasisu } from './basisu';
 import { decodeExr } from './exr';
 import { runFact } from './fact';
 import { decodeHdr } from './hdr';
-import { rgbmPng, tonemap } from './rgbm';
+import { rgbmPng } from './rgbm';
+import { renderThumbnails } from './thumbnails';
 import { decodeTif } from './tif';
 
 /**
@@ -17,7 +18,7 @@ export const JOBS = {
     hdr: decodeHdr,
     exr: decodeExr,
     rgbm: rgbmPng,
-    tonemap
+    thumbnails: renderThumbnails
 };
 
 type Jobs = typeof JOBS;

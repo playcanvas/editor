@@ -114,9 +114,6 @@ const COMPRESS_FORMATS = ['dxt', 'pvr', 'etc1', 'etc2', 'basis'];
 // the largest side the hosted `texture-compress` job accepts
 const MAX_COMPRESS_SIZE = 4096;
 
-// the thumbnail sizes the hosted `texture-thumbnails` job renders, named as the editor requests them
-const THUMB_SIZES = { xlarge: 512, large: 256, medium: 128, small: 64 };
-
 // printable ascii, the characters a font gets when the upload names none
 const FONT_CHARS = String.fromCharCode(...Array.from({ length: 0x7f - 0x20 }, (_, i) => 0x20 + i));
 
@@ -301,50 +298,10 @@ const digest = async (bytes: ArrayBuffer) => {
  * @returns The jpeg bytes by size name, or undefined for a type the job skips or a file the
  * browser can't decode.
  */
-const thumbnails = async (data: Record<string, unknown>, stored?: Part, float?: FloatImage) => {
-    if ((data.type !== 'texture' && data.type !== 'textureatlas') || data.source || !stored) {
-        return undefined;
-    }
-
-    let bmp: ImageBitmap | OffscreenCanvas;
-    if (float) {
-        const { width, height } = float;
-        const img = new ImageData(await job('tonemap', float), width, height);
-        bmp = new OffscreenCanvas(width, height);
-        bmp.getContext('2d').putImageData(img, 0, 0);
-    } else {
-        bmp = await createImageBitmap(new Blob([stored.bytes], { type: stored.type })).catch(() => undefined);
-        if (!bmp) {
-            return undefined;
-        }
-    }
-
-    const out: Record<string, ArrayBuffer> = {};
-    for (const [name, size] of Object.entries(THUMB_SIZES)) {
-        const canvas = new OffscreenCanvas(size, size);
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(bmp, 0, 0, size, size);
-
-        if (!float && (data.data as { rgbm?: boolean } | null)?.rgbm) {
-            const img = ctx.getImageData(0, 0, size, size);
-            const px = img.data;
-            for (let i = 0; i < px.length; i += 4) {
-                const a = px[i + 3] / 255;
-                for (let c = i; c < i + 3; c++) {
-                    px[c] = Math.min(1, Math.pow(Math.pow((px[c] / 255) * 8 * a, 2), 1 / 2.2)) * 255;
-                }
-                px[i + 3] = 255;
-            }
-            ctx.putImageData(img, 0, 0);
-        }
-
-        out[name] = await (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.75 })).arrayBuffer();
-    }
-    if (bmp instanceof ImageBitmap) {
-        bmp.close();
-    }
-    return out;
-};
+const thumbnails = async (data: Record<string, unknown>, stored?: Part, float?: FloatImage) =>
+    (data.type !== 'texture' && data.type !== 'textureatlas') || data.source || !stored
+        ? undefined
+        : job('thumbnails', stored, !!(data.data as { rgbm?: boolean } | null)?.rgbm, float);
 
 const wait = (fn: (cb: (err: unknown) => void) => void) =>
     new Promise<void>((resolve, reject) => {
