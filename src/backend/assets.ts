@@ -5,6 +5,7 @@ import { variantOpt } from './basisu';
 import { BRANCH_ID, PROJECT_ID, PROJECT_SETTINGS_ID, PROJECT_USER_SETTINGS_ID, USER_ID, schema } from './config-base';
 import type { FloatImage } from './hdr';
 import { job } from './jobs';
+import { mapLimit } from './map-limit';
 import { node } from './scene-data';
 import { sceneIds } from './scenes';
 import { peek, submitAt } from './store';
@@ -113,6 +114,9 @@ const COMPRESS_FORMATS = ['dxt', 'pvr', 'etc1', 'etc2', 'basis'];
 
 // the largest side the hosted `texture-compress` job accepts
 const MAX_COMPRESS_SIZE = 4096;
+
+// texture meta reads in flight at once during a model import, each a blob and an image decode
+const META_CONCURRENCY = 16;
 
 // printable ascii, the characters a font gets when the upload names none
 const FONT_CHARS = String.fromCharCode(...Array.from({ length: 0x7f - 0x20 }, (_, i) => 0x20 + i));
@@ -944,12 +948,10 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
     const base = filename.slice(0, filename.length - ext.length);
 
     // the source's meta, as `scene-meta` records it
-    const textures = await Promise.all(
-        materialInfo.textures.map(async ({ uri, srgb }) => {
-            const bytes = files.get(`${fbm}/${uri}`);
-            return { name: uri, meta: bytes && (await textureMeta(uri, bytes).catch(() => null)), data: { srgb } };
-        })
-    );
+    const textures = await mapLimit(materialInfo.textures, META_CONCURRENCY, async ({ uri, srgb }) => {
+        const bytes = files.get(`${fbm}/${uri}`);
+        return { name: uri, meta: bytes && (await textureMeta(uri, bytes).catch(() => null)), data: { srgb } };
+    });
     const animFiles = tagged('animation');
     const meta = {
         model: { file: tagged('model')[0], name: `${base}.glb` },
