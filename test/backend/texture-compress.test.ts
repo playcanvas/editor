@@ -29,7 +29,8 @@ export const load = (url, ctx, next) => {
 };
 `;
 
-// a basisu that writes the 's', 'B' magic then the input's first bytes, and records its arguments
+// a basisu that writes the 's', 'B' magic then the input's first bytes, records its arguments and
+// calls the test's hook mid-run
 const FAKE_BASISU = `
 export default async () => {
     const files = {};
@@ -43,6 +44,7 @@ export default async () => {
         },
         callMain: (args) => {
             globalThis.basisuArgs = args;
+            globalThis.basisuHook?.();
             files[args[3]] = new Uint8Array([0x73, 0x42, ...files[args[1]].slice(0, 4)]);
             return 0;
         }
@@ -190,6 +192,18 @@ describe('basisu', () => {
             await a.assetUpdate(ID, { file: { filename: 'x.png', type: 'image/png', bytes }, noConvert: 'true' });
             expect(data().file.variants).to.deep.equal({});
             expect(a.assetFile(ID, 'wall.basis').body).to.equal(bytes);
+        });
+
+        it('drops a variant of the file replaced while it compressed', async () => {
+            const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 7, 7, 7, 7]).buffer;
+            let replaced: Promise<unknown>;
+            g.basisuHook = () => {
+                replaced = a.assetUpdate(ID, { file: { filename: 'x.png', type: 'image/png', bytes }, noConvert: 'true' });
+            };
+            await compress();
+            await replaced;
+            delete g.basisuHook;
+            expect(data().file.variants).to.deep.equal({});
         });
 
         it('ends a legacy format like a failed hosted job: task cleared, no variant', async () => {

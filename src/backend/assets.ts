@@ -1807,7 +1807,8 @@ const compressBasis = async (id: number, opts: CompressData['options']) => {
         await submit(id, [{ p: ['file', 'variants'], oi: {} }]);
     }
 
-    let png = new Uint8Array(src.part.bytes);
+    const bytes = src.part.bytes;
+    let png = new Uint8Array(bytes);
     const ext = extension(src.part.filename);
     if (ext !== '.png' || !opts.noFlip) {
         const bmp = await createImageBitmap(ext === '.tga' ? decodeTga(png).image : new Blob([png]), {
@@ -1826,6 +1827,11 @@ const compressBasis = async (id: number, opts: CompressData['options']) => {
     const entry = assets.get(id);
     if (!entry || entry.doc.data.name !== name) {
         throw new Error(`asset ${id} deleted or renamed before finishing compression`);
+    }
+
+    // a replaced file's own compress writes its variant
+    if (src.part?.bytes !== bytes) {
+        return;
     }
 
     const own = entry.doc.data.file.filename as string;
