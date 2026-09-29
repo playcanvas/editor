@@ -15,8 +15,20 @@ const applyInPlace = json0.apply;
 const shallow = (o: Record<string, unknown>) => {
     const out: Record<string, unknown> = {};
     const keys = Object.keys(o);
+
+    // assigning `__proto__` sets the prototype, so an own key of that name is defined in its place
+    const define = Object.hasOwn(o, '__proto__');
     for (let i = 0; i < keys.length; i++) {
-        out[keys[i]] = o[keys[i]];
+        if (define && keys[i] === '__proto__') {
+            Object.defineProperty(out, keys[i], {
+                value: o[keys[i]],
+                enumerable: true,
+                writable: true,
+                configurable: true
+            });
+        } else {
+            out[keys[i]] = o[keys[i]];
+        }
     }
     return out;
 };
@@ -95,7 +107,12 @@ export class CowMemoryDB extends ShareDB.MemoryDB {
             delete docs[id];
             return;
         }
-        docs[id] = { v: snapshot.v, type: snapshot.type, data: snapshot.data, m: snapshot.m ? { ...snapshot.m } : null };
+        docs[id] = {
+            v: snapshot.v,
+            type: snapshot.type,
+            data: snapshot.data,
+            m: snapshot.m ? { ...snapshot.m } : null
+        };
     }
 
     /**

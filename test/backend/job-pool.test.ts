@@ -15,6 +15,23 @@ const worker = (ms: number) => {
 };
 
 describe('local backend job pool', () => {
+    it('closes a replaced port once the jobs sent to it have settled', async () => {
+        const pool = createPool();
+        const { port1, port2 } = new MessageChannel();
+        let reply: () => void;
+        port2.onmessage = ({ data: { id } }) => (reply = () => port2.postMessage({ id, result: 1 }));
+        const closed = new Promise((r) => (port2 as unknown as { once: (e: string, f: () => void) => void }).once('close', () => r('closed')));
+        pool.add(port1, 0);
+        const inFlight = pool.run('x', [1]);
+        const fresh = worker(1);
+        pool.add(fresh.port, 0);
+        await new Promise((r) => setTimeout(r, 10));
+        reply();
+        expect(await inFlight).to.equal(1);
+        expect(await Promise.race([closed, new Promise((r) => setTimeout(() => r('open'), 200))])).to.equal('closed');
+        fresh.close();
+    });
+
     it('runs inline when no worker is connected', () => {
         expect(createPool().run('x', [1])).to.equal(null);
     });
@@ -43,15 +60,21 @@ describe('local backend job pool', () => {
         a.close();
     });
 
-    it('keeps the first port for an index and works with only some indexes connected', async () => {
+    it('sends new jobs to the latest port for an index and still settles jobs sent to the earlier one', async () => {
         const pool = createPool();
-        const a = worker(5);
-        const dup = worker(5);
-        pool.add(a.port, 2);
-        pool.add(dup.port, 2);
+        const old = worker(20);
+        const fresh = worker(5);
+        pool.add(old.port, 2);
+        const inFlight = pool.run('x', [1]);
+
+        // a later page brings a port for the same index, e.g. after the first job worker died
+        pool.add(fresh.port, 2);
         expect(await pool.run('x', [7])).to.equal(14);
-        expect(dup.seen.length).to.equal(0);
-        a.close();
-        dup.close();
+        expect(await inFlight).to.equal(2);
+        expect(old.seen.length).to.equal(1);
+        expect(fresh.seen.length).to.equal(1);
+        old.close();
+        fresh.close();
     });
+
 });

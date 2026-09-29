@@ -216,6 +216,14 @@ describe('local backend memory db', () => {
         expect(ms).to.be.below(1000);
     });
 
+    it('keeps an own __proto__ key when an edit copies its object', () => {
+        const doc = JSON.parse('{"attrs":{"__proto__":{"type":"number"},"speed":1}}');
+        const out = (ShareDB.types.defaultType as unknown as { apply: (d: unknown, o: unknown) => any }).apply(doc, [
+            { p: ['attrs', 'speed'], od: 1, oi: 2 }
+        ]);
+        expect(JSON.stringify(out)).to.equal('{"attrs":{"__proto__":{"type":"number"},"speed":2}}');
+    });
+
     it('keeps text documents working', async () => {
         ShareDB.types.register(text);
         const backend = new ShareDB({ db: new CowMemoryDB() });

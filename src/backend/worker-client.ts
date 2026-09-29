@@ -7,8 +7,8 @@ const WORKER_NAME = 'local-backend';
 const JOBS_URL = '/js/backend/jobs.js';
 const JOBS_NAME = 'local-backend-jobs';
 
-// job workers per machine: half the cores, 1 to 4, the same on every page so they share the pool
-const POOL = Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
+// job workers, a constant so every page names the same pool whatever it reports for its cores
+const POOL = 4;
 
 // `body` is an ArrayBuffer for file replies, in which case `type` carries its mime type and
 // `disposition` the `Content-Disposition` of a download
