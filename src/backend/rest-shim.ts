@@ -1,4 +1,4 @@
-import { assetLoaded } from './socket';
+import { assetLoaded, controlled } from './socket';
 import type { RestReply } from './worker-client';
 import { restRequest } from './worker-client';
 
@@ -21,8 +21,9 @@ const isApi = (url: string) => {
 const path = (url: string) => (url.startsWith('/') ? url : url.slice(location.origin.length));
 
 /**
- * Routes a REST call to the local backend. A created asset is only handed back once this page has
- * loaded it, as hosted, where the reply trails the `asset.new` message.
+ * Routes a REST call to the local backend once the page's service worker can answer the native loads
+ * its reply leads to. A created asset is only handed back once this page has loaded it, as hosted,
+ * where the reply trails the `asset.new` message.
  *
  * @param method - The HTTP method.
  * @param url - The request path.
@@ -30,6 +31,7 @@ const path = (url: string) => (url.startsWith('/') ? url : url.slice(location.or
  * @returns The reply.
  */
 const request = async (method: string, url: string, body: unknown) => {
+    await controlled();
     const reply = await restRequest(method, url, body);
     if (method === 'POST' && /^\/api\/assets(\?|$)/.test(url) && reply.status === 201) {
         await assetLoaded(String((reply.body as { id: number }).id));

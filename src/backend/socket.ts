@@ -17,6 +17,9 @@ const ASSET_NEW = '{"name":"asset.new"';
 // a create reply stops waiting for its `asset.new` after this long, e.g. when a reconnect missed it
 const ASSET_WAIT = 10000;
 
+// the service worker that answers native `/api/` loads, see `vite.config.mjs` LOCAL_SW_ROUTE
+const SW_URL = '/editor/scene/js/url-map.sw.js';
+
 // open messenger sockets; without one no `asset.new` ever arrives
 let messengers = 0;
 
@@ -97,6 +100,36 @@ export const assetLoaded = async (id: string) => {
     announced.delete(id);
 };
 
+// this page's service worker control, taken once
+let sw: Promise<string | undefined> | null = null;
+
+/**
+ * Settles once the local service worker controls this page. Native `/api/` loads (thumbnails,
+ * avatars, module imports) only reach the backend through it, so nothing that can start one is
+ * answered before; on a first visit they would otherwise reach the server and 404.
+ *
+ * @returns The registration error, if the page can't have a service worker.
+ */
+export const controlled = () => {
+    sw ??= registerSW(SW_URL)
+        .then(async ({ error, swc, worker }) => {
+            if (error) {
+                return error;
+            }
+            if (!swc.controller) {
+                const claimed = new Promise<void>((resolve) =>
+                    swc.addEventListener('controllerchange', () => resolve(), { once: true })
+                );
+
+                // a hard reload leaves the page uncontrolled, and only `activate` claims on its own
+                worker.postMessage({ message: 'importmap:claim' });
+                await claimed;
+            }
+        })
+        .catch((err: unknown) => String(err));
+    return sw;
+};
+
 /**
  * A `WebSocket`-compatible socket over a MessagePort to the local backend's SharedWorker. The wire
  * protocol is the realtime server's, so the existing clients run unchanged. Each socket owns its
@@ -148,24 +181,12 @@ class LocalSocket extends EventTarget {
             track(e.data, false);
         };
 
-        // presence and chat load avatars through native img requests
-        const ready =
-            url === RELAY_URL
-                ? registerSW('/editor/scene/js/url-map.sw.js').then(({ error, swc, worker }) => {
-                      if (error) {
-                          throw new Error(error);
-                      }
-                      if (!swc.controller) {
-                          const claimed = new Promise<void>((resolve) =>
-                              swc.addEventListener('controllerchange', () => resolve(), { once: true })
-                          );
-
-                          // a hard reload leaves the page uncontrolled, and only `activate` claims on its own
-                          worker.postMessage({ message: 'importmap:claim' });
-                          return claimed;
-                      }
-                  })
-                : Promise.resolve();
+        // presence and chat load avatars through native img requests, so only the relay needs one
+        const ready = controlled().then((error) => {
+            if (error && url === RELAY_URL) {
+                throw new Error(error);
+            }
+        });
 
         // open asynchronously so the caller's listeners are attached first
         ready
