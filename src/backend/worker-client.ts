@@ -3,9 +3,12 @@
 const WORKER_URL = '/js/backend/worker.js';
 const WORKER_NAME = 'local-backend';
 
-// the job worker the backend hands its cpu-heavy steps to, since a SharedWorker can't start a worker
+// the job workers the backend hands its cpu-heavy steps to, since a SharedWorker can't start a worker
 const JOBS_URL = '/js/backend/jobs.js';
 const JOBS_NAME = 'local-backend-jobs';
+
+// job workers per machine: half the cores, 1 to 4, the same on every page so they share the pool
+const POOL = Math.max(1, Math.min(4, Math.floor((navigator.hardwareConcurrency || 2) / 2)));
 
 // `body` is an ArrayBuffer for file replies, in which case `type` carries its mime type and
 // `disposition` the `Content-Disposition` of a download
@@ -42,7 +45,11 @@ export const restRequest = (method: string, url: string, body?: unknown) => {
             pending.get(id)?.(reply);
             pending.delete(id);
         };
-        rest.postMessage({ type: 'jobs' }, [new SharedWorker(JOBS_URL, { name: JOBS_NAME }).port]);
+        for (let index = 0; index < POOL; index++) {
+            rest.postMessage({ type: 'jobs', index }, [
+                new SharedWorker(JOBS_URL, { name: `${JOBS_NAME}-${index}` }).port
+            ]);
+        }
     }
 
     const id = ++nextId;

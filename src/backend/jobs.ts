@@ -2,6 +2,7 @@ import { runBasisu } from './basisu';
 import { decodeExr } from './exr';
 import { runFact } from './fact';
 import { decodeHdr } from './hdr';
+import { createPool } from './job-pool';
 import { rgbmPng } from './rgbm';
 import { renderThumbnails } from './thumbnails';
 import { decodeTif } from './tif';
@@ -23,53 +24,25 @@ export const JOBS = {
 
 type Jobs = typeof JOBS;
 
-type Reply = { id: number; result?: unknown; error?: string };
-
-let port: MessagePort | null = null;
-
-let next = 0;
-
-const pending = new Map<number, [(result: unknown) => void, (err: Error) => void]>();
+const pool = createPool();
 
 /**
- * Sends jobs to the job worker behind a page's port. The first port is kept: every page's port
- * leads to the same job worker, which lives as long as any page does.
+ * Adds a job worker a page handed over.
  *
- * @param p - The job worker port a page handed over.
+ * @param p - Its port.
+ * @param index - Its place in the pool.
  */
-export const useJobPort = (p: MessagePort) => {
-    if (port) {
-        p.close();
-        return;
-    }
-    port = p;
-    port.onmessage = ({ data: { id, result, error } }: MessageEvent<Reply>) => {
-        const [resolve, reject] = pending.get(id);
-        pending.delete(id);
-        if (error === undefined) {
-            resolve(result);
-        } else {
-            reject(new Error(error));
-        }
-    };
-};
+export const useJobPort = (p: MessagePort, index: number) => pool.add(p, index);
 
 /**
- * Runs a heavy step on the job worker, or in place before any page has handed one over.
+ * Runs a heavy step on the least busy job worker, or in place before any page has handed one over.
  *
  * @param name - The step.
  * @param args - Its arguments, copied to the job worker.
  * @returns Its result.
  */
 export const job = <K extends keyof Jobs>(name: K, ...args: Parameters<Jobs[K]>) =>
-    new Promise<Awaited<ReturnType<Jobs[K]>>>((resolve, reject) => {
-        if (!port) {
-            Promise.resolve()
-                .then(() => (JOBS[name] as (...a: unknown[]) => unknown)(...args))
-                .then(resolve as (r: unknown) => void, reject);
-            return;
-        }
-        const id = ++next;
-        pending.set(id, [resolve as (r: unknown) => void, reject]);
-        port.postMessage({ id, name, args });
-    });
+    (pool.run(name, args) ??
+        Promise.resolve().then(() => (JOBS[name] as (...a: unknown[]) => unknown)(...args))) as Promise<
+        Awaited<ReturnType<Jobs[K]>>
+    >;

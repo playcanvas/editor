@@ -68,7 +68,7 @@ type Reply = { status: number; body: unknown; type?: string; disposition?: strin
 type RestRequest = { type: 'rest'; id: number; method: string; url: string; body?: unknown };
 
 // selects the port's protocol, or ends its connection when the page closes the socket
-type SocketTag = { type: 'messenger' } | { type: 'relay' } | { type: 'close' } | { type: 'jobs' };
+type SocketTag = { type: 'messenger' } | { type: 'relay' } | { type: 'close' } | { type: 'jobs'; index: number };
 
 const MAX_RELAY_MESSAGE = 10000;
 const ENCODER = new TextEncoder();
@@ -560,7 +560,7 @@ const attach = (port: MessagePort) => {
                 return;
             }
             if (msg.type === 'jobs') {
-                useJobPort(e.ports[0]);
+                useJobPort(e.ports[0], msg.index);
                 return;
             }
             if (msg.type === 'relay') {
