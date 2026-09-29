@@ -11,7 +11,7 @@
 
 The PlayCanvas Editor is a visual editing environment for building WebGL, WebGPU and WebXR apps. It can be accessed at https://playcanvas.com. This repository is the Editor's frontend. It also runs on its own in your browser, with no account or server.
 
-![Editor](https://raw.githubusercontent.com/playcanvas/editor/refs/heads/main/images/editor.png)
+![Editor](images/editor.png)
 
 You can see more projects built using the Editor on the [PlayCanvas website](https://playcanvas.com/explore).
 
