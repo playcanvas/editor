@@ -39,13 +39,13 @@ Open http://localhost:3487/editor/scene/1. The Editor loads a blank project that
 
 | Feature                         | Local | Hosted |
 | ------------------------------- | :---: | :----: |
-| No account, backend or network  |   ✓   |   ✗    |
-| Your own, saved projects        |   ✗   |   ✓    |
 | Scenes and entities             |   ✓   |   ✓    |
 | Asset import and Basis textures |   ✓   |   ✓    |
 | Templates                       |   ✓   |   ✓    |
 | Scripts and the code editor     |   ✓   |   ✓    |
 | Launch                          |   ✓   |   ✓    |
+| Account                         |   ✗   |   ✓    |
+| Your own, saved projects        |   ✗   |   ✓    |
 | Asset store                     |   ✗   |   ✓    |
 | Publishing and downloads        |   ✗   |   ✓    |
 | Version control                 |   ✗   |   ✓    |
