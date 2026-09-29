@@ -175,10 +175,14 @@ describe('basisu', () => {
         });
 
         it('renames the variant with its asset', async () => {
+            ops.length = 0;
             await a.assetUpdate(ID, { name: 'wall.png' });
             expect(data().file.filename).to.equal('wall.png');
             expect(data().file.variants.basis.filename).to.equal('wall.basis');
             expect(a.assetFileByPath('wall.basis').status).to.equal(200);
+
+            // hosted replaces the whole file, then the name, so observers see `file:set`
+            expect(ops.map((op) => op.p)).to.deep.equal([['file'], ['name']]);
         });
 
         it('deletes variants without touching the task', async () => {

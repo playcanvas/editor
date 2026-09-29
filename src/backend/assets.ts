@@ -2117,24 +2117,32 @@ export const assetUpdate = async (id: number, form: Form): Promise<RestReply> =>
     const name = str(form, 'name');
 
     if (name && name !== d.name) {
-        ops.push({ p: ['name'], oi: name, od: d.name });
-
-        if (entry.part) {
+        if (entry.part && d.file) {
             const ext = extension(entry.part.filename);
             const filename = extension(name) === ext ? name : name + ext;
             if (filename !== entry.part.filename) {
-                ops.push({ p: ['file', 'filename'], oi: filename, od: entry.part.filename });
-
                 // variants keep their own extensions, as hosted's rename replaces only the base name
                 const [from, to] = [entry.part.filename, filename].map((f) => f.slice(0, f.length - ext.length));
+                const rename = <T extends { filename: string }>(v: T) => ({
+                    ...v,
+                    filename: v.filename.replace(from, to)
+                });
                 for (const [fmt, v] of Object.entries(entry.variants ?? {})) {
-                    const renamed = v.filename.replace(from, to);
-                    ops.push({ p: ['file', 'variants', fmt, 'filename'], oi: renamed, od: v.filename });
-                    entry.variants[fmt] = { ...v, filename: renamed };
+                    entry.variants[fmt] = rename(v);
                 }
+                const variants =
+                    d.file.variants &&
+                    Object.fromEntries(
+                        Object.entries<{ filename: string }>(d.file.variants).map(([fmt, v]) => [fmt, rename(v)])
+                    );
                 entry.part = { ...entry.part, filename };
+
+                // hosted replaces the whole file, so observers see `file:set`; the code editor closes
+                // a renamed script's tab on it
+                ops.push({ p: ['file'], oi: { ...d.file, filename, ...(variants && { variants }) }, od: d.file });
             }
         }
+        ops.push({ p: ['name'], oi: name, od: d.name });
     }
 
     if (form.parent !== undefined) {
