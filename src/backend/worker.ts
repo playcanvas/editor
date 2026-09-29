@@ -55,9 +55,11 @@ import {
     sceneGet,
     sceneImport,
     sceneList,
+    sceneWritten,
     userDataLoad
 } from './scenes';
 import { createSeed, createSeedAssets, createSeedScenes } from './seed';
+import { initStore } from './store';
 import type { TemplateApplyData } from './template-jobs';
 import { templateApply } from './template-jobs';
 
@@ -312,7 +314,17 @@ const route = (req: RestRequest) => {
 // the code editor's `documents` are plain text
 ShareDB.types.register(text);
 
-const backend = new ShareDB({ db: new CowMemoryDB() });
+const db = new CowMemoryDB();
+const backend = new ShareDB({ db });
+initStore(backend, db);
+
+// a scene's `modified` follows every committed write, without the worker subscribing to its ops
+backend.use('afterWrite', (ctx, next) => {
+    if (ctx.collection === 'scenes') {
+        sceneWritten(Number(ctx.id));
+    }
+    next();
+});
 
 // a text asset's document and a scene's user data only exist once a page asks for them, and a
 // scene that does not exist fails to load, as on hosted's realtime server

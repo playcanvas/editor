@@ -3,6 +3,7 @@ import type ShareDB from 'sharedb';
 import type { Schema } from '../editor-api/schema';
 
 import { duplicateEntities, starterEntities, starterSettings, userData } from './scene-data';
+import { deleteAt, peek } from './store';
 import type { RestReply } from './worker-client';
 
 // the most characters a hosted scene name may have
@@ -40,13 +41,14 @@ const wait = (fn: (cb: (err: unknown) => void) => void) =>
  * @returns The scene JSON.
  */
 const render = (id: number) => {
-    const { doc, modified } = scenes.get(id);
+    const { modified } = scenes.get(id);
+    const data = peek('scenes', `${id}`)?.data as { name: string; created: string };
     return {
         id,
         uniqueId: id,
         projectId: ctx.projectId,
-        name: doc.data.name as string,
-        created: doc.data.created as string,
+        name: data.name,
+        created: data.created,
         modified
     };
 };
@@ -54,20 +56,29 @@ const render = (id: number) => {
 const announce = (name: string, id: number) => broadcast(name, { scene: { id, uniqueId: id, branchId: ctx.branchId } });
 
 /**
- * Registers a created doc and subscribes to it. It is registered first, because the worker's
- * receive middleware rejects subscriptions to scenes it does not know.
+ * Registers a created doc, so the worker's receive middleware lets pages subscribe to it. Reads go
+ * through the store, so the worker doesn't subscribe itself.
  *
  * @param id - The scene id.
  * @param doc - The created document.
  */
-const track = async (id: number, doc: Entry['doc']) => {
+const track = (id: number, doc: Entry['doc']) => {
     const entry = { doc, modified: (doc.data.created as string) ?? new Date().toISOString() };
     scenes.set(id, entry);
     next = Math.max(next, id + 1);
-    await wait((cb) => doc.subscribe(cb));
-    doc.on('op', () => {
+};
+
+/**
+ * Marks a scene modified, from the backend's `afterWrite` hook, which replaces a subscription that
+ * made the worker serialize and apply every op a second time.
+ *
+ * @param id - The scene id.
+ */
+export const sceneWritten = (id: number) => {
+    const entry = scenes.get(id);
+    if (entry) {
         entry.modified = new Date().toISOString();
-    });
+    }
 };
 
 /**
@@ -94,7 +105,7 @@ export const initScenes = (connection: Conn, send: typeof broadcast, context: Sc
 export const sceneImport = async (id: number, data: Record<string, unknown>) => {
     const doc = conn.get('scenes', `${id}`);
     await wait((cb) => doc.create(data, cb));
-    await track(id, doc);
+    track(id, doc);
 };
 
 /**
@@ -140,7 +151,7 @@ export const sceneCreate = async (body: unknown): Promise<RestReply> => {
         return { status: 400, body: { error: 'name: must have non-whitespace content and at most 1000 characters' } };
     }
 
-    const src = duplicateFrom ? scenes.get(Number(duplicateFrom))?.doc.data : null;
+    const src = duplicateFrom && scenes.has(Number(duplicateFrom)) ? (peek('scenes', `${duplicateFrom}`)?.data as any) : null;
     if (duplicateFrom && !src) {
         return NOT_FOUND;
     }
@@ -163,7 +174,7 @@ export const sceneCreate = async (body: unknown): Promise<RestReply> => {
             cb
         )
     );
-    await track(id, doc);
+    track(id, doc);
 
     announce('scene.new', id);
     return { status: 201, body: render(id) };
@@ -185,7 +196,7 @@ export const sceneDelete = async (id: number): Promise<RestReply> => {
     const body = render(id);
     scenes.delete(id);
 
-    await wait((cb) => entry.doc.del({}, cb));
+    await deleteAt('scenes', `${id}`);
     entry.doc.destroy();
 
     announce('scene.delete', id);

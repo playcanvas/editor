@@ -7,6 +7,7 @@ import type { FloatImage } from './hdr';
 import { job } from './jobs';
 import { node } from './scene-data';
 import { sceneIds } from './scenes';
+import { peek, submitAt } from './store';
 import { initTemplateJobs, templateUpdate } from './template-jobs';
 import { decodeTga } from './tga';
 import type { RestReply } from './worker-client';
@@ -406,15 +407,12 @@ const importError = async (id: number, err: unknown) => {
 const submitDoc = (doc: Entry['doc'], ops: object[]) =>
     ops.length ? wait((cb) => doc.submitOp(ops, {}, cb)) : undefined;
 
-// every scene's latest snapshot, since pages submit ops on their own connections
+// every scene's latest snapshot, by reference: a job reads it and submits at its version
 const fetchScenes = () =>
-    Promise.all(
-        sceneIds().map(async (sceneId) => {
-            const doc = conn.get('scenes', `${sceneId}`);
-            await wait((cb) => doc.fetch(cb));
-            return doc;
-        })
-    );
+    sceneIds().map((sceneId) => ({ id: `${sceneId}`, ...(peek('scenes', `${sceneId}`) as { v: number; data: any }) }));
+
+const submitScene = (scene: { id: string; v: number }, ops: object[]) =>
+    ops.length ? submitAt('scenes', scene.id, scene.v, ops) : undefined;
 
 /**
  * Edits the project's script loading order, as the hosted asset jobs do for every project not on
@@ -1579,9 +1577,8 @@ export type TemplateInstanceData = {
  * @returns The `template.instance` reply, with each new root's id.
  */
 export const templateInstance = async (data: TemplateInstanceData) => {
-    const doc = conn.get('scenes', `${data.sceneId}`);
-    await wait((cb) => doc.fetch(cb));
-    const parent = doc.data?.entities?.[data.parentId];
+    const snap = peek('scenes', `${data.sceneId}`) as { v: number; data: any };
+    const parent = snap?.data?.entities?.[data.parentId];
     if (!parent) {
         throw new Error(`entity ${data.parentId} not found`);
     }
@@ -1639,7 +1636,7 @@ export const templateInstance = async (data: TemplateInstanceData) => {
         roots.push(root.resource_id);
     }
 
-    await wait((cb) => doc.submitOp(ops, {}, cb));
+    await submitAt('scenes', `${data.sceneId}`, snap.v, ops);
     return roots;
 };
 
@@ -2308,10 +2305,10 @@ const templateUnlink = async (ids: Set<number>) => {
                 }))
             );
 
-    const scenes = await fetchScenes();
+    const scenes = fetchScenes();
     const templates = [...assets.values()].filter(({ doc }) => doc.data.type === 'template');
     await Promise.all([
-        ...scenes.map((doc) => submitDoc(doc, ops(doc.data?.entities))),
+        ...scenes.map((s) => submitScene(s, ops(s.data?.entities))),
         ...templates.map(({ doc }) => submitDoc(doc, ops(doc.data.data?.entities, ['data'])))
     ]);
 };
@@ -2568,11 +2565,11 @@ export const assetScriptAttrs = async (id: number, result: ParseResult) => {
             Object.entries(parsed).flatMap(([name, script]) => scriptAttrOps(ent, name, script, orig[name]))
         );
 
-    const scenes = await fetchScenes();
+    const scenes = fetchScenes();
     const templates = [...assets.values()].filter(({ doc }) => doc.data.type === 'template');
 
     await Promise.all([
-        ...scenes.map((doc) => submitDoc(doc, entityOps(doc.data?.entities))),
+        ...scenes.map((s) => submitScene(s, entityOps(s.data?.entities))),
         ...templates.map(({ doc }) =>
             submitDoc(
                 doc,
@@ -2622,13 +2619,11 @@ export const entityScriptDefaults = async (sceneId: string, name: string, entIds
         return `local pipeline: script '${name}' has not been parsed`;
     }
 
-    const doc = conn.get('scenes', sceneId);
-    await wait((cb) => doc.fetch(cb));
-
-    const ops = entIds.flatMap((id) => scriptAttrOps(doc.data?.entities?.[id], name, script));
+    const snap = peek('scenes', sceneId) as { v: number; data: any };
+    const ops = entIds.flatMap((id) => scriptAttrOps(snap?.data?.entities?.[id], name, script));
 
     if (ops.length) {
-        await wait((cb) => doc.submitOp(ops, {}, cb));
+        await submitAt('scenes', sceneId, snap.v, ops);
     }
 };
 

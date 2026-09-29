@@ -66,4 +66,17 @@ export class CowMemoryDB extends ShareDB.MemoryDB {
         }
         docs[id] = { v: snapshot.v, type: snapshot.type, data: snapshot.data, m: snapshot.m ? { ...snapshot.m } : null };
     }
+
+    /**
+     * The stored snapshot, by reference. Safe to read and never to edit, since no stored version is
+     * edited in place.
+     *
+     * @param collection - The collection.
+     * @param id - The document id.
+     * @returns The version and data, or null for a document that doesn't exist.
+     */
+    peek(collection: string, id: string) {
+        const doc = this.docs[collection]?.[id];
+        return doc ? { v: doc.v, data: doc.data } : null;
+    }
 }

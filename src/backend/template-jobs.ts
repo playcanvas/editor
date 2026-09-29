@@ -2,6 +2,7 @@ import type ShareDB from 'sharedb';
 
 import type { Schema } from '../editor-api/schema';
 
+import { peek } from './store';
 import type { ApplyJob, TemplateStore } from './templates/job';
 import { applyTemplate, updateTemplate } from './templates/job';
 import type { Entities, ScriptDoc, TemplateDoc } from './templates/types';
@@ -58,14 +59,11 @@ export const initTemplateJobs = (connection: Conn, send: (name: string, data: un
     store = {
         schema: context.schema,
         scenes: () =>
-            Promise.all(
-                ctx.sceneIds().map(async (id) => {
-                    const doc = connection.get('scenes', `${id}`);
-                    await new Promise<void>((resolve, reject) => {
-                        doc.fetch((err) => (err ? reject(err) : resolve()));
-                    });
-                    return { id: `${id}`, entities: doc.data.entities as Entities };
-                })
+            Promise.resolve(
+                ctx.sceneIds().map((id) => ({
+                    id: `${id}`,
+                    entities: (peek('scenes', `${id}`)?.data as { entities: Entities }).entities
+                }))
             ),
         templates: () => docsOf<TemplateDoc>('template'),
         scripts: () => docsOf<ScriptDoc>('script'),

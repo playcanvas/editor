@@ -4,6 +4,8 @@ import { expect } from 'chai';
 import { after, describe, it } from 'mocha';
 import ShareDB from 'sharedb';
 
+import { CowMemoryDB } from '../../src/backend/memory-db';
+import { initStore } from '../../src/backend/store';
 import type { TemplateApplyData } from '../../src/backend/template-jobs';
 import { initTemplateJobs, templateApply, templateUpdate } from '../../src/backend/template-jobs';
 import { setIdGenerator } from '../../src/backend/templates/util';
@@ -39,7 +41,10 @@ const wait = (fn: (cb: (err?: unknown) => void) => void) =>
  * @returns The documents afterwards, the messages sent and how many ids were made.
  */
 const run = async (fx: Fixture) => {
-    const backend = new ShareDB({ db: new ShareDB.MemoryDB() });
+    // the worker's own store, which the jobs read snapshots from
+    const db = new CowMemoryDB();
+    const backend = new ShareDB({ db });
+    initStore(backend, db);
     const conn = backend.connect();
 
     const docs: Record<string, ReturnType<typeof conn.get>> = {};
