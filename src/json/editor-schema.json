@@ -1,5 +1,5 @@
 {
-  "_source": "ee04800e8",
+  "_source": "aca2e2a436a133fca3c7a9a9ab0466869f944ef4",
   "version": 1,
   "documents": {
     "asset": {
@@ -15476,89 +15476,13 @@
         "attributes": {
           "description": "Vertex attributes.",
           "type": "object",
-          "properties": {
-            "position": {
-              "default": 0,
-              "description": "Position attribute.",
-              "type": "number"
-            },
-            "normal": {
-              "default": 0,
-              "description": "Normal attribute.",
-              "type": "number"
-            },
-            "color": {
-              "default": 0,
-              "description": "Color attribute.",
-              "type": "number"
-            },
-            "blendWeight": {
-              "default": 0,
-              "description": "Blend weight attribute.",
-              "type": "number"
-            },
-            "blendIndices": {
-              "default": 0,
-              "description": "Blend indices attribute.",
-              "type": "number"
-            },
-            "texCoord0": {
-              "default": 0,
-              "description": "Tex coord 0 attribute.",
-              "type": "number"
-            },
-            "texCoord1": {
-              "default": 0,
-              "description": "Tex coord 1 attribute.",
-              "type": "number"
-            },
-            "texCoord2": {
-              "default": 0,
-              "description": "Tex coord 2 attribute.",
-              "type": "number"
-            },
-            "texCoord3": {
-              "default": 0,
-              "description": "Tex coord 3 attribute.",
-              "type": "number"
-            },
-            "texCoord4": {
-              "default": 0,
-              "description": "Tex coord 4 attribute.",
-              "type": "number"
-            },
-            "texCoord5": {
-              "default": 0,
-              "description": "Tex coord 5 attribute.",
-              "type": "number"
-            },
-            "texCoord6": {
-              "default": 0,
-              "description": "Tex coord 6 attribute.",
-              "type": "number"
-            },
-            "texCoord7": {
-              "default": 0,
-              "description": "Tex coord 7 attribute.",
-              "type": "number"
-            }
+          "propertyNames": {
+            "type": "string"
           },
-          "required": [
-            "position",
-            "normal",
-            "color",
-            "blendWeight",
-            "blendIndices",
-            "texCoord0",
-            "texCoord1",
-            "texCoord2",
-            "texCoord3",
-            "texCoord4",
-            "texCoord5",
-            "texCoord6",
-            "texCoord7"
-          ],
-          "additionalProperties": false
+          "additionalProperties": {
+            "type": "number"
+          },
+          "x-open-map": true
         },
         "userMapping": {
           "type": "object",
