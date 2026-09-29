@@ -11,34 +11,65 @@ const json0 = ShareDB.types.defaultType as unknown as Json0;
 // the stock apply, which edits the document it is handed
 const applyInPlace = json0.apply;
 
+// a plain loop copies a large object about twice as fast as spread
+const shallow = (o: Record<string, unknown>) => {
+    const out: Record<string, unknown> = {};
+    const keys = Object.keys(o);
+    for (let i = 0; i < keys.length; i++) {
+        out[keys[i]] = o[keys[i]];
+    }
+    return out;
+};
+
+/**
+ * A copy of an object or array this op may edit: the one made earlier in the op, or a new one.
+ *
+ * @param o - The object or array.
+ * @param fresh - The copies this op has made.
+ * @returns The op's own copy.
+ */
+const own = (o: any, fresh: WeakSet<object>) => {
+    if (fresh.has(o)) {
+        return o;
+    }
+    const copy = Array.isArray(o) ? [...o] : shallow(o);
+    fresh.add(copy);
+    return copy;
+};
+
 /**
  * Copies the objects and arrays from the root down to the parent of a path's last key, which is
  * everything json0 changes when it applies a component there. Everything off the path stays shared.
  *
  * @param data - The document.
  * @param path - The component's path.
+ * @param fresh - The copies this op has made, which later components edit rather than copy again.
  * @returns The document, with its path copied.
  */
-const copyPath = (data: unknown, path: Path) => {
+const copyPath = (data: unknown, path: Path, fresh: WeakSet<object>) => {
     if (data === null || typeof data !== 'object' || !path.length) {
         return data;
     }
-    const root: any = Array.isArray(data) ? [...data] : { ...data };
+    const root: any = own(data, fresh);
     let node = root;
     for (let i = 0; i < path.length - 1; i++) {
         const child = node[path[i]];
         if (child === null || typeof child !== 'object') {
             break;
         }
-        node = node[path[i]] = Array.isArray(child) ? [...child] : { ...child };
+        node = node[path[i]] = own(child, fresh);
     }
     return root;
 };
 
 // one component at a time, so each path is copied as the components before it left the document,
-// since a list insert shifts the indices the next one walks. patched in place: sharedb compares
-// types with `defaultType` by identity
-json0.apply = (data, op) => op.reduce((doc, c) => applyInPlace(copyPath(doc, c.p), [c]), data);
+// since a list insert shifts the indices the next one walks. each object is copied at most once per
+// op, since nothing outside the op holds its copies yet. patched in place: sharedb compares types
+// with `defaultType` by identity
+json0.apply = (data, op) => {
+    const fresh = new WeakSet<object>();
+    return op.reduce((doc, c) => applyInPlace(copyPath(doc, c.p, fresh), [c]), data);
+};
 
 /**
  * ShareDB's MemoryDB without its two whole-document clones per op. With json0 copying on write,

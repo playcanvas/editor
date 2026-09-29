@@ -201,6 +201,21 @@ describe('local backend memory db', () => {
         }
     });
 
+    it('applies a 4,000-component op to a 20,000-entity document in under a second', () => {
+        const entities = Object.fromEntries(Array.from({ length: 20000 }, (_, i) => [`e${i}`, { name: `e${i}`, children: [] }]));
+        const doc = { name: 'scene', entities };
+        const op = Array.from({ length: 4000 }, (_, i) => ({ p: ['entities', `n${i}`], oi: { name: `n${i}`, children: [] } }));
+
+        // what one template instance submits: every new entity under the same `entities`
+        const t0 = performance.now();
+        const out = (ShareDB.types.defaultType as unknown as { apply: (d: unknown, o: unknown) => typeof doc }).apply(doc, op);
+        const ms = performance.now() - t0;
+
+        expect(Object.keys(out.entities).length).to.equal(24000);
+        expect(Object.keys(doc.entities).length).to.equal(20000);
+        expect(ms).to.be.below(1000);
+    });
+
     it('keeps text documents working', async () => {
         ShareDB.types.register(text);
         const backend = new ShareDB({ db: new CowMemoryDB() });
