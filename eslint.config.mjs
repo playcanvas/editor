@@ -53,6 +53,7 @@ export default [
             'src/wasm/**/*.js',
             'static/js/**', // vendored verbatim from the monorepo shells
             'static/module/**', // the editor-server's wasm modules and the monorepo's fact and exrs builds, verbatim
+            'static/project/files/**', // the sample project's asset files, including the draco module and engine scripts
             'test/editor-api',
             'test-suite'
         ]
