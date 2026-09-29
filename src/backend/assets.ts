@@ -1712,13 +1712,15 @@ export const assetPaste = async (body: unknown): Promise<RestReply> => {
 export const assetGet = (id: number): RestReply => (assets.has(id) ? { status: 200, body: render(id) } : NOT_FOUND);
 
 /**
- * @returns Every asset, in the shape the `designer` view of the project asset list returns.
+ * @returns Every asset, in the shape the `designer` view of the project asset list returns, plus the
+ * name the `launcher` view adds: the launch page builds script paths from folder names.
  */
 export const assetList = (): RestReply => ({
     status: 200,
-    body: [...assets].map(([id, { created }]) => ({
+    body: [...assets].map(([id, { doc, created }]) => ({
         id,
         uniqueId: id,
+        name: doc.data.name,
         createdAt: created,
         modifiedAt: created
     }))

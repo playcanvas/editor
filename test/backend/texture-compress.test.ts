@@ -169,6 +169,11 @@ describe('basisu', () => {
             expect(bytes(a.assetFileByPath('tex.basis')).slice(0, 2)).to.deep.equal([0x73, 0x42]);
         });
 
+        it('lists each asset with its name, which the launch page builds folder paths from', () => {
+            const list = a.assetList().body as { id: number; name: string }[];
+            expect(list.find((e) => e.id === ID)?.name).to.equal('tex.png');
+        });
+
         it('renames the variant with its asset', async () => {
             await a.assetUpdate(ID, { name: 'wall.png' });
             expect(data().file.filename).to.equal('wall.png');
