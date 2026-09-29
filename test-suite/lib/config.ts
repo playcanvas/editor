@@ -9,8 +9,20 @@ export const LAUNCH_HOST = process.env.PC_LAUNCH_HOST ?? 'launch.playcanvas.com'
 export const LOCAL_FRONTEND = process.env.PC_LOCAL_FRONTEND === 'true';
 export const HEADER_NAME = process.env.PC_HEADER_NAME ?? '';
 export const HEADER_VALUE = process.env.PC_HEADER_VALUE ?? '';
+export const OFFLINE = process.env.PC_BACKEND === 'offline';
 
-export const AUTH_STATES: BrowserContextOptions['storageState'][] = (() => {
+// vite preview serves the offline shells and backend here
+export const OFFLINE_ORIGIN = 'http://localhost:3487';
+
+// the seed's blank scene, the offline stand-in for a new project's default scene
+export const OFFLINE_SCENE_ID = 2;
+
+// each context runs its own seeded backend, so workers stay apart without accounts
+export const OFFLINE_WORKERS = 2;
+
+const ORIGIN = OFFLINE ? OFFLINE_ORIGIN : `https://${HOST}`;
+
+export const AUTH_STATES: BrowserContextOptions['storageState'][] = OFFLINE ? [{ cookies: [], origins: [] }] : (() => {
     const parts = HOST.split('.');
     if (parts.length < 2) {
         throw new Error(`Invalid HOST: ${HOST}`);
@@ -35,7 +47,7 @@ export const AUTH_STATES: BrowserContextOptions['storageState'][] = (() => {
 
 const queryString = (params: SearchParams) => {
     const preset = [];
-    if (LOCAL_FRONTEND) {
+    if (LOCAL_FRONTEND && !OFFLINE) {
         preset.push('use_local_frontend');
     }
     return preset.concat(Object.entries(params).map(([key, value]) => {
@@ -47,17 +59,18 @@ const queryString = (params: SearchParams) => {
 };
 
 export const editorBlankUrl = (params: SearchParams = {}) => {
-    return `https://${HOST}/editor?${queryString(params)}`;
+    return `${ORIGIN}/editor?${queryString(params)}`;
 };
 export const editorUrl = (projectId: number, params: SearchParams = {}) => {
-    return `https://${HOST}/editor/project/${projectId}?${queryString(params)}`;
+    return `${ORIGIN}/editor/project/${projectId}?${queryString(params)}`;
 };
 export const editorSceneUrl = (sceneId: number, params: SearchParams = {}) => {
-    return `https://${HOST}/editor/scene/${sceneId}?${queryString(params)}`;
+    return `${ORIGIN}/editor/scene/${sceneId}?${queryString(params)}`;
 };
 export const codeEditorUrl = (projectId: number, params: SearchParams = {}) => {
-    return `https://${HOST}/editor/code/${projectId}?${queryString(params)}`;
+    return `${ORIGIN}/editor/code/${projectId}?${queryString(params)}`;
 };
 export const launchSceneUrl = (sceneId: number, params: SearchParams = {}) => {
-    return `https://${LAUNCH_HOST}/${sceneId}?${queryString(params)}`;
+    const base = OFFLINE ? `${ORIGIN}/launch` : `https://${LAUNCH_HOST}`;
+    return `${base}/${sceneId}?${queryString(params)}`;
 };

@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-import { AUTH_STATES, LOCAL_FRONTEND } from './lib/config';
+import { AUTH_STATES, LOCAL_FRONTEND, OFFLINE, OFFLINE_ORIGIN, OFFLINE_WORKERS } from './lib/config';
 
 // stamp the run so every entity a worker creates is traceable and collision free
 process.env.E2E_RUN_ID ??= process.env.GITHUB_RUN_ID ?? Date.now().toString(36);
@@ -22,12 +22,14 @@ export default defineConfig({
     forbidOnly: true,
     failOnFlakyTests: true,
     retries: 0,
-    workers: AUTH_STATES.length, // one account per worker
+    workers: OFFLINE ? OFFLINE_WORKERS : AUTH_STATES.length, // one account per online worker
     reporter: [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/results.json' }]],
-    webServer: LOCAL_FRONTEND ? {
+    webServer: OFFLINE || LOCAL_FRONTEND ? {
         command: 'npx vite preview',
         cwd: process.env.PC_FRONTEND_DIR ?? '..',
-        url: 'http://localhost:3487/js/editor.js',
+
+        // offline also needs the local backend, which an `--mode online` build leaves out
+        url: OFFLINE ? `${OFFLINE_ORIGIN}/js/backend/worker.js` : 'http://localhost:3487/js/editor.js',
         reuseExistingServer: !process.env.CI
     } : undefined,
     use: {

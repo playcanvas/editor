@@ -13,7 +13,7 @@ import {
     deleteProject,
     deleteProjects
 } from '../../lib/common';
-import { editorBlankUrl, editorSceneUrl, editorUrl } from '../../lib/config';
+import { editorBlankUrl, editorSceneUrl, editorUrl, OFFLINE } from '../../lib/config';
 import { JOB_TEST_TIMEOUT, JOB_TIMEOUT } from '../../lib/constants';
 import { expect, test } from '../../lib/fixtures';
 import { middleware } from '../../lib/middleware';
@@ -23,6 +23,8 @@ import { EditorShell } from '../../lib/pages/common';
 import { HierarchyPanel } from '../../lib/pages/hierarchy';
 import { waitForCodeEditor, waitForEditor, waitForLaunch } from '../../lib/ready';
 import { uniqueName } from '../../lib/utils';
+
+test.skip(OFFLINE, 'offline: every describe creates its own project (no projectManagement)');
 
 const TICKED = /pcui-boolean-input-ticked/;
 

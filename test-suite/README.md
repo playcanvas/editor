@@ -25,6 +25,9 @@ Configure `.env`:
 - `PC_LOCAL_FRONTEND=true`: load local bundles. Playwright serves `dist/` on port 3487
   and can reuse an existing local server. Unset to test deployed bundles.
 
+- `PC_BACKEND=offline`: run against the offline backend instead (see below). Unset for the
+  online backends.
+
 ## Run
 
 Run these commands from `test-suite/`:
@@ -52,6 +55,21 @@ use `npm test -- --workers=1`.
 Tests delete their own projects during teardown. The separate clean config authenticates
 and deletes `e2e-` projects from other runs older than two hours, preserving projects with
 missing or unreadable creation dates.
+
+## Offline backend
+
+With `PC_BACKEND=offline`, `npm test` runs the same suite against the in-browser local backend
+(`src/backend/*`). Build from the root without `--mode online`; Playwright serves `dist/` on
+port 3487. No accounts, cookies or hosts are needed, so the other variables are ignored.
+
+- Each worker's browser context gets its own SharedWorker, seeded fresh from `static/project`,
+  so workers never share state. The worker project is the seed's blank scene
+  (`OFFLINE_SCENE_ID`), and a keeper page holds the SharedWorker open across editor reloads.
+- Specs that need a service the offline backend doesn't supply are skipped with an `offline:`
+  reason. The list of missing services is `UNSUPPORTED_SERVICES` in
+  `src/backend/config-base.ts`. Collaboration specs skip because there is one user, and the
+  blank project page has no offline shell.
+- `test/offline/` holds offline-only specs. `npm run test:clean` has nothing to do offline.
 
 ## Reports and CI
 

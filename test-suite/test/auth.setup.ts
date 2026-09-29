@@ -1,9 +1,10 @@
 import { test as setup } from '@playwright/test';
 
-import { AUTH_STATES, HOST } from '../lib/config';
+import { AUTH_STATES, HOST, OFFLINE } from '../lib/config';
 import { middleware } from '../lib/middleware';
 
 setup('user authenticated', async ({ page, browser }) => {
+    setup.skip(OFFLINE, 'offline: no accounts');
     await middleware(page.context());
 
     // check if already authenticated by looking for editor title. an unauthenticated request

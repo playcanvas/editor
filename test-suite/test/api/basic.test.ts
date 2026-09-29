@@ -15,12 +15,14 @@ import {
     importProject,
     publishApp
 } from '../../lib/common';
-import { codeEditorUrl, editorBlankUrl, editorSceneUrl, editorUrl } from '../../lib/config';
+import { codeEditorUrl, editorBlankUrl, editorSceneUrl, editorUrl, OFFLINE } from '../../lib/config';
 import { JOB_TEST_TIMEOUT } from '../../lib/constants';
 import { expect, test } from '../../lib/fixtures';
 import { middleware } from '../../lib/middleware';
 import { waitForCodeEditor, waitForEditor } from '../../lib/ready';
 import { uniqueName } from '../../lib/utils';
+
+test.skip(OFFLINE, 'offline: no projectManagement, projectExport, projectImport or publishing');
 
 /** ids of every project owned by the current user */
 const projectIds = (page: Page) => page.evaluate(async () => {
