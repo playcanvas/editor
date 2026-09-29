@@ -14,7 +14,8 @@ export type TemplateStore = {
     scenes: () => Promise<SceneDoc[]>;
     templates: () => TemplateDoc[];
     scripts: () => ScriptDoc[];
-    submit: (collection: 'scenes' | 'assets', id: string | undefined, ops: Op[]) => Promise<void>;
+    /** Submits at `v`, the version the ops were made from, when given. */
+    submit: (collection: 'scenes' | 'assets', id: string | undefined, ops: Op[], v?: number) => Promise<void>;
     send: (name: string, data: unknown) => void;
 };
 
@@ -63,7 +64,7 @@ const apply = async (store: TemplateStore, job: ApplyJob & UpdateJob) => {
     const templates = clone(store.templates());
     const scenes = clone(await store.scenes());
     const ctx = { schema: store.schema, attrs: scriptAttrs(clone(store.scripts())) };
-    const ids = new Set(scenes.map((s) => s.id));
+    const versions = new Map(scenes.map((s) => [s.id, s.v]));
 
     if (job.updated_template_data) {
         const orig = findTemplate(templates, job.template_id);
@@ -80,7 +81,7 @@ const apply = async (store: TemplateStore, job: ApplyJob & UpdateJob) => {
         const t = sceneTemplate(id);
         return t
             ? store.submit('assets', t, toOps(list, ['data']))
-            : store.submit('scenes', ids.has(id) ? id : undefined, toOps(list, []));
+            : store.submit('scenes', versions.has(id) ? id : undefined, toOps(list, []), versions.get(id));
     };
     await Promise.all(Object.keys(res.byScene).map((id) => submit(id, res.byScene[id])));
     await store.submit('assets', template, toOps(res.template, ['data']));

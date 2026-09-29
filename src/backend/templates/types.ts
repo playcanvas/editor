@@ -28,7 +28,7 @@ export type AttrDecl = { type?: string; array?: boolean; schema?: { name: string
 export type ScriptAttrs = Record<string, Record<string, AttrDecl>>;
 
 /** A scene, or a template's entities standing in for one. */
-export type SceneDoc = { id: string; entities: Entities };
+export type SceneDoc = { id: string; entities: Entities; v?: number };
 
 export type TemplateDoc = { id: string; data: { entities: Entities } };
 

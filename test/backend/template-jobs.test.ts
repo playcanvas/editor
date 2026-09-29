@@ -38,9 +38,10 @@ const wait = (fn: (cb: (err?: unknown) => void) => void) =>
  * Runs a fixture's job on a fresh ShareDB backend holding its project, as the worker does.
  *
  * @param fx - The fixture.
+ * @param hook - Sets up the backend before the job runs.
  * @returns The documents afterwards, the messages sent and how many ids were made.
  */
-const run = async (fx: Fixture) => {
+const run = async (fx: Fixture, hook?: (backend: ShareDB) => void) => {
     // the worker's own store, which the jobs read snapshots from
     const db = new CowMemoryDB();
     const backend = new ShareDB({ db });
@@ -56,6 +57,8 @@ const run = async (fx: Fixture) => {
             docs[`${collection}/${id}`] = doc;
         }
     }
+
+    hook?.(backend);
 
     const messages: { name: string; data: unknown }[] = [];
     initTemplateJobs(conn, (name, data) => messages.push({ name, data: JSON.parse(JSON.stringify(data)) }), {
@@ -111,4 +114,37 @@ describe('template jobs', () => {
             expect(res.uuids).to.equal(fx.uuids);
         });
     }
+
+    it("transforms its scene ops against a page's edit that lands first", async () => {
+        const fx = JSON.parse(readFileSync(`${DIR}/override-delete-entity.json`, 'utf8')) as Fixture;
+
+        // a page adds a child ahead of the B the job deletes, just before the job's op commits
+        const hook = (backend: ShareDB) => {
+            const page = backend.connect();
+            let done = false;
+            backend.use('submit', (req, next) => {
+                if (done || req.collection !== 'scenes' || req.id !== '2') {
+                    next();
+                    return;
+                }
+                done = true;
+                const doc = page.get('scenes', '2');
+                doc.fetch(() => {
+                    doc.submitOp(
+                        [
+                            { p: ['entities', 'p-x'], oi: { resource_id: 'p-x', name: 'X', parent: 'i3-root', children: [] } },
+                            { p: ['entities', 'i3-root', 'children', 0], li: 'p-x' }
+                        ],
+                        {},
+                        () => next()
+                    );
+                });
+            });
+        };
+        const { after } = await run(fx, hook);
+
+        const ents = after.scenes['2'].entities as Record<string, { children: string[] }>;
+        expect(ents['i3-root'].children).to.deep.equal(['p-x', 'i3-a']);
+        expect(Object.keys(ents).sort()).to.deep.equal(['i3-a', 'i3-root', 'p-x', 's2-root']);
+    });
 });

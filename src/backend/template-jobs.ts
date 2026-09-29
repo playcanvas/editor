@@ -60,17 +60,18 @@ export const initTemplateJobs = (connection: Conn, send: (name: string, data: un
         schema: context.schema,
         scenes: () =>
             Promise.resolve(
-                ctx.sceneIds().map((id) => ({
-                    id: `${id}`,
-                    entities: (peek('scenes', `${id}`)?.data as { entities: Entities }).entities
-                }))
+                ctx.sceneIds().map((id) => {
+                    const snap = peek('scenes', `${id}`);
+                    return { id: `${id}`, entities: (snap?.data as { entities: Entities }).entities, v: snap?.v };
+                })
             ),
         templates: () => docsOf<TemplateDoc>('template'),
         scripts: () => docsOf<ScriptDoc>('script'),
-        submit: (collection, id, ops) =>
+        // at a version, ShareDB transforms the ops past page edits made since the job read the scene
+        submit: (collection, id, ops, v) =>
             new Promise<void>((resolve, reject) => {
                 const agent = connection.agent;
-                (agent.backend as unknown as { submit: Submit }).submit(agent, collection, id, clone({ op: ops }), null, (err) => {
+                (agent.backend as unknown as { submit: Submit }).submit(agent, collection, id, clone({ v, op: ops }), null, (err) => {
                     if (err) {
                         reject(new Error(err.message || String(err)));
                     } else {
