@@ -33,34 +33,27 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3487/editor/scene/1. The Editor loads a sample project that lives in your browser.
+Open http://localhost:3487/editor/scene/1. The Editor loads a blank project that lives in your browser.
 
 ## Two ways to run your build
 
-|                                         |           Local mode            |              Hosted, with your frontend               |
-| --------------------------------------- | :-----------------------------: | :---------------------------------------------------: |
-| Open at                                 | `localhost:3487/editor/scene/1` | `playcanvas.com/editor/scene/<id>?use_local_frontend` |
-| **Setup**                               |                                 |                                                       |
-| Works without an account                |                ✓                |                           ✗                           |
-| Works without the PlayCanvas backend    |                ✓                |                           ✗                           |
-| Works offline                           |                ✓                |                           ✗                           |
-| Opens your own projects                 |                ✗                |                           ✓                           |
-| Keeps changes after the last tab closes |                ✗                |                           ✓                           |
-| **Editing**                             |                                 |                                                       |
-| Edit scenes and entities                |                ✓                |                           ✓                           |
-| Create, duplicate and delete scenes     |                ✓                |                           ✓                           |
-| Import models, textures and fonts       |                ✓                |                           ✓                           |
-| Compress textures to Basis              |                ✓                |                           ✓                           |
-| Templates                               |                ✓                |                           ✓                           |
-| Scripts and the code editor             |                ✓                |                           ✓                           |
-| Launch                                  |                ✓                |                           ✓                           |
-| **Hosted services**                     |                                 |                                                       |
-| Asset store                             |                ✗                |                           ✓                           |
-| Publish and download builds             |                ✗                |                           ✓                           |
-| Version control                         |                ✗                |                           ✓                           |
-| Project import and export               |                ✗                |                           ✓                           |
-| Collaborate with other users            |                ✗                |                           ✓                           |
-| Manage projects, teams and accounts     |                ✗                |                           ✓                           |
+| Feature                         | Local | Hosted |
+| ------------------------------- | :---: | :----: |
+| No account, backend or network  |   ✓   |   ✗    |
+| Your own, saved projects        |   ✗   |   ✓    |
+| Scenes and entities             |   ✓   |   ✓    |
+| Asset import and Basis textures |   ✓   |   ✓    |
+| Templates                       |   ✓   |   ✓    |
+| Scripts and the code editor     |   ✓   |   ✓    |
+| Launch                          |   ✓   |   ✓    |
+| Asset store                     |   ✗   |   ✓    |
+| Publishing and downloads        |   ✗   |   ✓    |
+| Version control                 |   ✗   |   ✓    |
+| Project import and export       |   ✗   |   ✓    |
+| Collaboration                   |   ✗   |   ✓    |
+| Project and team management     |   ✗   |   ✓    |
+
+Local mode opens at `localhost:3487/editor/scene/1` and resets when the last tab closes. Hosted opens your scene on playcanvas.com with your frontend (see below).
 
 Locally, the asset store offers only the Ammo, Basis and Draco modules.
 
