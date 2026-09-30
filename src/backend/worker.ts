@@ -2,6 +2,8 @@ import { type as text } from 'ot-text';
 import ShareDB from 'sharedb';
 import StreamSocket from 'sharedb/lib/stream-socket';
 
+import { BASE_HREF } from '@/common/base-href';
+
 import type { CompressData, Form, ParseResult, TemplateInstanceData } from './assets';
 import {
     assetCreate,
@@ -194,7 +196,7 @@ const ROUTES: [RegExp, Handler][] = [
     [
         new RegExp(`^/api/users/${USER_ID}/thumbnail(\\?|$)`),
         async () => {
-            const res = await fetch('/static/img/playcanvas.jpg');
+            const res = await fetch(`${BASE_HREF}static/img/playcanvas.jpg`);
             return { status: res.status, body: await res.arrayBuffer(), type: 'image/jpeg' };
         }
     ],
@@ -365,7 +367,7 @@ const seed = async () => {
             if (!file) {
                 return assetImport(id, data);
             }
-            const res = await fetch(`/static/project/${file}`);
+            const res = await fetch(`${BASE_HREF}static/project/${file}`);
             if (!res.ok) {
                 throw new Error(`seed asset ${id}: ${res.status}`);
             }

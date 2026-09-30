@@ -1,6 +1,7 @@
 import type { Observer } from '@playcanvas/observer';
 import { Button } from '@playcanvas/pcui';
 
+import { BASE_HREF } from '@/common/base-href';
 import { TooltipHandle } from '@/common/tooltips';
 
 editor.once('load', () => {
@@ -35,7 +36,7 @@ editor.once('load', () => {
 
             // open the new code editor - try to focus existing tab if it exists
             const projectId = config.project?.id;
-            let url = `/editor/code/${projectId}`;
+            let url = `${BASE_HREF}editor/code/${projectId}`;
 
             const query = [];
             const params = new URLSearchParams(location.search);

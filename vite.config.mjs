@@ -16,6 +16,15 @@ const production = process.env.NODE_ENV === 'production';
 
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 
+// the path the build is served under, e.g. /try/ to host it at playcanvas.com/try, like SuperSplat's
+const BASE_HREF = process.env.BASE_HREF || '/';
+if (!/^\/(.+\/)?$/.test(BASE_HREF)) {
+    throw new Error(`BASE_HREF must start and end with a slash: ${BASE_HREF}`);
+}
+
+// the shells' placeholder for BASE_HREF
+const BASE_PLACEHOLDER = '__BASE_HREF__';
+
 // must match the release the sentry client reports under (see src/common/sentry.ts)
 const SENTRY_RELEASE = `playcanvas-editor@${pkg.version}`;
 
@@ -82,7 +91,7 @@ const LOCAL_SHELLS = [
     [/^\/launch\//, '/launch.html']
 ];
 
-// `assets-mapping.ts` registers the service worker at its hosted path and claims the root scope
+// `assets-mapping.ts` registers the service worker at its hosted path and claims the base's scope
 const LOCAL_SW_ROUTE = '/editor/scene/js/url-map.sw.js';
 const LOCAL_SW_FILE = '/js/backend/api.sw.js';
 
@@ -139,7 +148,10 @@ const copy = (assets, out) => {
             continue;
         }
         const dest = path.join(out, rel);
-        if (path.extname(src)) {
+        if (src.endsWith('.html')) {
+            fs.mkdirSync(path.dirname(dest), { recursive: true });
+            fs.writeFileSync(dest, fs.readFileSync(src, 'utf8').replaceAll(BASE_PLACEHOLDER, BASE_HREF));
+        } else if (path.extname(src)) {
             fs.mkdirSync(path.dirname(dest), { recursive: true });
             fs.copyFileSync(src, dest);
         } else {
@@ -343,7 +355,8 @@ const shared = {
     target: production ? 'chrome63' : undefined,
     tsconfig: 'tsconfig.json',
     define: {
-        'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'development')
+        'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'development'),
+        'process.env.BASE_HREF': JSON.stringify(BASE_HREF)
     },
     logLevel: 'warning'
 };
@@ -684,11 +697,14 @@ const localRoutingPlugin = (local) => ({
             return;
         }
         server.middlewares.use((req, res, next) => {
-            const [pathname] = (req.url || '').split('?');
+            const [url] = (req.url || '').split('?');
+
+            // the hosted url shape under the base, e.g. /try/editor/scene/1 -> /editor/scene/1
+            const pathname = url.startsWith(BASE_HREF) ? url.slice(BASE_HREF.length - 1) : url;
 
             if (pathname === LOCAL_SW_ROUTE) {
-                req.url = LOCAL_SW_FILE;
-                res.setHeader('Service-Worker-Allowed', '/');
+                req.url = `${BASE_HREF}${LOCAL_SW_FILE.slice(1)}`;
+                res.setHeader('Service-Worker-Allowed', BASE_HREF);
                 next();
                 return;
             }
@@ -709,7 +725,7 @@ const localRoutingPlugin = (local) => ({
 
             const shell = LOCAL_SHELLS.find(([re]) => re.test(pathname));
             if (shell) {
-                req.url = shell[1];
+                req.url = `${BASE_HREF}${shell[1].slice(1)}`;
             }
             next();
         });
@@ -726,6 +742,7 @@ export default defineConfig(({ mode }) => {
         // no spa fallback: a missing file 404s instead of answering with a shell, and
         // `localRoutingPlugin` routes the page urls
         appType: 'mpa',
+        base: BASE_HREF,
         build: {
             outDir: OUT_DIR,
             emptyOutDir: false,

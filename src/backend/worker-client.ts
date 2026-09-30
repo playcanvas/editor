@@ -1,10 +1,12 @@
+import { BASE_HREF } from '@/common/base-href';
+
 // the local backend runs in a SharedWorker so the editor, launch and code editor tabs all talk to
 // one ShareDB instance. name + url identify it, so every page joins the same worker
-const WORKER_URL = '/js/backend/worker.js';
+const WORKER_URL = `${BASE_HREF}js/backend/worker.js`;
 const WORKER_NAME = 'local-backend';
 
 // the job workers the backend hands its cpu-heavy steps to, since a SharedWorker can't start a worker
-const JOBS_URL = '/js/backend/jobs.js';
+const JOBS_URL = `${BASE_HREF}js/backend/jobs.js`;
 const JOBS_NAME = 'local-backend-jobs';
 
 // job workers, a constant so every page names the same pool whatever it reports for its cores

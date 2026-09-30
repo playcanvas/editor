@@ -1,5 +1,7 @@
 import { MenuItem } from '@playcanvas/pcui';
 
+import { BASE_HREF } from '@/common/base-href';
+
 editor.once('load', () => {
     const menu = editor.call('menu:file');
 
@@ -35,7 +37,7 @@ editor.once('load', () => {
     editor.method('editor:command:download', (id?: string) => {
         id = id || editor.call('documents:getFocused');
         if (id) {
-            window.open(`${config.url.api}/assets/${id}/download?branchId=${config.self.branch.id}`);
+            window.open(`${BASE_HREF}api/assets/${id}/download?branchId=${config.self.branch.id}`);
         }
     });
 });

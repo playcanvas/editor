@@ -12,7 +12,8 @@ import {
     URL_BASE,
     USERNAME,
     USER_ID,
-    WASM_MODULES
+    WASM_MODULES,
+    pagePath
 } from '@/backend/config-base';
 import type { EditorConfig } from '@/editor-api';
 
@@ -20,7 +21,7 @@ import { version } from '../../package.json';
 
 // the scene in the url, or none on a project url, where the editor lists the scenes to pick from.
 // locally a scene's id and unique id are the same number
-const SCENE = location.pathname.match(/^\/editor\/scene\/(\d+)/)?.[1] ?? '';
+const SCENE = pagePath().match(/^\/editor\/scene\/(\d+)/)?.[1] ?? '';
 
 // ProjectSettings has no `id`, but the editor reads `config.project.settings.id`
 const settings = { ...PROJECT_SETTINGS, id: PROJECT_SETTINGS_ID } as unknown as EditorConfig['project']['settings'];
@@ -71,7 +72,7 @@ export const DEFAULT_CONFIG: EditorConfig = {
         ...URL_BASE,
         // read with `new URL()` at module eval, so it has to be absolute. the trailing slash is
         // the scene id separator, matching the hosted `.../launch/`
-        launch: `${location.origin}/launch/`,
+        launch: `${URL_BASE.home}/launch/`,
         store: '',
         howdoi: '',
         static: '',

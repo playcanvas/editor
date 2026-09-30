@@ -1,10 +1,11 @@
 import type { Observer } from '@playcanvas/observer';
 
+import { BASE_HREF } from '@/common/base-href';
 import { registerSW } from '@/common/service-worker';
 
 editor.on('load', async () => {
     // Register the service worker
-    const { error, swc, worker } = await registerSW('/editor/scene/js/url-map.sw.js');
+    const { error, swc, worker } = await registerSW(`${BASE_HREF}editor/scene/js/url-map.sw.js`, BASE_HREF);
     if (error) {
         // esm scripts load through the sw, so explain the failure instead of letting their imports 401
         editor.method('sw:initialize', () => {

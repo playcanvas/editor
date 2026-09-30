@@ -9,7 +9,8 @@ import {
     UNSUPPORTED_SERVICES,
     URL_BASE,
     USERNAME,
-    USER_ID
+    USER_ID,
+    pagePath
 } from '@/backend/config-base';
 import { installProjectSync } from '@/backend/project';
 import { installRestShim } from '@/backend/rest-shim';
@@ -25,7 +26,7 @@ const ENGINE = 'playcanvas';
 type ImportMap = { imports?: Record<string, string> };
 
 // /launch/<sceneId>
-const sceneId = location.pathname.split('/').filter(Boolean)[1] ?? '';
+const sceneId = pagePath().split('/').filter(Boolean)[1] ?? '';
 
 // ProjectSettings has no `id`, but the launch page reads the same settings observer as the editor
 const settings = { ...PROJECT_SETTINGS, id: PROJECT_SETTINGS_ID } as unknown as LaunchConfig['project']['settings'];

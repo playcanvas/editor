@@ -1,6 +1,7 @@
 import { MenuItem } from '@playcanvas/pcui';
 
 import { backend } from '@/common/backend';
+import { BASE_HREF } from '@/common/base-href';
 
 editor.once('load', () => {
     const menu = editor.call('menu:project');
@@ -33,7 +34,7 @@ editor.once('load', () => {
     menu.append(item);
 
     editor.method('editor:command:openEditor', () => {
-        let url = `/editor/project/${config.project.id}`;
+        let url = `${BASE_HREF}editor/project/${config.project.id}`;
         if (location.search.includes('use_local_frontend')) {
             url += `?use_local_frontend=${new URLSearchParams(location.search).get('use_local_frontend')}`;
         }

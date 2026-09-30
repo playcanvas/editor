@@ -1,3 +1,5 @@
+import { BASE_HREF } from '@/common/base-href';
+
 import { assetLoaded, controlled } from './socket';
 import type { RestReply } from './worker-client';
 import { restRequest } from './worker-client';
@@ -12,13 +14,33 @@ const SIZE_ERROR = 'file: size limit exceeded';
 // captured before `installRestShim` replaces the global
 const nativeFetch = globalThis.fetch.bind(globalThis);
 
-// only editor-api's own REST calls are intercepted; asset files, the engine and the cdn are not
-const isApi = (url: string) => {
-    const local = url.startsWith(location.origin) ? url.slice(location.origin.length) : url;
-    return local.startsWith('/api/') || /^\/editor\/scene\/\d+\/tips\/[^/?]+(?:\?|$)/.test(local);
+// the url without the origin, when it is the page's own
+const own = (url: string) => (url.startsWith(location.origin) ? url.slice(location.origin.length) : url);
+
+// a same-origin url as the backend routes it, without the origin or the base
+const path = (url: string) => {
+    const local = own(url);
+    return local.startsWith(BASE_HREF) ? local.slice(BASE_HREF.length - 1) : local;
 };
 
-const path = (url: string) => (url.startsWith('/') ? url : url.slice(location.origin.length));
+// only editor-api's own REST calls are intercepted; asset files, the engine and the cdn are not
+const isApi = (url: string, method: string) => {
+    const local = path(url);
+    if (local.startsWith('/api/') || /^\/editor\/scene\/\d+\/tips\/[^/?]+(?:\?|$)/.test(local)) {
+        return true;
+    }
+
+    // under a base, hosted's own services share the origin, so a write outside the base is answered
+    // here too rather than reaching them as the signed-in user
+    const site = own(url);
+    return (
+        BASE_HREF !== '/' &&
+        site.startsWith('/') &&
+        !site.startsWith('//') &&
+        !site.startsWith(BASE_HREF) &&
+        !['GET', 'HEAD'].includes(method.toUpperCase())
+    );
+};
 
 /**
  * Routes a REST call to the local backend once the page's service worker can answer the native loads
@@ -140,7 +162,7 @@ export class ApiXhr extends XMLHttpRequest {
      * @param args - The remaining native arguments (async, user, password).
      */
     override open(method: string, url: string | URL, ...args: any[]) {
-        this.#api = isApi(String(url));
+        this.#api = isApi(String(url), method);
         if (!this.#api) {
             super.open(method, url, ...(args as []));
             return;
@@ -272,10 +294,10 @@ export class ApiXhr extends XMLHttpRequest {
 export const localFetch: typeof fetch = async (input, init) => {
     const req = input instanceof Request ? input : null;
     const url = req ? req.url : String(input);
-    if (!isApi(url)) {
+    const method = init?.method ?? req?.method ?? 'GET';
+    if (!isApi(url, method)) {
         return nativeFetch(input, init);
     }
-    const method = init?.method ?? req?.method ?? 'GET';
     const {
         status,
         body: data,

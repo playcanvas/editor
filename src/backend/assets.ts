@@ -1,5 +1,7 @@
 import type ShareDB from 'sharedb';
 
+import { BASE_HREF } from '@/common/base-href';
+
 import { animationMeta, glbJson, gsplatMeta, isNormalMap, modelMeta, pngInfo, textureMetaOps } from './asset-meta';
 import { variantOpt } from './basisu';
 import { BRANCH_ID, PROJECT_ID, PROJECT_SETTINGS_ID, PROJECT_USER_SETTINGS_ID, USER_ID, schema } from './config-base';
@@ -1345,7 +1347,7 @@ export const storeClone = async (id: number, body: unknown): Promise<RestReply> 
 
     const files = await Promise.all(
         [`${mod.file}.js`, `${mod.file}.wasm.js`, `${mod.file}.wasm.wasm`].map(async (filename) => {
-            const res = await fetch(`/module/${filename}`);
+            const res = await fetch(`${BASE_HREF}module/${filename}`);
             return res.ok
                 ? { filename, type: res.headers.get('content-type') ?? '', bytes: await res.arrayBuffer() }
                 : null;

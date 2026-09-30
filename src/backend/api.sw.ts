@@ -1,3 +1,5 @@
+import { BASE_HREF } from '@/common/base-href';
+
 /**
  * Stands in for `src/sw/url-map.sw.ts` in local mode. Native loads under `/api/` (module imports
  * and `<script src>`) never reach the page's fetch shim, so they are relayed to the page, which
@@ -5,6 +7,9 @@
  * by path.
  */
 const worker = self as unknown as ServiceWorkerGlobalScope;
+
+// the api path under the build's base, e.g. /try/api/
+const API = `${BASE_HREF}api/`;
 
 // a relayed load gives up after this long rather than hanging the page's import or image
 const RELAY_TIMEOUT = 30000;
@@ -58,7 +63,9 @@ worker.addEventListener('message', (event) => {
 
 worker.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
-    if (url.origin === worker.location.origin && url.pathname.startsWith('/api/')) {
+    // under a base, a page's own `/api/` loads and those the base prefixes both reach the backend,
+    // so none escapes to hosted's real api on the same origin
+    if (url.origin === worker.location.origin && (url.pathname.startsWith('/api/') || url.pathname.startsWith(API))) {
         event.respondWith(relay(event));
     }
 });

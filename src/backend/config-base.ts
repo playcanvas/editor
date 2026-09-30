@@ -1,4 +1,5 @@
 import type { BackendServices } from '@/common/backend';
+import { BASE_HREF } from '@/common/base-href';
 import { Schema } from '@/editor-api/schema';
 import SCHEMA from '@/json/editor-schema.json';
 
@@ -83,20 +84,28 @@ export const UNSUPPORTED_SERVICES: (keyof BackendServices)[] = [
 ];
 
 // the url block every local page shares. frontend is root-absolute, not './': `scenes-load.ts`
-// pushStates to /editor/scene/<id>, which would otherwise repoint every worker and wasm url
+// pushStates to /editor/scene/<id>, which would otherwise repoint every worker and wasm url. home
+// carries the base, since page code builds its editor and asset urls on it
 export const URL_BASE = {
     api: '/api',
-    home: location.origin,
-    frontend: '/',
+    home: `${location.origin}${BASE_HREF.slice(0, -1)}`,
+    frontend: BASE_HREF,
     // the build's copy of the cdn engine, for script parsing, intellisense and classic launch; the
     // editor viewport runs the bundled engine and esm launch imports the module build
-    engine: `${location.origin}/js/engine/playcanvas-${ENGINE_VERSION}.min.js`,
+    engine: `${location.origin}${BASE_HREF}js/engine/playcanvas-${ENGINE_VERSION}.min.js`,
     realtime: { http: REALTIME_URL },
     messenger: { http: '', ws: MESSENGER_URL },
     relay: { http: '', ws: RELAY_URL }
 };
 
-export const MODULE_URL = `${location.origin}${URL_BASE.frontend}module/`;
+export const MODULE_URL = `${location.origin}${BASE_HREF}module/`;
+
+/**
+ * The page's path as hosted names it, without the base, e.g. /try/editor/scene/1 -> /editor/scene/1.
+ *
+ * @returns The path.
+ */
+export const pagePath = () => location.pathname.slice(BASE_HREF.length - 1);
 
 // the viewport's texture and mesh decoders, as the hosted editor config lists them
 export const WASM_MODULES = [

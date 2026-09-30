@@ -1,4 +1,4 @@
-import { PROJECT_ID, USER_ID } from '@/backend/config-base';
+import { PROJECT_ID, URL_BASE, USER_ID } from '@/backend/config-base';
 import { installProjectSync } from '@/backend/project';
 import { installRestShim } from '@/backend/rest-shim';
 import { installSocketShim } from '@/backend/socket';
@@ -30,7 +30,7 @@ restRequest('GET', `/api/users/${USER_ID}`).then(({ status, body }) => {
 if (DEFAULT_CONFIG.scene.id) {
     restRequest('GET', `/api/scenes/${DEFAULT_CONFIG.scene.id}`).then(({ status }) => {
         if (status === 404) {
-            location.replace(`/editor/project/${PROJECT_ID}${location.search}`);
+            location.replace(`${URL_BASE.home}/editor/project/${PROJECT_ID}${location.search}`);
         }
     });
 }

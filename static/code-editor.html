@@ -7,23 +7,23 @@
     <meta name='robots' content='noindex' />
     <meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no' />
 
-    <link href='/css/code-editor.css' rel='stylesheet' />
-    <link rel='icon' type='image/png' href='/static/img/favicon_code.png' />
-    <link rel="stylesheet" data-name="vs/editor/editor.main" href="/js/monaco-editor/min/vs/editor/editor.main.css"/>
+    <link href='__BASE_HREF__css/code-editor.css' rel='stylesheet' />
+    <link rel='icon' type='image/png' href='__BASE_HREF__static/img/favicon_code.png' />
+    <link rel="stylesheet" data-name="vs/editor/editor.main" href="__BASE_HREF__js/monaco-editor/min/vs/editor/editor.main.css"/>
 
-    <link rel="prefetch" href="/js/esm-script.worker.js">
+    <link rel="prefetch" href="__BASE_HREF__js/esm-script.worker.js">
 </head>
 <body class="code-editor">
     <!-- monaco -->
     <script>
-        var require = { paths: { vs: '/js/monaco-editor/min/vs' } };
+        var require = { paths: { vs: '__BASE_HREF__js/monaco-editor/min/vs' } };
     </script>
-    <script src="/js/monaco-editor/min/vs/loader.js"></script>
-    <script src="/js/monaco-editor/min/vs/editor/editor.main.nls.js"></script>
-    <script src="/js/monaco-editor/min/vs/editor/editor.main.js"></script>
+    <script src="__BASE_HREF__js/monaco-editor/min/vs/loader.js"></script>
+    <script src="__BASE_HREF__js/monaco-editor/min/vs/editor/editor.main.nls.js"></script>
+    <script src="__BASE_HREF__js/monaco-editor/min/vs/editor/editor.main.js"></script>
 
     <!-- stands in for the server's injected config and title: sets them and routes the page's requests and sockets to the local backend -->
-    <script src='/js/backend/code-editor.js'></script>
-    <script src='/js/code-editor.js'></script>
+    <script src='__BASE_HREF__js/backend/code-editor.js'></script>
+    <script src='__BASE_HREF__js/code-editor.js'></script>
 </body>
 </html>

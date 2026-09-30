@@ -1,3 +1,4 @@
+import { BASE_HREF } from '@/common/base-href';
 import type { AssetObserver } from '@/editor-api';
 
 editor.once('load', () => {
@@ -21,7 +22,7 @@ editor.once('load', () => {
             // Use the download API endpoint which properly handles filenames
             // including special characters like # that would otherwise be URL-encoded
             const branchId = (config.self.branch as { id: string }).id;
-            window.open(`${config.url.api}/assets/${asset.get('id')}/download?branchId=${branchId}`);
+            window.open(`${BASE_HREF}api/assets/${asset.get('id')}/download?branchId=${branchId}`);
         }
     });
 });
