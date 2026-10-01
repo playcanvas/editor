@@ -1,3 +1,4 @@
+
 const api = editor.api.globals;
 
 const log = (msg: string) => console.log(`[Editor Driver] ${msg}`);

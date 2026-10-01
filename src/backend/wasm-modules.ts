@@ -1,3 +1,4 @@
+import { API_PATH } from '../common/base-href';
 import { LOAD_SCRIPT_AFTER_ENGINE, LOAD_SCRIPT_BEFORE_ENGINE } from '../core/constants';
 import type { LaunchConfig } from '../editor-api';
 
@@ -25,7 +26,7 @@ type ScriptSettings = Partial<
  */
 export const fileUrl = (a: LaunchAsset | undefined, branchId: string) =>
     a?.file
-        ? `/api/assets/files/${encodeURIComponent(a.file.filename)}?id=${a.id}&branchId=${branchId}&t=${a.file.hash ?? ''}`
+        ? `${API_PATH}assets/files/${encodeURIComponent(a.file.filename)}?id=${a.id}&branchId=${branchId}&t=${a.file.hash ?? ''}`
         : '';
 
 /**

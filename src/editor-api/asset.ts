@@ -228,7 +228,7 @@ class Asset extends Events {
      * Loads asset from the server without subscribing to realtime changes.
      */
     async load() {
-        const response = await api.transport.fetch(`${api.apiUrl}/assets/${this.get('id')}?branchId=${api.branchId}`);
+        const response = await api.transport.fetch(`${apiBase()}/assets/${this.get('id')}?branchId=${api.branchId}`);
         if (!response.ok) {
             throw new Error(`${response.status}: ${response.statusText}`);
         }

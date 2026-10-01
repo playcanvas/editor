@@ -9,8 +9,7 @@ import {
     UNSUPPORTED_SERVICES,
     URL_BASE,
     USERNAME,
-    USER_ID,
-    pagePath
+    USER_ID
 } from '@/backend/config-base';
 import { installProjectSync } from '@/backend/project';
 import { installRestShim } from '@/backend/rest-shim';
@@ -18,7 +17,7 @@ import { installSocketShim } from '@/backend/socket';
 import type { CodeEditorConfig } from '@/editor-api';
 
 // /editor/code/<projectId>
-const projectId = parseInt(pagePath().split('/').filter(Boolean)[2], 10) || PROJECT_ID;
+const projectId = parseInt(location.pathname.split('/').filter(Boolean)[2], 10) || PROJECT_ID;
 
 // ProjectSettings has no `id`, but the code editor reads the same settings observer as the editor
 const settings = { ...PROJECT_SETTINGS, id: PROJECT_SETTINGS_ID } as unknown as CodeEditorConfig['project']['settings'];
@@ -53,7 +52,6 @@ window.config = {
     title,
     url: {
         ...URL_BASE,
-        launch: `${URL_BASE.home}/launch/`,
         autocomplete: ''
     },
     sentry: { enabled: false },

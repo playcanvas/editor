@@ -9,8 +9,7 @@ import {
     UNSUPPORTED_SERVICES,
     URL_BASE,
     USERNAME,
-    USER_ID,
-    pagePath
+    USER_ID
 } from '@/backend/config-base';
 import { installProjectSync } from '@/backend/project';
 import { installRestShim } from '@/backend/rest-shim';
@@ -18,6 +17,7 @@ import { installSocketShim } from '@/backend/socket';
 import type { LaunchAsset } from '@/backend/wasm-modules';
 import { engineScripts, fileUrl, wasmModules } from '@/backend/wasm-modules';
 import { restRequest } from '@/backend/worker-client';
+import { BASE_HREF } from '@/common/base-href';
 import type { LaunchConfig } from '@/editor-api';
 
 // a variable, so the bundler leaves the import to the page's import map
@@ -25,8 +25,8 @@ const ENGINE = 'playcanvas';
 
 type ImportMap = { imports?: Record<string, string> };
 
-// /launch/<sceneId>
-const sceneId = pagePath().split('/').filter(Boolean)[1] ?? '';
+// <base><sceneId>
+const sceneId = location.pathname.slice(BASE_HREF.length);
 
 // ProjectSettings has no `id`, but the launch page reads the same settings observer as the editor
 const settings = { ...PROJECT_SETTINGS, id: PROJECT_SETTINGS_ID } as unknown as LaunchConfig['project']['settings'];

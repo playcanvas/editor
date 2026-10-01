@@ -1,4 +1,4 @@
-import { BASE_HREF } from '@/common/base-href';
+import { SW_SCOPE, SW_URL } from '@/common/base-href';
 import { registerSW } from '@/common/service-worker';
 
 import { MESSENGER_URL, REALTIME_URL, RELAY_URL } from './config-base';
@@ -17,10 +17,6 @@ const ASSET_NEW = '{"name":"asset.new"';
 
 // a create reply stops waiting for its `asset.new` after this long, e.g. when a reconnect missed it
 const ASSET_WAIT = 10000;
-
-// the service worker that answers native `/api/` loads, see `vite.config.mjs` LOCAL_SW_ROUTE. it
-// claims only the base, so a build under /try/ never controls the hosted pages beside it
-const SW_URL = `${BASE_HREF}editor/scene/js/url-map.sw.js`;
 
 // open messenger sockets; without one no `asset.new` ever arrives
 let messengers = 0;
@@ -113,7 +109,7 @@ let sw: Promise<string | undefined> | null = null;
  * @returns The registration error, if the page can't have a service worker.
  */
 export const controlled = () => {
-    sw ??= registerSW(SW_URL, BASE_HREF)
+    sw ??= registerSW(SW_URL, SW_SCOPE)
         .then(async ({ error, swc, worker }) => {
             if (error) {
                 return error;

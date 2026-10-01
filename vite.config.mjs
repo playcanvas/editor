@@ -16,7 +16,8 @@ const production = process.env.NODE_ENV === 'production';
 
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 
-// the path the build is served under, e.g. /try/ to host it at playcanvas.com/try, like SuperSplat's
+// the path the build's files and local api are served under, e.g. /editor/_local/ on playcanvas.com, where
+// the local pages keep the hosted editor's urls
 const BASE_HREF = process.env.BASE_HREF || '/';
 if (!/^\/(.+\/)?$/.test(BASE_HREF)) {
     throw new Error(`BASE_HREF must start and end with a slash: ${BASE_HREF}`);
@@ -88,12 +89,14 @@ const LOCAL_PAGES = ['editor', 'launch', 'code-editor'];
 const LOCAL_SHELLS = [
     [/^\/editor\/code\//, '/code-editor.html'],
     [/^\/editor\/(scene|project)\//, '/index.html'],
-    [/^\/launch\//, '/launch.html']
+    [new RegExp(`^${BASE_HREF}\\d+$`), '/launch.html']
 ];
 
-// `assets-mapping.ts` registers the service worker at its hosted path and claims the base's scope
-const LOCAL_SW_ROUTE = '/editor/scene/js/url-map.sw.js';
-const LOCAL_SW_FILE = '/js/backend/api.sw.js';
+// `assets-mapping.ts` registers the service worker at its hosted path under the base (see `SW_URL` in
+// src/common/base-href.ts) and claims the hosted editor's pages, or the root without a base
+const LOCAL_SW_ROUTE = `${BASE_HREF}editor/scene/js/url-map.sw.js`;
+const LOCAL_SW_FILE = `${BASE_HREF}js/backend/api.sw.js`;
+const LOCAL_SW_SCOPE = BASE_HREF === '/' ? '/' : '/editor/';
 
 const STUBBED_NODE_MODULES = ['worker_threads', 'path', 'fs'];
 // the font-generate worker bundles msdfgen-wasm, whose node-only branches pull these in
@@ -697,21 +700,18 @@ const localRoutingPlugin = (local) => ({
             return;
         }
         server.middlewares.use((req, res, next) => {
-            const [url] = (req.url || '').split('?');
-
-            // the hosted url shape under the base, e.g. /try/editor/scene/1 -> /editor/scene/1
-            const pathname = url.startsWith(BASE_HREF) ? url.slice(BASE_HREF.length - 1) : url;
+            const [pathname] = (req.url || '').split('?');
 
             if (pathname === LOCAL_SW_ROUTE) {
-                req.url = `${BASE_HREF}${LOCAL_SW_FILE.slice(1)}`;
-                res.setHeader('Service-Worker-Allowed', BASE_HREF);
+                req.url = LOCAL_SW_FILE;
+                res.setHeader('Service-Worker-Allowed', LOCAL_SW_SCOPE);
                 next();
                 return;
             }
 
             // vite's spa fallback would answer a navigation to /api/* with index.html, and the
             // local rest shim expects anything that escapes it to fail, not to parse as json
-            if (pathname.startsWith('/api/')) {
+            if (pathname.startsWith('/api/') || pathname.startsWith(`${BASE_HREF}api/`)) {
                 res.statusCode = 404;
                 res.end();
                 return;

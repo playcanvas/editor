@@ -1,6 +1,6 @@
 import type ShareDB from 'sharedb';
 
-import { BASE_HREF } from '@/common/base-href';
+import { API_PATH, BASE_HREF } from '@/common/base-href';
 
 import { animationMeta, glbJson, gsplatMeta, isNormalMap, modelMeta, pngInfo, textureMetaOps } from './asset-meta';
 import { variantOpt } from './basisu';
@@ -318,7 +318,7 @@ const path = (parent: number | null): number[] =>
     parent ? [...((assets.get(parent)?.doc.data.path as number[]) ?? []), parent] : [];
 
 const fileUrl = (id: number, filename: string) =>
-    `/api/assets/${id}/file/${encodeURIComponent(filename)}?branchId=${BRANCH_ID}`;
+    `${API_PATH}assets/${id}/file/${encodeURIComponent(filename)}?branchId=${BRANCH_ID}`;
 
 /**
  * Renders an asset the way the backend's `Asset.render()` does for the editor: the live sharedb

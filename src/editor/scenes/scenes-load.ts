@@ -1,4 +1,3 @@
-import { BASE_HREF } from '@/common/base-href';
 import { config } from '@/editor/config';
 import { inPlace } from '@/editor/pickers/picker-url';
 
@@ -20,7 +19,7 @@ editor.once('load', () => {
 
     // Change URL to project, unload current scene and open scene picker in that same history entry
     const goToProject = function () {
-        history.replaceState(null, 'Editor', `${BASE_HREF}editor/project/${config.project.id}${window.location.search}`);
+        history.replaceState(null, 'Editor', `/editor/project/${config.project.id}${window.location.search}`);
         editor.call('scene:unload');
         inPlace(() => editor.call('picker:scene'));
     };
@@ -66,10 +65,10 @@ editor.once('load', () => {
 
         // add history state
         if (pushState) {
-            if (history.length === 1 && window.location.pathname.startsWith(`${BASE_HREF}editor/scene/`)) {
-                history.replaceState(null, 'Editor', `${BASE_HREF}editor/scene/${id}${window.location.search}`);
+            if (history.length === 1 && window.location.pathname.startsWith('/editor/scene/')) {
+                history.replaceState(null, 'Editor', `/editor/scene/${id}${window.location.search}`);
             } else {
-                history.pushState(null, 'Editor', `${BASE_HREF}editor/scene/${id}${window.location.search}`);
+                history.pushState(null, 'Editor', `/editor/scene/${id}${window.location.search}`);
             }
         }
 

@@ -484,7 +484,7 @@ class Assets extends Events {
         this.emit('load:progress', 0.1);
 
         const response = await api.transport.fetch(
-            `${api.apiUrl}/projects/${api.projectId}/assets?branchId=${api.branchId}&view=${options.view || 'designer'}`
+            `${apiBase()}/projects/${api.projectId}/assets?branchId=${api.branchId}&view=${options.view || 'designer'}`
         );
         if (!response.ok) {
             console.error(`Could not load assets: [${response.status}] - ${response.statusText}`);
@@ -541,7 +541,7 @@ class Assets extends Events {
         this.emit('load:progress', 0.1);
 
         const response = await api.transport.fetch(
-            `${api.apiUrl}/projects/${api.projectId}/assets?branchId=${api.branchId}&view=${options.view || 'designer'}`
+            `${apiBase()}/projects/${api.projectId}/assets?branchId=${api.branchId}&view=${options.view || 'designer'}`
         );
         if (!response.ok) {
             console.error(`Could not load assets: [${response.status}] - ${response.statusText}`);
@@ -1248,7 +1248,7 @@ class Assets extends Events {
      * @param assets - The assets
      */
     async delete(assets: Asset[]) {
-        const response = await api.transport.fetch(`${api.apiUrl}/assets`, {
+        const response = await api.transport.fetch(`${apiBase()}/assets`, {
             body: JSON.stringify({
                 assets: assets.map((a: any) => a.get('id')),
                 branchId: api.branchId

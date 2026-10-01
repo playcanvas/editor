@@ -1,4 +1,4 @@
-import { BASE_HREF } from '@/common/base-href';
+import { API_PATH, BASE_HREF } from '@/common/base-href';
 
 import { assetLoaded, controlled } from './socket';
 import type { RestReply } from './worker-client';
@@ -17,10 +17,10 @@ const nativeFetch = globalThis.fetch.bind(globalThis);
 // the url without the origin, when it is the page's own
 const own = (url: string) => (url.startsWith(location.origin) ? url.slice(location.origin.length) : url);
 
-// a same-origin url as the backend routes it, without the origin or the base
+// a same-origin url as the backend routes it: without the origin, and the local api as `/api/`
 const path = (url: string) => {
     const local = own(url);
-    return local.startsWith(BASE_HREF) ? local.slice(BASE_HREF.length - 1) : local;
+    return local.startsWith(API_PATH) ? `/api/${local.slice(API_PATH.length)}` : local;
 };
 
 // only editor-api's own REST calls are intercepted; asset files, the engine and the cdn are not
@@ -30,8 +30,8 @@ const isApi = (url: string, method: string) => {
         return true;
     }
 
-    // under a base, hosted's own services share the origin, so a write outside the base is answered
-    // here too rather than reaching them as the signed-in user
+    // under a base, hosted's own services share the origin and the page's urls, so a write outside the
+    // base is answered here too rather than reaching them as the signed-in user
     const site = own(url);
     return (
         BASE_HREF !== '/' &&

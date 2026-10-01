@@ -29,7 +29,7 @@ export default [
     },
     {
         files: ['src/**/*.ts'], // api urls come from the page config
-        ignores: ['src/sw/**'], // hosted's url map
+        ignores: ['src/sw/**', 'src/backend/**'], // hosted's url map, and the local backend that answers the api
         rules: {
             'no-restricted-syntax': [
                 'error',

@@ -1,5 +1,4 @@
 import { config } from '@/code-editor/config';
-import { BASE_HREF } from '@/common/base-href';
 
 editor.once('load', () => {
     // Update url with new tab order
@@ -14,7 +13,7 @@ editor.once('load', () => {
             }
         }
 
-        let url = `${BASE_HREF}editor/code/${config.project.id}`;
+        let url = `/editor/code/${config.project.id}`;
 
         const query = [];
         const params = new URLSearchParams(location.search);
