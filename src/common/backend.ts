@@ -204,19 +204,17 @@ export const services = (rest: Rest): Required<BackendServices> => ({
     }
 });
 
-// the sign-up page a host names in a `signup-url` meta tag, offered in place of what its backend lacks
-const SIGNUP = (globalThis.document?.querySelector('meta[name="signup-url"]') as HTMLMetaElement | null)?.content;
+// a host's own message for what its backend lacks, as html in a `<template id="unsupported-message">`
+const HOSTED = globalThis.document?.getElementById('unsupported-message') as HTMLTemplateElement | null;
 
 /** The error an unsupported operation reports through its caller's usual error path. */
-export const UNSUPPORTED = SIGNUP ? 'Sign up to use this feature' : 'Not available with this backend';
+export const UNSUPPORTED = HOSTED?.content.textContent?.trim() || 'Not available with this backend';
 
-/** {@link UNSUPPORTED} for the status bar and tooltips, with the sign-up page linked. */
-export const UNSUPPORTED_HTML = SIGNUP
-    ? `<a href="${SIGNUP.replace(/&/g, '&amp;').replace(/"/g, '&quot;')}" target="_blank" rel="noopener">Sign up</a> to use this feature`
-    : UNSUPPORTED;
+/** {@link UNSUPPORTED} for the status bar and tooltips, as the host's html. */
+export const UNSUPPORTED_HTML = HOSTED?.innerHTML.trim() || UNSUPPORTED;
 
-/** The tooltip options for an unsupported action, hoverable so its link can be clicked. */
-export const UNSUPPORTED_TIP = { html: UNSUPPORTED_HTML, hoverable: !!SIGNUP };
+/** The tooltip options for an unsupported action, hoverable so links in the host's message can be clicked. */
+export const UNSUPPORTED_TIP = { html: UNSUPPORTED_HTML, hoverable: !!HOSTED };
 
 let instance: Backend | null = null;
 
