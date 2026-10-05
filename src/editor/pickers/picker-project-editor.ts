@@ -1,6 +1,6 @@
 import { Button } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED } from '@/common/backend';
+import { backend, UNSUPPORTED_TIP } from '@/common/backend';
 import { TooltipHandle } from '@/common/tooltips';
 import { PROJECTS_OPENED_KEY } from '@/core/constants';
 import { config } from '@/editor/config';
@@ -42,7 +42,7 @@ editor.once('load', () => {
     const seeAll = new Button({ class: 'project-cms-button', text: 'See all projects', enabled: listed });
     leftPanel.append(seeAll);
     if (!listed) {
-        TooltipHandle.attach({ target: seeAll.dom, text: UNSUPPORTED, align: 'bottom' });
+        TooltipHandle.attach({ target: seeAll.dom, ...UNSUPPORTED_TIP, align: 'bottom' });
     }
     seeAll.on('click', () => openProjects());
 

@@ -1,6 +1,6 @@
 import { Container, Label, Menu, MenuItem, Button } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED } from '@/common/backend';
+import { backend, UNSUPPORTED_TIP } from '@/common/backend';
 import { installEllipsisTooltips } from '@/common/ellipsis-tooltip';
 import { supports, service } from '@/common/supports';
 import { TooltipHandle } from '@/common/tooltips';
@@ -1358,7 +1358,7 @@ editor.once('load', () => {
             if (!backend().publishing) {
                 const tip = TooltipHandle.attach({
                     target: primary.dom,
-                    text: UNSUPPORTED,
+                    ...UNSUPPORTED_TIP,
                     align: 'bottom',
                     root: editor.call('layout.root')
                 });
@@ -1377,7 +1377,7 @@ editor.once('load', () => {
                 del.enabled = false;
                 const tip = TooltipHandle.attach({
                     target: del.dom,
-                    text: UNSUPPORTED,
+                    ...UNSUPPORTED_TIP,
                     align: 'bottom',
                     root: editor.call('layout.root')
                 });

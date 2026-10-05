@@ -1,6 +1,6 @@
 import { Overlay, Label, Button, Container, BooleanInput, Panel, Progress, TextInput } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED } from '@/common/backend';
+import { backend, UNSUPPORTED_TIP } from '@/common/backend';
 import { supports } from '@/common/supports';
 import { TooltipHandle } from '@/common/tooltips';
 import { bytesToHuman } from '@/common/utils';
@@ -522,7 +522,7 @@ editor.once('load', () => {
     // one tooltip, moved to each rebuilt store upload button
     const publishTooltip = backend().storePublishing
         ? null
-        : TooltipHandle.make({ text: UNSUPPORTED, align: 'bottom' });
+        : TooltipHandle.make({ ...UNSUPPORTED_TIP, align: 'bottom' });
 
     // controllers
 

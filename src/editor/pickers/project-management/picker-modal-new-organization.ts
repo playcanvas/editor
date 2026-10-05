@@ -1,6 +1,6 @@
 import { Container, Label, TextInput } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED } from '@/common/backend';
+import { backend, UNSUPPORTED_TIP } from '@/common/backend';
 import { TooltipHandle } from '@/common/tooltips';
 import { config } from '@/editor/config';
 
@@ -88,7 +88,7 @@ editor.once('load', () => {
     const createButton = button({ kind: 'primary', text: 'Create organization', enabled: false });
     footer.append(createButton);
     if (!backend().accountManagement) {
-        TooltipHandle.attach({ root: overlay.dom, target: createButton.dom, text: UNSUPPORTED, align: 'bottom' });
+        TooltipHandle.attach({ root: overlay.dom, target: createButton.dom, ...UNSUPPORTED_TIP, align: 'bottom' });
     }
 
     createButton.on('click', () => {

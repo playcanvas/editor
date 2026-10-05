@@ -11,7 +11,7 @@ import {
     TextInput
 } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED } from '@/common/backend';
+import { backend, UNSUPPORTED_TIP } from '@/common/backend';
 import { createLog } from '@/common/sentry';
 import { service } from '@/common/supports';
 import { tooltip, tooltipSimpleItem, TooltipHandle } from '@/common/tooltips';
@@ -590,7 +590,7 @@ editor.once('load', () => {
     if (!backend().publishing) {
         TooltipHandle.attach({
             target: btnPublish.dom,
-            text: UNSUPPORTED,
+            ...UNSUPPORTED_TIP,
             align: 'top',
             root: editor.call('layout.root')
         });
@@ -669,7 +669,7 @@ editor.once('load', () => {
     if (!backend().downloads) {
         TooltipHandle.attach({
             target: btnWebDownload.dom,
-            text: UNSUPPORTED,
+            ...UNSUPPORTED_TIP,
             align: 'top',
             root: editor.call('layout.root')
         });

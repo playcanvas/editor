@@ -3,7 +3,7 @@ import filenamify from 'filenamify/browser';
 import hljs from 'highlight.js/lib/core';
 import javascript from 'highlight.js/lib/languages/javascript';
 
-import { backend, UNSUPPORTED } from '@/common/backend';
+import { backend, UNSUPPORTED_TIP } from '@/common/backend';
 import { TooltipHandle } from '@/common/tooltips';
 import { bytesToHuman } from '@/common/utils';
 import { config } from '@/editor/config';
@@ -514,7 +514,7 @@ editor.once('load', () => {
         });
         topPanel.append(importButton);
         if (!importable) {
-            TooltipHandle.attach({ target: importButton.dom, text: UNSUPPORTED, align: 'bottom' });
+            TooltipHandle.attach({ target: importButton.dom, ...UNSUPPORTED_TIP, align: 'bottom' });
         }
 
         importButton.on('click', () => {

@@ -1,6 +1,6 @@
 import { Element, Container, Label, TextInput, TextAreaInput, BooleanInput } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED } from '@/common/backend';
+import { backend, UNSUPPORTED_TIP } from '@/common/backend';
 import { TooltipHandle } from '@/common/tooltips';
 import { config } from '@/editor/config';
 
@@ -88,7 +88,7 @@ editor.once('load', () => {
     const unlockButton = button({ kind: 'primary', icon: 'E340', text: 'Unlock' });
     lockedContainer.append(unlockButton);
     if (!managed) {
-        TooltipHandle.attach({ target: unlockButton.dom, text: UNSUPPORTED, align: 'bottom' });
+        TooltipHandle.attach({ target: unlockButton.dom, ...UNSUPPORTED_TIP, align: 'bottom' });
     }
     lockedContainer.style.display = 'none'; // hide by default
 
@@ -343,7 +343,7 @@ editor.once('load', () => {
 
     const exportable = !!(backend().projectExport && backend().jobs);
     if (!exportable) {
-        TooltipHandle.attach({ target: exportProjectButton.dom, text: UNSUPPORTED, align: 'bottom' });
+        TooltipHandle.attach({ target: exportProjectButton.dom, ...UNSUPPORTED_TIP, align: 'bottom' });
     }
 
     const loader = new Element({

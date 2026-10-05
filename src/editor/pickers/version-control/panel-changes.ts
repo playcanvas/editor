@@ -1,6 +1,6 @@
 import { Container, TextAreaInput } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED } from '@/common/backend';
+import { backend, UNSUPPORTED_TIP } from '@/common/backend';
 import { createLog } from '@/common/sentry';
 import { service } from '@/common/supports';
 import { TooltipHandle } from '@/common/tooltips';
@@ -106,7 +106,7 @@ export const createChangesPanel = () => {
     form.dom.appendChild(create);
     const creatable = !!backend().checkpoints && !!backend().jobs;
     if (!creatable) {
-        TooltipHandle.attach({ target: create, text: UNSUPPORTED, align: 'bottom' });
+        TooltipHandle.attach({ target: create, ...UNSUPPORTED_TIP, align: 'bottom' });
     }
 
     const gateCreate = () => {

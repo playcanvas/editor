@@ -1,6 +1,6 @@
 import { BooleanInput, Container, Element, Label, SelectInput, TextAreaInput, TextInput } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED } from '@/common/backend';
+import { backend, UNSUPPORTED_TIP } from '@/common/backend';
 import { service } from '@/common/supports';
 import { TooltipHandle } from '@/common/tooltips';
 import { config } from '@/editor/config';
@@ -327,7 +327,7 @@ editor.once('load', () => {
 
     const createBtn = button({ kind: 'primary', text: 'Create project' });
     footer.append(createBtn);
-    const createTooltip = TooltipHandle.make({ root: overlay.dom, text: UNSUPPORTED, align: 'bottom' });
+    const createTooltip = TooltipHandle.make({ root: overlay.dom, ...UNSUPPORTED_TIP, align: 'bottom' });
 
     // attach listener to create button; clicks while it's busy are ignored, so nothing is made twice
     createBtn.on('click', () => {

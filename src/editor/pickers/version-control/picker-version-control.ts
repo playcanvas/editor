@@ -1,6 +1,6 @@
 import { Button, Container, Overlay } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED } from '@/common/backend';
+import { backend, UNSUPPORTED_TIP } from '@/common/backend';
 import { installEllipsisTooltips } from '@/common/ellipsis-tooltip';
 import { createLog } from '@/common/sentry';
 import { supports, service } from '@/common/supports';
@@ -198,7 +198,7 @@ editor.once('load', () => {
     compareBar.append(btnRunCompare);
     const diffable = !!backend().diffs && !!backend().jobs;
     if (!diffable) {
-        TooltipHandle.attach({ target: btnRunCompare.dom, text: UNSUPPORTED, align: 'top' });
+        TooltipHandle.attach({ target: btnRunCompare.dom, ...UNSUPPORTED_TIP, align: 'top' });
     }
 
     // progress widgets (kept infra)

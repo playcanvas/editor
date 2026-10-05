@@ -1,7 +1,7 @@
 import type { MenuItem } from '@playcanvas/pcui';
 import { Button, Container, Element, Label, Menu, Overlay, TextInput } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED } from '@/common/backend';
+import { backend, UNSUPPORTED_TIP } from '@/common/backend';
 import { supports } from '@/common/supports';
 import { TooltipHandle } from '@/common/tooltips';
 import { bytesToHuman, countToHuman, escapeHtml } from '@/common/utils';
@@ -561,7 +561,7 @@ editor.once('load', () => {
     const accounts = !!backend().accountManagement;
     // in the overlay, since the layout root's tooltips sit below the page
     const unsupported = (target: Element, align: 'top' | 'bottom' | 'left' | 'right' = 'bottom') =>
-        TooltipHandle.attach({ root: overlay.dom, target: target.dom, text: UNSUPPORTED, align });
+        TooltipHandle.attach({ root: overlay.dom, target: target.dom, ...UNSUPPORTED_TIP, align });
 
     const panel = box('cms-root');
     overlay.append(panel);
@@ -1011,7 +1011,7 @@ editor.once('load', () => {
     // one tooltip, moved to each rebuilt upgrade button
     const upgradeTooltip = accounts
         ? null
-        : TooltipHandle.make({ root: overlay.dom, text: UNSUPPORTED, align: 'right' });
+        : TooltipHandle.make({ root: overlay.dom, ...UNSUPPORTED_TIP, align: 'right' });
 
     // storage breakdown, anchored next to the storage card
     const storagePopover = box('cms-storage-popover');

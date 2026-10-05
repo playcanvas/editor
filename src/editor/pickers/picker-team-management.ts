@@ -1,6 +1,6 @@
 import { Element, Label, Button, Menu, MenuItem, Container, TextInput } from '@playcanvas/pcui';
 
-import { backend, UNSUPPORTED } from '@/common/backend';
+import { backend, UNSUPPORTED_TIP } from '@/common/backend';
 import { supports } from '@/common/supports';
 import { TooltipHandle } from '@/common/tooltips';
 
@@ -32,7 +32,7 @@ editor.once('load', () => {
 
     // team edits need the backend's team management; one tooltip follows the hovered blocked control
     const managed = !!backend().teamManagement;
-    const unsupported = managed ? null : TooltipHandle.make({ text: UNSUPPORTED, align: 'top' });
+    const unsupported = managed ? null : TooltipHandle.make({ ...UNSUPPORTED_TIP, align: 'top' });
     const explain = (el: Element) => {
         if (unsupported) {
             el.dom.addEventListener('mouseenter', () => unsupported.attach(el.dom));
