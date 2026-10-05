@@ -18,6 +18,6 @@ export const SW_URL = `${BASE_HREF}editor/scene/js/url-map.sw.js`;
 
 /**
  * The pages that service worker controls. Hosted launch has its own host, so the root; under a base, the
- * hosted editor's pages, which the local pages share.
+ * hosted editor's pages, which the local pages share, from `/editor` itself down.
  */
-export const SW_SCOPE = BASE_HREF === '/' ? '/' : '/editor/';
+export const SW_SCOPE = BASE_HREF === '/' ? '/' : '/editor';

@@ -69,6 +69,7 @@ const ENGINE_BUILD = 'node_modules/playcanvas/build';
 // the cdn's so the engine settings panel shows its version
 const LOCAL_ASSETS = [
     { src: 'static/index.html', dest: 'index.html' },
+    { src: 'static/editor-blank.html', dest: 'editor-blank.html' },
     { src: 'static/code-editor.html', dest: 'code-editor.html' },
     { src: 'static/launch.html', dest: 'launch.html' },
     { src: 'static/js/pc-bootstrap.js', dest: 'js/pc-bootstrap.js' },
@@ -82,11 +83,12 @@ const LOCAL_ASSETS = [
 const OUT_DIR = 'dist';
 
 // the pages whose offline shell loads a local backend bootstrap before the page bundle
-const LOCAL_PAGES = ['editor', 'launch', 'code-editor'];
+const LOCAL_PAGES = ['editor', 'editor-blank', 'launch', 'code-editor'];
 
 // which shell answers each hosted route, since local mode has no server to render them
 /** @type {[RegExp, string][]} */
 const LOCAL_SHELLS = [
+    [/^\/editor\/?$/, '/editor-blank.html'],
     [/^\/editor\/code\//, '/code-editor.html'],
     [/^\/editor\/(scene|project)\//, '/index.html'],
     [new RegExp(`^${BASE_HREF}\\d+$`), '/launch.html']
@@ -96,7 +98,7 @@ const LOCAL_SHELLS = [
 // src/common/base-href.ts) and claims the hosted editor's pages, or the root without a base
 const LOCAL_SW_ROUTE = `${BASE_HREF}editor/scene/js/url-map.sw.js`;
 const LOCAL_SW_FILE = `${BASE_HREF}js/backend/api.sw.js`;
-const LOCAL_SW_SCOPE = BASE_HREF === '/' ? '/' : '/editor/';
+const LOCAL_SW_SCOPE = BASE_HREF === '/' ? '/' : '/editor';
 
 const STUBBED_NODE_MODULES = ['worker_threads', 'path', 'fs'];
 // the font-generate worker bundles msdfgen-wasm, whose node-only branches pull these in
