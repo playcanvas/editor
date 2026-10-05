@@ -12,6 +12,7 @@ import {
     assetDuplicate,
     assetFile,
     assetFileByPath,
+    assetFiles,
     assetGet,
     assetImport,
     assetList,
@@ -19,7 +20,9 @@ import {
     assetMove,
     assetPaste,
     assetReimport,
+    assetRestore,
     assetScriptAttrs,
+    assetState,
     assetThumbnail,
     assetThumbnails,
     assetUpdate,
@@ -48,6 +51,8 @@ import {
 } from './config-base';
 import { useJobPort } from './jobs';
 import { CowMemoryDB } from './memory-db';
+import type { Loaded, SeedOptions } from './persist';
+import { onStorage, openSandbox, replaceSandbox, room, schedule, startSaving, stopSaving, storage } from './persist';
 import { Relay } from './relay';
 import {
     initScenes,
@@ -57,6 +62,8 @@ import {
     sceneGet,
     sceneImport,
     sceneList,
+    sceneRestore,
+    sceneState,
     sceneWritten,
     userDataLoad
 } from './scenes';
@@ -79,6 +86,9 @@ const UNAVAILABLE = 'not available in local mode';
 
 const NOT_FOUND: Reply = { status: 404, body: { error: UNAVAILABLE } };
 
+// the error `assets-upload.ts` recognizes, for an upload the browser has no room to keep
+const FULL: Reply = { status: 400, body: { error: 'Disk allowance exceeded' } };
+
 // the project settings document's bookkeeping fields, which are not project settings
 const SETTINGS_DOC_FIELDS = ['name', 'project', 'item_id', 'branch_id', 'checkpoint_id'];
 
@@ -95,6 +105,12 @@ const ok = (body: unknown): Reply => ({ status: 200, body });
 const NONE = ok({ result: [], pagination: { skip: 0, limit: 0, total: 0, hasMore: false } });
 
 const form = (body: unknown) => ((body as { form?: Form })?.form ?? {}) as Form;
+
+// an upload's handler, or the disk allowance error when its file wouldn't fit in storage
+const fits = async (body: unknown, fn: () => Promise<Reply>) => {
+    const file = form(body).file;
+    return typeof file === 'object' && !(await room(file.bytes.byteLength)) ? FULL : fn();
+};
 
 const ids = (body: unknown) => {
     const data = (typeof body === 'string' ? JSON.parse(body) : body) as { assets?: unknown[] };
@@ -187,6 +203,7 @@ const ROUTES: [RegExp, Handler][] = [
     [new RegExp(`^/api/users/${USER_ID}/projects(\\?|$)`), () => ok({ result: [project] })],
     [/^\/api\/users\/\d+\/collaborators(\?|$)/, () => NONE],
     [/^\/api\/users\/\d+\/usage(\?|$)/, () => ok({ total: 0 })],
+    [/^POST \/api\/projects(\?|$)/, (req) => projectCreate(req.body)],
     [/^\/api\/projects\/\d+(\?|$)/, () => projectGet()],
     [/^PUT \/api\/projects\/\d+(\?|$)/, (req) => projectUpdate(req.body)],
     [/^POST \/api\/projects\/\d+\/image(\?|$)/, (req) => projectImage(req.body)],
@@ -218,11 +235,11 @@ const ROUTES: [RegExp, Handler][] = [
         (req, m) => assetThumbnail(Number(m[1]), m[2])
     ],
     [/^\/api\/assets\/(\d+)(\?|$)/, (req, m) => assetGet(Number(m[1]))],
-    [/^POST \/api\/assets(\?|$)/, (req) => assetCreate(form(req.body))],
+    [/^POST \/api\/assets(\?|$)/, (req) => fits(req.body, () => assetCreate(form(req.body)))],
     [/^POST \/api\/assets\/(\d+)\/duplicate(\?|$)/, (req, m) => assetDuplicate(Number(m[1]), req.body)],
     [/^POST \/api\/assets\/(\d+)\/reimport(\?|$)/, (req, m) => assetReimport(Number(m[1]), req.body)],
     [/^POST \/api\/assets\/paste(\?|$)/, (req) => assetPaste(req.body)],
-    [/^PUT \/api\/assets\/(\d+)/, (req, m) => assetUpdate(Number(m[1]), form(req.body))],
+    [/^PUT \/api\/assets\/(\d+)/, (req, m) => fits(req.body, () => assetUpdate(Number(m[1]), form(req.body)))],
     [/^DELETE \/api\/assets\/(\d+)/, (req, m) => assetDelete([Number(m[1])])],
     [/^DELETE \/api\/assets(\?|$)/, (req) => assetDelete(ids(req.body))]
 ];
@@ -283,6 +300,23 @@ const projectUpdate = (body: unknown) => {
     }
 
     return ok(project);
+};
+
+// set once a New Project has deleted this Sandbox, so the worker ends after replying
+let replacing = false;
+
+/**
+ * Answers `POST /api/projects`, the New Project dialog's create. There is one Sandbox, so this
+ * deletes it and leaves the new project's fields for the next worker, which seeds it.
+ *
+ * @param body - The JSON body.
+ * @returns The new project.
+ */
+const projectCreate = async (body: unknown) => {
+    const { name, description } = JSON.parse(body as string) as SeedOptions;
+    await replaceSandbox({ name: name?.trim() || undefined, description });
+    replacing = true;
+    return { status: 201, body: { ...project, id: PROJECT_ID } };
 };
 
 /**
@@ -347,8 +381,17 @@ backend.use('receive', (ctx, next) => {
 /**
  * Creates the documents the editor expects to find, then the seeded project's assets with their
  * files. Runs before any page attaches, so the pages' own connections only ever see existing docs.
+ *
+ * @param options - The fields a New Project gave it.
  */
-const seed = async () => {
+const seed = async (options?: SeedOptions) => {
+    if (options?.name) {
+        project.name = options.name;
+    }
+    if (options?.description !== undefined) {
+        project.description = options.description;
+    }
+
     const connection = backend.connect();
     await Promise.all(
         createSeed(schema).map(
@@ -386,6 +429,9 @@ const seed = async () => {
 };
 
 const messengers = new Set<MessagePort>();
+
+// every page's REST port, which each page opens at boot
+const pages = new Set<MessagePort>();
 const relays = new Set<MessagePort>();
 const relay = new Relay(PROJECT_ID);
 
@@ -408,7 +454,73 @@ const settings = backend.connect().get('settings', PROJECT_SETTINGS_ID);
 initAssets(backend.connect(), broadcast);
 initScenes(backend.connect(), broadcast, { schema, projectId: PROJECT_ID, branchId: BRANCH_ID, userId: USER_ID });
 
-const seeded = seed();
+// what storage keeps beside the documents and files
+const appState = () => ({
+    project: { name: project.name, description: project.description, private: project.private, thumbnails: project.thumbnails },
+    tips: user.flags.tips,
+    scenes: sceneState(),
+    assets: assetState()
+});
+
+/**
+ * Puts a stored Sandbox back: its documents into the db, then the scene and asset stores and the
+ * project around them.
+ *
+ * @param loaded - The stored Sandbox.
+ */
+const restore = async ({ docs, files, app }: Loaded) => {
+    for (const [collection, id, snapshot] of docs) {
+        db.restore(collection, id, snapshot);
+    }
+    const keys = (collection: string) => Object.keys(db.docs[collection] ?? {});
+    const nums = (collection: string) =>
+        keys(collection)
+            .map(Number)
+            .sort((a, b) => a - b);
+
+    sceneRestore(nums('scenes'), keys('user_data'), app.scenes as Parameters<typeof sceneRestore>[2]);
+    await assetRestore(nums('assets'), nums('documents'), app.assets as Parameters<typeof assetRestore>[2], files);
+
+    const stored = app.project as Partial<typeof project>;
+    project.name = stored.name ?? project.name;
+    project.description = stored.description ?? project.description;
+    project.private = stored.private ?? project.private;
+    project.thumbnails = stored.thumbnails ?? null;
+    user.flags.tips = { ...TIPS, ...(app.tips as typeof TIPS) };
+};
+
+/**
+ * Restores this browser's Sandbox, or seeds one when it holds none, then keeps it. A Sandbox that
+ * fails either way is served as far as it got and never stored, so what is stored stays as it was.
+ */
+const start = async () => {
+    const { loaded, seed: options } = await openSandbox();
+    const [err] = await (loaded ? restore(loaded) : seed(options)).then(
+        () => [null],
+        (e: unknown) => [e]
+    );
+    if (err) {
+        console.error(loaded ? 'local restore failed' : 'local seed failed', err);
+        stopSaving();
+        return;
+    }
+    startSaving(db, appState, assetFiles, !loaded);
+};
+
+const ready = start();
+
+onStorage(() => broadcast('sandbox.storage', storage()));
+
+/**
+ * Sends every page to the new Sandbox and ends this worker, so the pages' next connections start
+ * one that seeds it.
+ */
+const restart = () => {
+    for (const port of pages) {
+        port.postMessage({ replaced: true });
+    }
+    self.close();
+};
 
 /**
  * Answers the messenger protocol `src/common/messenger.ts` speaks: an `authenticate` message
@@ -426,6 +538,7 @@ const messenger = (port: MessagePort, msg: string) => {
 
     if (JSON.parse(msg).name === 'authenticate') {
         port.postMessage(JSON.stringify({ name: 'welcome' }));
+        port.postMessage(JSON.stringify({ name: 'sandbox.storage', data: storage() }));
     }
 };
 
@@ -579,10 +692,18 @@ const attach = (port: MessagePort) => {
                 port.close();
                 return;
             }
+            pages.add(port);
             Promise.resolve()
                 .then(() => route(msg))
                 .catch((err: unknown) => ({ status: 500, body: { error: String(err) } }))
-                .then((reply) => port.postMessage({ id: msg.id, ...reply }));
+                .then((reply) => {
+                    port.postMessage({ id: msg.id, ...reply });
+                    if (replacing) {
+                        restart();
+                    } else {
+                        schedule();
+                    }
+                });
             return;
         }
 
@@ -616,33 +737,40 @@ const attach = (port: MessagePort) => {
             socket._open();
         }
 
+        // these change files and state no document write covers, so each ends by storing them
         if (msg.startsWith('fs{')) {
-            fs(msg.slice(2)).catch((err: unknown) => console.error('local fs failed', err));
+            fs(msg.slice(2))
+                .catch((err: unknown) => console.error('local fs failed', err))
+                .then(schedule);
             return;
         }
 
         if (msg.startsWith('pipeline{')) {
-            pipeline(msg.slice(8)).catch((err: unknown) => console.error('local pipeline failed', err));
+            pipeline(msg.slice(8))
+                .catch((err: unknown) => console.error('local pipeline failed', err))
+                .then(schedule);
             return;
         }
 
         // answered to the saving page only, as hosted's realtime server does
         if (msg.startsWith('doc:save:')) {
             const id = parseInt(msg.slice('doc:save:'.length), 10);
-            documentSave(id).then(
-                () => port.postMessage(`doc:save:success:${id}`),
-                (err: unknown) => {
-                    console.error('local save failed', err);
-                    port.postMessage(`doc:save:error:${id}`);
-                }
-            );
+            documentSave(id)
+                .then(
+                    () => port.postMessage(`doc:save:success:${id}`),
+                    (err: unknown) => {
+                        console.error('local save failed', err);
+                        port.postMessage(`doc:save:error:${id}`);
+                    }
+                )
+                .then(schedule);
             return;
         }
 
         if (msg.startsWith('cubemap:clear:')) {
-            cubemapClear(parseInt(msg.slice('cubemap:clear:'.length), 10)).catch((err: unknown) =>
-                console.error('local cubemap clear failed', err)
-            );
+            cubemapClear(parseInt(msg.slice('cubemap:clear:'.length), 10))
+                .catch((err: unknown) => console.error('local cubemap clear failed', err))
+                .then(schedule);
             return;
         }
 
@@ -657,6 +785,6 @@ const attach = (port: MessagePort) => {
 (self as unknown as SharedWorkerGlobalScope).onconnect = (e) => {
     const [port] = e.ports;
 
-    // serve the page even if seeding failed, so it loads what exists instead of hanging
-    seeded.catch((err: unknown) => console.error('local seed failed', err)).then(() => attach(port));
+    // `start` never rejects, so a page is served whatever it managed to load
+    ready.then(() => attach(port));
 };

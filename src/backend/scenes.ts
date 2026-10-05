@@ -96,6 +96,42 @@ export const initScenes = (connection: Conn, send: typeof broadcast, context: Sc
 };
 
 /**
+ * @returns The id to continue from and when each scene was last modified, for storage.
+ */
+export const sceneState = () => ({
+    next,
+    modified: Object.fromEntries([...scenes].map(([id, { modified }]) => [id, modified]))
+});
+
+/**
+ * Rebuilds the store from a stored Sandbox whose documents the backend already holds, before any
+ * page connects.
+ *
+ * @param ids - The stored scene ids.
+ * @param userIds - The ids of the stored `user_data` docs.
+ * @param state - What `sceneState()` returned when it was stored.
+ */
+export const sceneRestore = (
+    ids: number[],
+    userIds: string[],
+    state: { next?: number; modified?: Record<string, string> }
+) => {
+    for (const id of ids) {
+        const doc = conn.get('scenes', `${id}`);
+        scenes.set(id, {
+            doc,
+            modified: state.modified?.[id] ?? (peek('scenes', `${id}`)?.data as { created?: string })?.created
+        });
+        next = Math.max(next, id + 1);
+    }
+    next = Math.max(next, state.next ?? 0);
+
+    for (const id of userIds) {
+        users.set(id, Promise.resolve());
+    }
+};
+
+/**
  * Creates a scene the seeded project already has, before any page connects, so nothing is
  * announced. Later ids start above it.
  *

@@ -20,6 +20,7 @@ type RestMessage = RestReply & { id: number };
 
 let rest: MessagePort;
 let nextId = 0;
+let leaving = false;
 const pending = new Map<number, (reply: RestReply) => void>();
 
 /**
@@ -32,6 +33,11 @@ const pending = new Map<number, (reply: RestReply) => void>();
 export const connect = () => new SharedWorker(WORKER_URL, { name: WORKER_NAME }).port;
 
 /**
+ * @returns Whether the page is reloading into a new Sandbox, which needs no leave prompt.
+ */
+export const replaced = () => leaving;
+
+/**
  * Routes a REST call through the local backend's router.
  *
  * @param method - The HTTP method.
@@ -42,7 +48,13 @@ export const connect = () => new SharedWorker(WORKER_URL, { name: WORKER_NAME })
 export const restRequest = (method: string, url: string, body?: unknown) => {
     if (!rest) {
         rest = connect();
-        rest.onmessage = (e: MessageEvent<RestMessage>) => {
+        rest.onmessage = (e: MessageEvent<RestMessage | { replaced: true }>) => {
+            // a New Project replaced the Sandbox, and the worker that served this page is gone
+            if ('replaced' in e.data) {
+                leaving = true;
+                location.reload();
+                return;
+            }
             const { id, ...reply } = e.data;
             pending.get(id)?.(reply);
             pending.delete(id);

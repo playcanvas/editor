@@ -4,7 +4,7 @@ type Path = (string | number)[];
 
 type Json0 = { apply: (data: unknown, op: { p: Path }[]) => unknown };
 
-type Stored = { v: number; type: string | null; data: unknown; m: Record<string, unknown> | null };
+export type Stored = { v: number; type: string | null; data: unknown; m: Record<string, unknown> | null };
 
 const json0 = ShareDB.types.defaultType as unknown as Json0;
 
@@ -83,6 +83,10 @@ json0.apply = (data, op) => {
     return op.reduce((doc, c) => applyInPlace(copyPath(doc, c.p, fresh), [c]), data);
 };
 
+// MemoryDB's version is the length of the op log, which a restored document doesn't have
+const opsVersion = (ShareDB.MemoryDB.prototype as unknown as { _getVersionSync: (c: string, id: string) => number })
+    ._getVersionSync;
+
 /**
  * ShareDB's MemoryDB without its two whole-document clones per op. With json0 copying on write,
  * no stored version is ever edited, so snapshots are kept and handed out by reference. Ops are
@@ -91,7 +95,12 @@ json0.apply = (data, op) => {
 export class CowMemoryDB extends ShareDB.MemoryDB {
     declare docs: Record<string, Record<string, Stored>>;
 
-    declare _getVersionSync: (collection: string, id: string) => number;
+    /** Called after each document is written or deleted. */
+    onWrite?: (collection: string, id: string) => void;
+
+    _getVersionSync(collection: string, id: string) {
+        return Math.max(opsVersion.call(this, collection, id), this.docs[collection]?.[id]?.v ?? 0);
+    }
 
     _getSnapshotSync(collection: string, id: string, includeMetadata: boolean) {
         const doc = this.docs[collection]?.[id];
@@ -105,14 +114,27 @@ export class CowMemoryDB extends ShareDB.MemoryDB {
         const docs = (this.docs[collection] ??= {});
         if (!snapshot.type) {
             delete docs[id];
-            return;
+        } else {
+            docs[id] = {
+                v: snapshot.v,
+                type: snapshot.type,
+                data: snapshot.data,
+                m: snapshot.m ? { ...snapshot.m } : null
+            };
         }
-        docs[id] = {
-            v: snapshot.v,
-            type: snapshot.type,
-            data: snapshot.data,
-            m: snapshot.m ? { ...snapshot.m } : null
-        };
+        this.onWrite?.(collection, id);
+    }
+
+    /**
+     * Puts back a stored snapshot without an op log, as a new worker does on start. Later ops
+     * continue from its version.
+     *
+     * @param collection - The collection.
+     * @param id - The document id.
+     * @param snapshot - The stored snapshot.
+     */
+    restore(collection: string, id: string, snapshot: Stored) {
+        (this.docs[collection] ??= {})[id] = snapshot;
     }
 
     /**

@@ -36,9 +36,10 @@ export type BackendServices = {
     projectList?: Picked<'projects', 'projectActivity'> &
         Picked<'users', 'userProjects' | 'userUsage'> &
         Picked<'apps', 'appStarterKits'>;
-    projectManagement?: Picked<'projects', 'projectCreate' | 'projectDelete' | 'projectUnlock'> &
-        Rest['watch'] &
-        Rest['star'];
+    projectCreation?: Picked<'projects', 'projectCreate'>;
+    /** Holds more than one project, so creating one leaves the open project as it was. */
+    multipleProjects?: true;
+    projectManagement?: Picked<'projects', 'projectDelete' | 'projectUnlock'> & Rest['watch'] & Rest['star'];
     projectTransfer?: Picked<'projects', 'projectTransfer' | 'projectAcceptTransfer' | 'projectDeclineTransfer'>;
     teamList?: Picked<'projects', 'projectCollabList'> &
         Picked<'users', 'userCollabList'> &
@@ -139,8 +140,10 @@ export const services = (rest: Rest): Required<BackendServices> => ({
         ...pick(rest.users, 'userProjects', 'userUsage'),
         ...pick(rest.apps, 'appStarterKits')
     },
+    projectCreation: pick(rest.projects, 'projectCreate'),
+    multipleProjects: true,
     projectManagement: {
-        ...pick(rest.projects, 'projectCreate', 'projectDelete', 'projectUnlock'),
+        ...pick(rest.projects, 'projectDelete', 'projectUnlock'),
         ...rest.watch,
         ...rest.star
     },

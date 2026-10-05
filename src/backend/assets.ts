@@ -455,6 +455,56 @@ export const initAssets = (connection: Conn, send: typeof broadcast) => {
 };
 
 /**
+ * @returns The ids to continue from and when each asset was created, for storage.
+ */
+export const assetState = () => ({
+    next,
+    created: Object.fromEntries([...assets].map(([id, { created }]) => [id, created]))
+});
+
+/**
+ * @returns Every asset's file fields, which storage compares by reference to find what changed.
+ */
+export const assetFiles = () =>
+    [...assets].map(([id, { part, thumbs, variants }]) => [id, { part, thumbs, variants }] as [number, Record<string, unknown>]);
+
+/**
+ * Rebuilds the store from a stored Sandbox whose documents the backend already holds, before any
+ * page connects.
+ *
+ * @param ids - The stored asset ids.
+ * @param texts - The ids of the stored `documents` docs.
+ * @param state - What `assetState()` returned when it was stored.
+ * @param files - Each asset's stored file fields.
+ */
+export const assetRestore = async (
+    ids: number[],
+    texts: number[],
+    state: { next?: number; created?: Record<string, string> },
+    files: Map<number, Partial<Pick<Entry, 'part' | 'thumbs' | 'variants'>>>
+) => {
+    const docs = await Promise.all(
+        ids.map(async (id) => {
+            const doc = conn.get('assets', `${id}`);
+            await wait((cb) => doc.subscribe(cb));
+            return doc;
+        })
+    );
+
+    // in id order, which is the order they were created in
+    ids.forEach((id, i) => {
+        watchPreload(id, docs[i]);
+        assets.set(id, { doc: docs[i], created: state.created?.[id] ?? new Date().toISOString(), ...files.get(id) });
+        next = Math.max(next, id + 1);
+    });
+    next = Math.max(next, state.next ?? 0);
+
+    for (const id of texts) {
+        documents.set(id, Promise.resolve());
+    }
+};
+
+/**
  * Creates an asset the seeded project already has, before any page connects, so nothing is
  * announced. Later ids start above it.
  *
@@ -1949,8 +1999,9 @@ export const deleteVariant = async ({
     if (!gone.length) {
         return;
     }
-    for (const f of gone) {
-        delete entry.variants?.[f];
+    // a new object, since storage compares file fields by reference
+    if (entry.variants) {
+        entry.variants = Object.fromEntries(Object.entries(entry.variants).filter(([f]) => !gone.includes(f)));
     }
     await submit(
         id,
@@ -2129,8 +2180,10 @@ export const assetUpdate = async (id: number, form: Form): Promise<RestReply> =>
                     ...v,
                     filename: v.filename.replace(from, to)
                 });
-                for (const [fmt, v] of Object.entries(entry.variants ?? {})) {
-                    entry.variants[fmt] = rename(v);
+                if (entry.variants) {
+                    entry.variants = Object.fromEntries(
+                        Object.entries(entry.variants).map(([fmt, v]) => [fmt, rename(v)])
+                    );
                 }
                 const variants =
                     d.file.variants &&

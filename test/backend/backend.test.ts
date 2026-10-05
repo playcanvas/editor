@@ -29,6 +29,8 @@ const SERVICES: (keyof BackendServices)[] = [
     'assetDuplication',
     'assetPaste',
     'projectList',
+    'projectCreation',
+    'multipleProjects',
     'projectManagement',
     'projectTransfer',
     'teamList',

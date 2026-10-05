@@ -19,7 +19,7 @@ editor.once('load', () => {
                 apiData[key] = data[key];
             });
 
-            const service = backend().projectManagement;
+            const service = backend().projectCreation;
             if (!service) {
                 errorFn?.(UNSUPPORTED);
                 return;
@@ -499,7 +499,7 @@ editor.once('load', () => {
         ) => {
             const deferred = new Defer();
 
-            const service = backend().projectManagement;
+            const service = backend().projectCreation;
             if (!service) {
                 deferred.reject(UNSUPPORTED);
                 errorFn?.(deferred.promise);

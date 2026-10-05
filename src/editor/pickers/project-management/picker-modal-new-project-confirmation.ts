@@ -9,6 +9,9 @@ const REPORT_LIMIT = 50;
 editor.once('load', () => {
     // GLOBAL VARIABLES
     let projectId;
+    let replace: (() => void) | null = null;
+    const REPLACE_TEXT =
+        'Creating a new project deletes your current project, and any earlier one kept aside, from this browser. This cannot be undone.';
 
     // UI
 
@@ -38,8 +41,12 @@ editor.once('load', () => {
     footer.append(openProjectButton);
 
     openProjectButton.on('click', () => {
-        openProject(projectId);
         overlay.hidden = true;
+        if (replace) {
+            replace();
+            return;
+        }
+        openProject(projectId);
     });
 
     // CONTROLLERS
@@ -50,9 +57,11 @@ editor.once('load', () => {
     };
 
     // method to display panel
-    // a null project id means there's nothing to open, e.g. an import into an organization
-    editor.method('picker:project:newProjectConfirmation', (id, importReport = null) => {
+    // a null project id means there's nothing to open, e.g. an import into an organization. with `create`, the
+    // backend holds one project, so the new one isn't created until the user confirms deleting the current one
+    editor.method('picker:project:newProjectConfirmation', (id, importReport = null, create?: () => void) => {
         projectId = id;
+        replace = create ?? null;
         report.clear();
         report.hidden = !importReport;
         panel.headerText = importReport ? 'PROJECT IMPORTED' : HEADER;
@@ -88,8 +97,12 @@ editor.once('load', () => {
                 report.append(new Label({ text: `${more} more ${more === 1 ? 'item was' : 'items were'} adjusted.` }));
             }
         }
-        openProjectButton.hidden = !projectId;
-        continueButton.text = projectId ? 'Not now' : 'Close';
+        if (replace) {
+            confirmationMessage.text = REPLACE_TEXT;
+        }
+        openProjectButton.text = replace ? 'Delete Current and Open New Project' : 'Open project';
+        openProjectButton.hidden = !projectId && !replace;
+        continueButton.text = projectId || replace ? 'Not now' : 'Close';
         overlay.hidden = false;
     });
 });

@@ -233,4 +233,51 @@ describe('local backend memory db', () => {
 
         expect((await fetched(backend.connect(), 'documents', '1')).data).to.equal('abxc');
     });
+    it('accepts ops on a restored document at its stored version', async () => {
+        const first = new CowMemoryDB();
+        const writer = new ShareDB({ db: first }).connect().get('scenes', '1');
+        await wait((cb) => writer.create(start(), cb));
+        await wait((cb) => writer.submitOp([{ p: ['count'], na: 1 }], {}, cb));
+
+        // a new worker starts from the stored snapshots alone, with no op log
+        const db = new CowMemoryDB();
+        db.restore('scenes', '1', first.docs.scenes['1']);
+        const backend = new ShareDB({ db });
+        const doc = backend.connect().get('scenes', '1');
+        await wait((cb) => doc.fetch(cb));
+        expect(doc.version).to.equal(2);
+
+        await wait((cb) => doc.submitOp([{ p: ['count'], na: 1 }], {}, cb));
+        const read = await fetched(backend.connect(), 'scenes', '1');
+        expect(read.v).to.equal(3);
+        expect((read.data as { count: number }).count).to.equal(3);
+    });
+
+    it('recreates a restored document after deleting it', async () => {
+        const first = new CowMemoryDB();
+        const writer = new ShareDB({ db: first }).connect().get('scenes', '1');
+        await wait((cb) => writer.create(start(), cb));
+
+        const db = new CowMemoryDB();
+        db.restore('scenes', '1', first.docs.scenes['1']);
+        const doc = new ShareDB({ db }).connect().get('scenes', '1');
+        await wait((cb) => doc.fetch(cb));
+        await wait((cb) => doc.del({}, cb));
+        await wait((cb) => doc.create({ name: 'again' }, cb));
+
+        expect(db.peek('scenes', '1').data).to.deep.equal({ name: 'again' });
+    });
+
+    it('reports each written and deleted document, and not restored ones', async () => {
+        const db = new CowMemoryDB();
+        const writes: string[] = [];
+        db.restore('scenes', '9', { v: 1, type: 'http://sharejs.org/types/JSONv0', data: {}, m: null });
+        db.onWrite = (collection, id) => writes.push(`${collection}/${id}`);
+
+        const doc = new ShareDB({ db }).connect().get('scenes', '1');
+        await wait((cb) => doc.create(start(), cb));
+        await wait((cb) => doc.del({}, cb));
+
+        expect(writes).to.deep.equal(['scenes/1', 'scenes/1']);
+    });
 });

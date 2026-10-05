@@ -91,7 +91,7 @@ editor.once('load', () => {
         });
 
         // forks finish as jobs
-        createBtn.enabled = !!backend().projectManagement && (!formInputs.fork_from || !!backend().jobs);
+        createBtn.enabled = !!backend().projectCreation && (!formInputs.fork_from || !!backend().jobs);
         if (createBtn.enabled) {
             createTooltip.detach();
         } else {
@@ -366,6 +366,18 @@ editor.once('load', () => {
             editor.call('picker:project:newProjectConfirmation', id);
             overlay.hidden = true; // close new project modal
         };
+
+        // creating replaces the only project, so nothing is created until the user confirms. the
+        // backend then reloads every page into the new project
+        if (!backend().multipleProjects) {
+            toggleLoader(false);
+            editor.call('picker:project:newProjectConfirmation', null, null, () => {
+                editor.call('projects:create', data, undefined, (err) => {
+                    editor.call('picker:project:buildAlert', mainView, err);
+                });
+            });
+            return;
+        }
 
         // an empty project has no job: it's ready once the messenger says it was created, which can
         // come before the create replies, so listen from the start
