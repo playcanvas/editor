@@ -1,5 +1,5 @@
 {
-  "_source": "aca2e2a436a133fca3c7a9a9ab0466869f944ef4",
+  "_source": "0f2606b3b702bc87efbd6765c2b373f7b4509969",
   "version": 1,
   "documents": {
     "asset": {
@@ -900,13 +900,13 @@
                   "type": "number"
                 },
                 "gsplatLodUpdateAngle": {
-                  "default": 0,
-                  "description": "Camera rotation angle (degrees) that triggers a gsplat LOD update. 0 disables rotation-based updates.",
+                  "default": 90,
+                  "description": "Camera rotation angle (degrees) that triggers a gsplat LOD update. 0 disables rotation-based updates, which also stop when gsplatLodBehindPenalty is 1.",
                   "type": "number"
                 },
                 "gsplatLodBehindPenalty": {
-                  "default": 1,
-                  "description": "Distance multiplier applied to gsplat nodes behind the camera when selecting LOD. 1 means no penalty.",
+                  "default": 1.5,
+                  "description": "Distance multiplier applied to gsplat nodes behind the camera when selecting LOD and ordering streamed loads. 1 means no penalty.",
                   "type": "number"
                 },
                 "gsplatLodUnderfillLimit": {
@@ -916,8 +916,17 @@
                 },
                 "gsplatSplatBudget": {
                   "default": 1000000,
-                  "description": "Target number of splats rendered across all gsplats in the scene.",
+                  "description": "Number of splats rendered across all gsplats in the scene, used as set by gsplatSplatBudgetMode. 0 means no budget.",
                   "type": "number"
+                },
+                "gsplatSplatBudgetMode": {
+                  "default": "target",
+                  "description": "How gsplatSplatBudget is used. Can be: target (detail is raised until the budget is used), limit (the LOD distances of each gsplat decide the detail and the budget only lowers it to fit).",
+                  "type": "string",
+                  "enum": [
+                    "target",
+                    "limit"
+                  ]
                 },
                 "gsplatAlphaClip": {
                   "default": 0.3,
@@ -985,7 +994,7 @@
                 },
                 "gsplatLodMode": {
                   "default": "distance",
-                  "description": "Metric used to select gsplat LOD within the splat budget. Can be: error, distance.",
+                  "description": "Metric used to select gsplat LOD within the splat budget. Can be: error, distance. Deprecated in engine 2.23, ignored: LOD is always distance-based.",
                   "type": "string",
                   "enum": [
                     "error",
@@ -1045,6 +1054,7 @@
                 "gsplatLodBehindPenalty",
                 "gsplatLodUnderfillLimit",
                 "gsplatSplatBudget",
+                "gsplatSplatBudgetMode",
                 "gsplatAlphaClip",
                 "gsplatAlphaClipForward",
                 "gsplatMinPixelSize",
@@ -2009,6 +2019,11 @@
                         "default": 0,
                         "description": "The rolling friction applied to the body. Prevents round objects from rolling indefinitely.",
                         "type": "number"
+                      },
+                      "gravityScale": {
+                        "default": 1,
+                        "description": "Scale applied to the world gravity for this body. Dynamic bodies only.",
+                        "type": "number"
                       }
                     },
                     "required": [
@@ -2021,7 +2036,8 @@
                       "angularFactor",
                       "friction",
                       "restitution",
-                      "rollingFriction"
+                      "rollingFriction",
+                      "gravityScale"
                     ],
                     "additionalProperties": false
                   },
@@ -2564,6 +2580,16 @@
                       "lighting": {
                         "default": false,
                         "description": "If true, the particle will be lit by the directional and ambient light in the scene. In some circumstances, it may be advisable to set a normal map on the particle system in order to achieve more realistic lighting.",
+                        "type": "boolean"
+                      },
+                      "useFog": {
+                        "default": true,
+                        "description": "If true, the particles are affected by scene fog.",
+                        "type": "boolean"
+                      },
+                      "useTonemap": {
+                        "default": true,
+                        "description": "If true, the particles are affected by the camera's tone mapping and scene exposure.",
                         "type": "boolean"
                       },
                       "halfLambert": {
@@ -3490,6 +3516,8 @@
                       "loop",
                       "preWarm",
                       "lighting",
+                      "useFog",
+                      "useTonemap",
                       "halfLambert",
                       "intensity",
                       "depthWrite",
@@ -5116,19 +5144,19 @@
                       },
                       "lodFalloff": {
                         "default": 1,
-                        "description": "Controls how aggressively LOD detail drops with distance.",
+                        "description": "Controls how aggressively LOD detail drops with distance. Deprecated in engine 2.23, ignored: use lodBaseDistance and lodMultiplier.",
                         "type": "number",
                         "minimum": 0,
                         "maximum": 8
                       },
                       "lodBaseDistance": {
                         "default": 5,
-                        "description": "Distance of the first LOD transition (LOD 0 to LOD 1). Closer objects use the highest quality LOD.",
+                        "description": "Distance of the first LOD transition (LOD 0 to LOD 1), in world units. Closer objects use the highest quality LOD. The engine clamps it to a minimum of 0.1.",
                         "type": "number"
                       },
                       "lodMultiplier": {
                         "default": 3,
-                        "description": "Geometric multiplier between successive LOD distance thresholds.",
+                        "description": "Geometric multiplier between successive LOD distance thresholds. Higher values keep finer detail further away. The engine clamps it to a minimum of 1.2.",
                         "type": "number"
                       }
                     },
@@ -5819,6 +5847,11 @@
               "type": "boolean",
               "x-scope": "projectUser"
             },
+            "launchInspector": {
+              "default": false,
+              "type": "boolean",
+              "x-scope": "projectUser"
+            },
             "launchReleaseCandidate": {
               "default": false,
               "type": "boolean",
@@ -5830,7 +5863,8 @@
               "enum": [
                 "web",
                 "vscode",
-                "cursor"
+                "cursor",
+                "antigravity-ide"
               ],
               "x-scope": "projectUser"
             },
@@ -6022,6 +6056,7 @@
             "snapIncrement",
             "launchDebug",
             "launchMinistats",
+            "launchInspector",
             "launchReleaseCandidate",
             "codeEditor",
             "vcAutoLoadDiffs"
@@ -11457,6 +11492,11 @@
                         "default": 0,
                         "description": "The rolling friction applied to the body. Prevents round objects from rolling indefinitely.",
                         "type": "number"
+                      },
+                      "gravityScale": {
+                        "default": 1,
+                        "description": "Scale applied to the world gravity for this body. Dynamic bodies only.",
+                        "type": "number"
                       }
                     },
                     "required": [
@@ -11469,7 +11509,8 @@
                       "angularFactor",
                       "friction",
                       "restitution",
-                      "rollingFriction"
+                      "rollingFriction",
+                      "gravityScale"
                     ],
                     "additionalProperties": false
                   },
@@ -12012,6 +12053,16 @@
                       "lighting": {
                         "default": false,
                         "description": "If true, the particle will be lit by the directional and ambient light in the scene. In some circumstances, it may be advisable to set a normal map on the particle system in order to achieve more realistic lighting.",
+                        "type": "boolean"
+                      },
+                      "useFog": {
+                        "default": true,
+                        "description": "If true, the particles are affected by scene fog.",
+                        "type": "boolean"
+                      },
+                      "useTonemap": {
+                        "default": true,
+                        "description": "If true, the particles are affected by the camera's tone mapping and scene exposure.",
                         "type": "boolean"
                       },
                       "halfLambert": {
@@ -12938,6 +12989,8 @@
                       "loop",
                       "preWarm",
                       "lighting",
+                      "useFog",
+                      "useTonemap",
                       "halfLambert",
                       "intensity",
                       "depthWrite",
@@ -14564,19 +14617,19 @@
                       },
                       "lodFalloff": {
                         "default": 1,
-                        "description": "Controls how aggressively LOD detail drops with distance.",
+                        "description": "Controls how aggressively LOD detail drops with distance. Deprecated in engine 2.23, ignored: use lodBaseDistance and lodMultiplier.",
                         "type": "number",
                         "minimum": 0,
                         "maximum": 8
                       },
                       "lodBaseDistance": {
                         "default": 5,
-                        "description": "Distance of the first LOD transition (LOD 0 to LOD 1). Closer objects use the highest quality LOD.",
+                        "description": "Distance of the first LOD transition (LOD 0 to LOD 1), in world units. Closer objects use the highest quality LOD. The engine clamps it to a minimum of 0.1.",
                         "type": "number"
                       },
                       "lodMultiplier": {
                         "default": 3,
-                        "description": "Geometric multiplier between successive LOD distance thresholds.",
+                        "description": "Geometric multiplier between successive LOD distance thresholds. Higher values keep finer detail further away. The engine clamps it to a minimum of 1.2.",
                         "type": "number"
                       }
                     },
@@ -16762,6 +16815,11 @@
               "type": "boolean",
               "x-scope": "projectUser"
             },
+            "launchInspector": {
+              "default": false,
+              "type": "boolean",
+              "x-scope": "projectUser"
+            },
             "launchReleaseCandidate": {
               "default": false,
               "type": "boolean",
@@ -16773,7 +16831,8 @@
               "enum": [
                 "web",
                 "vscode",
-                "cursor"
+                "cursor",
+                "antigravity-ide"
               ],
               "x-scope": "projectUser"
             },
@@ -16957,6 +17016,7 @@
             "snapIncrement",
             "launchDebug",
             "launchMinistats",
+            "launchInspector",
             "launchReleaseCandidate",
             "codeEditor",
             "vcAutoLoadDiffs"
