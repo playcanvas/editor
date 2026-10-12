@@ -1,5 +1,8 @@
 import { Container, Label } from '@playcanvas/pcui';
 
+import { backend } from '@/common/backend';
+import { projectExport } from '@/editor/messenger/jobs';
+
 import { button } from './components/button';
 import { dialog } from './components/dialog';
 import { openProject } from './tabs';
@@ -9,9 +12,15 @@ const REPORT_LIMIT = 50;
 editor.once('load', () => {
     // GLOBAL VARIABLES
     let projectId;
-    let replace: (() => void) | null = null;
-    const REPLACE_TEXT =
-        'Creating a new project deletes your current project, and any earlier one kept aside, from this browser. This cannot be undone.';
+
+    // a backend with one project keeps the new one aside until it is opened, which deletes the current
+    // one, along with any earlier one its storage set aside
+    let aside = false;
+    const replaceText = () =>
+        `This browser holds one project at a time. Opening the new one deletes your current project${aside ? ' and the earlier one set aside' : ''}, which can't be undone. To keep a copy, export your current project first.`;
+    editor.on('messenger:sandbox.storage', (data: { aside: boolean }) => {
+        aside = data.aside;
+    });
 
     // UI
 
@@ -28,6 +37,23 @@ editor.once('load', () => {
     const report = new Container({ class: 'import-report', hidden: true });
     panel.append(report);
 
+    // export button, so the current project can be kept before it is replaced. with one project, the
+    // current and new projects share its id
+    const exportButton = button({ kind: 'secondary', text: 'Export current project', hidden: true });
+    footer.append(exportButton);
+
+    exportButton.on('click', () => {
+        exportButton.enabled = false;
+        exportButton.text = 'Exporting...';
+        projectExport({ projectId })
+            .then((url) => window.open(url, '_blank'))
+            .catch((err: unknown) => console.error('project export failed', err))
+            .finally(() => {
+                exportButton.enabled = true;
+                exportButton.text = 'Export current project';
+            });
+    });
+
     // continue button
     const continueButton = button({ kind: 'secondary', text: 'Not now' });
     footer.append(continueButton);
@@ -42,8 +68,8 @@ editor.once('load', () => {
 
     openProjectButton.on('click', () => {
         overlay.hidden = true;
-        if (replace) {
-            replace();
+        if (!backend().multipleProjects) {
+            editor.call('projects:openStaged', projectId);
             return;
         }
         openProject(projectId);
@@ -57,11 +83,9 @@ editor.once('load', () => {
     };
 
     // method to display panel
-    // a null project id means there's nothing to open, e.g. an import into an organization. with `create`, the
-    // backend holds one project, so the new one isn't created until the user confirms deleting the current one
-    editor.method('picker:project:newProjectConfirmation', (id, importReport = null, create?: () => void) => {
+    // a null project id means there's nothing to open, e.g. an import into an organization
+    editor.method('picker:project:newProjectConfirmation', (id, importReport = null) => {
         projectId = id;
-        replace = create ?? null;
         report.clear();
         report.hidden = !importReport;
         panel.headerText = importReport ? 'PROJECT IMPORTED' : HEADER;
@@ -97,12 +121,15 @@ editor.once('load', () => {
                 report.append(new Label({ text: `${more} more ${more === 1 ? 'item was' : 'items were'} adjusted.` }));
             }
         }
+        // opening the new project replaces the current one
+        const replace = !!projectId && !backend().multipleProjects;
         if (replace) {
-            confirmationMessage.text = REPLACE_TEXT;
+            confirmationMessage.text = replaceText();
         }
-        openProjectButton.text = replace ? 'Delete Current and Open New Project' : 'Open project';
-        openProjectButton.hidden = !projectId && !replace;
-        continueButton.text = projectId || replace ? 'Not now' : 'Close';
+        exportButton.hidden = !replace || !backend().projectExport;
+        openProjectButton.text = replace ? 'Delete current and open new project' : 'Open project';
+        openProjectButton.hidden = !projectId;
+        continueButton.text = replace ? 'Keep current project' : projectId ? 'Not now' : 'Close';
         overlay.hidden = false;
     });
 });
