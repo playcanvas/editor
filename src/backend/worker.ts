@@ -1,10 +1,13 @@
+import type { Zippable } from 'fflate';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import filenamify from 'filenamify/browser';
 import { type as text } from 'ot-text';
 import ShareDB from 'sharedb';
 import StreamSocket from 'sharedb/lib/stream-socket';
 
-import { BASE_HREF } from '@/common/base-href';
+import { API_PATH, BASE_HREF } from '@/common/base-href';
 
-import type { CompressData, Form, ParseResult, TemplateInstanceData } from './assets';
+import type { CompressData, Form, ParseResult, Part, TemplateInstanceData } from './assets';
 import {
     assetCreate,
     assetDelete,
@@ -32,6 +35,7 @@ import {
     documentSave,
     entityScriptDefaults,
     initAssets,
+    partOf,
     storeClone,
     storeList,
     templateInstance,
@@ -72,7 +76,7 @@ import { initStore } from './store';
 import type { TemplateApplyData } from './template-jobs';
 import { templateApply } from './template-jobs';
 
-type Reply = { status: number; body: unknown; type?: string; disposition?: string };
+type Reply = { status: number; body: unknown; type?: string; disposition?: string; etag?: string };
 
 type RestRequest = { type: 'rest'; id: number; method: string; url: string; body?: unknown };
 
@@ -204,6 +208,26 @@ const ROUTES: [RegExp, Handler][] = [
     [/^\/api\/users\/\d+\/collaborators(\?|$)/, () => NONE],
     [/^\/api\/users\/\d+\/usage(\?|$)/, () => ok({ total: 0 })],
     [/^POST \/api\/projects(\?|$)/, (req) => projectCreate(req.body)],
+    [/^POST \/api\/projects\/\d+\/export(\?|$)/, () => projectExport()],
+    [/^\/api\/projects\/\d+\/export\/(\d+)\//, (req, m) => exportDownload(Number(m[1]))],
+    [/^\/api\/jobs\/(\d+)(\?|$)/, (req, m) => jobGet(Number(m[1]))],
+    [/^POST \/api\/upload\/start-upload(\?|$)/, () => ((parts.length = 0), ok({ uploadId: 'local', key: 'local' }))],
+    [
+        /^POST \/api\/upload\/signed-urls(\?|$)/,
+        (req) => {
+            const count = (JSON.parse(req.body as string) as { parts: number }).parts;
+            return ok({ signedUrls: Array.from({ length: count }, (_, i) => `${API_PATH}upload/part/${i}`) });
+        }
+    ],
+    [
+        /^PUT \/api\/upload\/part\/(\d+)(\?|$)/,
+        (req, m) => {
+            parts[Number(m[1])] = (form(req.body).file as Part).bytes;
+            return { status: 200, body: null, etag: m[1] };
+        }
+    ],
+    [/^POST \/api\/upload\/complete-upload(\?|$)/, () => ok(null)],
+    [/^POST \/api\/projects\/import(\?|$)/, () => projectImport()],
     [/^\/api\/projects\/\d+(\?|$)/, () => projectGet()],
     [/^PUT \/api\/projects\/\d+(\?|$)/, (req) => projectUpdate(req.body)],
     [/^POST \/api\/projects\/\d+\/image(\?|$)/, (req) => projectImage(req.body)],
@@ -313,10 +337,134 @@ let replacing = false;
  * @returns The new project.
  */
 const projectCreate = async (body: unknown) => {
-    const { name, description } = JSON.parse(body as string) as SeedOptions;
+    const { name, description, fork_from } = JSON.parse(body as string) as SeedOptions & { fork_from?: number };
+    if (fork_from) {
+        return { status: 400, body: { error: 'Starter kits are not available in local mode' } };
+    }
     await replaceSandbox({ name: name?.trim() || undefined, description });
     replacing = true;
     return { status: 201, body: { ...project, id: PROJECT_ID } };
+};
+
+// the latest export, which its job and download url read
+let exported: { id: number; filename: string; bytes: ArrayBuffer } | null = null;
+let jobs = 0;
+
+// an import's upload parts, by part number
+const parts: ArrayBuffer[] = [];
+
+/**
+ * Reads a project export archive.
+ *
+ * @param zip - The zip bytes.
+ * @returns Its json files and every file, by path.
+ */
+const readArchive = (zip: ArrayBuffer) => {
+    const files = unzipSync(new Uint8Array(zip));
+    const json = (name: string) => JSON.parse(strFromU8(files[name]));
+    return { files, project: json('project.json'), scenes: json('scenes.json'), assets: json('assets.json') };
+};
+
+/**
+ * Answers `POST /api/projects/:id/export` by zipping the Sandbox in the project export archive's
+ * layout, then announces the finished job as the hosted export job does. The archive is unsigned,
+ * so only the local backend imports it.
+ *
+ * @returns The job.
+ */
+const projectExport = async () => {
+    const { id: _, ...settings } = ((await projectGet()).body as typeof project).settings;
+    const docs = (collection: string) =>
+        Object.fromEntries(
+            Object.entries(db.docs[collection] ?? {}).map(([id, { data }]) => [id, { ...(data as object), id }])
+        ) as Record<string, { file?: { filename?: string }; revision?: number }>;
+    const assets = docs('assets');
+    const json = (data: unknown) => strToU8(JSON.stringify(data));
+
+    const files: Zippable = {
+        'archive.json': json({ project_id: PROJECT_ID, created: new Date(), version: 3 }),
+        'project.json': json({
+            id: PROJECT_ID,
+            name: project.name,
+            description: project.description,
+            private: project.private,
+            settings
+        }),
+        'scenes.json': json(docs('scenes')),
+        'assets.json': json(assets)
+    };
+    for (const [id, { part }] of assetFiles()) {
+        const asset = assets[id];
+        if (part && asset?.file?.filename) {
+            // already compressed, mostly, so stored as is
+            files[`files/assets/${id}/${asset.revision ?? 1}/${asset.file.filename}`] = [
+                new Uint8Array((part as Part).bytes),
+                { level: 0 }
+            ];
+        }
+    }
+
+    const zip = zipSync(files);
+
+    // named as the hosted export job names its archive
+    const d = new Date();
+    const stamp = `${d.getUTCFullYear()}_${d.getUTCMonth() + 1}_${d.getUTCDate()}-${d.getUTCHours()}_${d.getUTCMinutes()}_${d.getUTCSeconds()}`;
+    exported = {
+        id: ++jobs,
+        filename: `${filenamify(project.name, { replacement: '' })}_${stamp}.zip`,
+        bytes: zip.buffer as ArrayBuffer
+    };
+
+    // after the reply, which the picker waits on before listening
+    const id = exported.id;
+    setTimeout(() => broadcast('job.update', { job: { id } }));
+    return ok({ id });
+};
+
+const jobGet = (id: number) =>
+    exported?.id === id
+        ? ok({
+              id,
+              status: 'complete',
+              data: { url: `${API_PATH}projects/${PROJECT_ID}/export/${id}/${exported.filename}` }
+          })
+        : NOT_FOUND;
+
+const exportDownload = (id: number): Reply =>
+    exported?.id === id
+        ? {
+              status: 200,
+              body: exported.bytes,
+              type: 'application/zip',
+              disposition: `attachment;filename*=utf-8''${encodeURIComponent(exported.filename)}`
+          }
+        : NOT_FOUND;
+
+/**
+ * Answers `POST /api/projects/import` for the archive just uploaded. There is one Sandbox, so this
+ * replaces it, as a New Project does, and the next worker seeds from the archive.
+ *
+ * @returns The job, which no page waits on, since every page reloads into the new Sandbox.
+ */
+const projectImport = async () => {
+    const zip = await new Blob(parts).arrayBuffer();
+    parts.length = 0;
+
+    // read and mapped before replacing, so an archive that wouldn't seed leaves the Sandbox as it was
+    const archive = await Promise.resolve()
+        .then(() => readArchive(zip))
+        .then((a) => (createSeedScenes(schema, a.scenes), createSeedAssets(a.assets), a))
+        .catch(() => null);
+    if (!archive) {
+        return { status: 400, body: { error: 'Not a project export archive' } };
+    }
+    if (!(await room(zip.byteLength))) {
+        return FULL;
+    }
+
+    await replaceSandbox({ name: archive.project.name, description: archive.project.description, archive: zip });
+    replacing = true;
+    return ok({ id: ++jobs });
 };
 
 /**
@@ -385,6 +533,7 @@ backend.use('receive', (ctx, next) => {
  * @param options - The fields a New Project gave it.
  */
 const seed = async (options?: SeedOptions) => {
+    const archive = options?.archive && readArchive(options.archive);
     if (options?.name) {
         project.name = options.name;
     }
@@ -392,9 +541,16 @@ const seed = async (options?: SeedOptions) => {
         project.description = options.description;
     }
 
+    // engineV2 stays true, see `PROJECT_SETTINGS`
+    const settings = archive && {
+        ...schema.settings.getDefaultProjectSettings(),
+        ...archive.project.settings,
+        engineV2: true
+    };
+
     const connection = backend.connect();
     await Promise.all(
-        createSeed(schema).map(
+        createSeed(schema, settings).map(
             ({ collection, id, data }) =>
                 new Promise<void>((resolve, reject) => {
                     connection.get(collection, id).create(data, (err) => (err ? reject(err) : resolve()));
@@ -403,12 +559,22 @@ const seed = async (options?: SeedOptions) => {
     );
     connection.close();
 
-    await Promise.all(createSeedScenes(schema).map(({ id, data }) => sceneImport(id, data)));
+    await Promise.all(createSeedScenes(schema, archive?.scenes).map(({ id, data }) => sceneImport(id, data)));
 
     const results = await Promise.allSettled(
-        createSeedAssets().map(async ({ id, data, file }) => {
+        createSeedAssets(archive?.assets).map(async ({ id, data, file }) => {
             if (!file) {
                 return assetImport(id, data);
+            }
+            if (archive) {
+                // an archive carries no compressed variants, so the asset is served its own file
+                const path = decodeURIComponent(file);
+                const bytes = archive.files[path];
+                if (!bytes) {
+                    throw new Error(`archive asset ${id}: missing ${path}`);
+                }
+                const stored = partOf(path.slice(path.lastIndexOf('/') + 1), bytes);
+                return assetImport(id, { ...data, file: { ...(data.file as object), variants: {} } }, stored);
             }
             const res = await fetch(`${BASE_HREF}static/project/${file}`);
             if (!res.ok) {
@@ -456,7 +622,12 @@ initScenes(backend.connect(), broadcast, { schema, projectId: PROJECT_ID, branch
 
 // what storage keeps beside the documents and files
 const appState = () => ({
-    project: { name: project.name, description: project.description, private: project.private, thumbnails: project.thumbnails },
+    project: {
+        name: project.name,
+        description: project.description,
+        private: project.private,
+        thumbnails: project.thumbnails
+    },
     tips: user.flags.tips,
     scenes: sceneState(),
     assets: assetState()

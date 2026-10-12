@@ -75,6 +75,7 @@
         "esbuild": "0.28.1",
         "esbuild-plugin-polyfill-node": "0.3.0",
         "eslint": "9.39.4",
+        "fflate": "0.8.3",
         "filenamify": "6.0.0",
         "highlight.js": "11.11.1",
         "karma": "6.4.4",

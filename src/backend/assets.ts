@@ -736,7 +736,7 @@ type TextureMeta = {
     interlaced: boolean;
 };
 
-const partOf = (filename: string, bytes: Uint8Array): Part => ({
+export const partOf = (filename: string, bytes: Uint8Array): Part => ({
     filename,
     type: MIME[extension(filename)] ?? 'application/octet-stream',
     bytes: bytes.slice().buffer

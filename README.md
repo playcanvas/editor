@@ -44,12 +44,12 @@ Open http://localhost:3487/editor/scene/1. The Editor loads a blank project that
 | Templates                       |   ✓   |   ✓    |
 | Scripts and the code editor     |   ✓   |   ✓    |
 | Launch                          |   ✓   |   ✓    |
+| Project import and export       |   ✓   |   ✓    |
 | Account                         |   ✗   |   ✓    |
 | Your own, saved projects        |   ✗   |   ✓    |
 | Asset store                     |   ✗   |   ✓    |
 | Publishing and downloads        |   ✗   |   ✓    |
 | Version control                 |   ✗   |   ✓    |
-| Project import and export       |   ✗   |   ✓    |
 | Collaboration                   |   ✗   |   ✓    |
 | Project and team management     |   ✗   |   ✓    |
 

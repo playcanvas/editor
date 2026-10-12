@@ -14,7 +14,8 @@ const POOL = 4;
 
 // `body` is an ArrayBuffer for file replies, in which case `type` carries its mime type and
 // `disposition` the `Content-Disposition` of a download
-export type RestReply = { status: number; body: unknown; type?: string; disposition?: string };
+// `etag` the `ETag` of an upload part
+export type RestReply = { status: number; body: unknown; type?: string; disposition?: string; etag?: string };
 
 type RestMessage = RestReply & { id: number };
 

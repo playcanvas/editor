@@ -28,10 +28,11 @@ const strip = (doc: Record<string, unknown>) =>
  * The seeded project's scenes, mapped the way the project import job maps an archive's.
  *
  * @param schema - The editor schema.
+ * @param scenes - The archive's `scenes.json`.
  * @returns The scene documents, by id.
  */
-export const createSeedScenes = (schema: Schema) =>
-    Object.values(SCENES).map(({ id, settings, ...scene }) => ({
+export const createSeedScenes = (schema: Schema, scenes: typeof SCENES = SCENES) =>
+    Object.values(scenes).map(({ id, settings, ...scene }) => ({
         id: Number(id),
         data: {
             ...strip(scene),
@@ -54,9 +55,10 @@ export const createSeedScenes = (schema: Schema) =>
  * defaults on a user's first load.
  *
  * @param schema - The editor schema.
+ * @param settings - The project settings.
  * @returns The documents to create in the in-page backend.
  */
-export const createSeed = (schema: Schema): SeedDoc[] => {
+export const createSeed = (schema: Schema, settings: Record<string, unknown> = PROJECT_SETTINGS): SeedDoc[] => {
     return [
         {
             collection: 'settings',
@@ -67,7 +69,7 @@ export const createSeed = (schema: Schema): SeedDoc[] => {
                 item_id: PROJECT_SETTINGS_ID,
                 branch_id: BRANCH_ID,
                 checkpoint_id: 0,
-                ...PROJECT_SETTINGS
+                ...settings
             }
         },
         {
@@ -103,10 +105,11 @@ export const createSeed = (schema: Schema): SeedDoc[] => {
  * The seeded project's assets, mapped the way the project import job maps an archive's, each with
  * the path of its file under the archive's `files/assets`.
  *
+ * @param assets - The archive's `assets.json`.
  * @returns The assets to create in the in-page backend.
  */
-export const createSeedAssets = (): SeedAsset[] =>
-    Object.values(ASSETS as Record<string, Record<string, unknown>>).map((asset) => {
+export const createSeedAssets = (assets: Record<string, Record<string, unknown>> = ASSETS): SeedAsset[] =>
+    Object.values(assets).map((asset) => {
         const id = Number(asset.id);
         const file = asset.file as { filename?: string } | null;
 

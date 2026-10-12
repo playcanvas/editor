@@ -69,6 +69,10 @@ const request = async (method: string, url: string, body: unknown) => {
  * @returns The serialized body.
  */
 const serialize = async (body: unknown) => {
+    // an upload part, as the one file of a form
+    if (body instanceof Blob) {
+        return { form: { file: { filename: '', type: body.type, bytes: await body.arrayBuffer() } } };
+    }
     if (!(body instanceof FormData)) {
         return typeof body === 'string' ? body : undefined;
     }
@@ -302,11 +306,16 @@ export const localFetch: typeof fetch = async (input, init) => {
         status,
         body: data,
         type,
-        disposition
+        disposition,
+        etag
     } = await answer(method, path(url), init?.body ?? (req ? await req.text() : null));
     return new Response(data instanceof ArrayBuffer ? data : JSON.stringify(data), {
         status,
-        headers: { 'Content-Type': type ?? JSON_TYPE, ...(disposition && { 'Content-Disposition': disposition }) }
+        headers: {
+            'Content-Type': type ?? JSON_TYPE,
+            ...(disposition && { 'Content-Disposition': disposition }),
+            ...(etag && { ETag: etag })
+        }
     });
 };
 
