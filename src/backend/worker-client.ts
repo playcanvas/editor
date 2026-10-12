@@ -49,11 +49,17 @@ export const replaced = () => leaving;
 export const restRequest = (method: string, url: string, body?: unknown) => {
     if (!rest) {
         rest = connect();
-        rest.onmessage = (e: MessageEvent<RestMessage | { replaced: true }>) => {
-            // a New Project replaced the Sandbox, and the worker that served this page is gone
+        rest.onmessage = (e: MessageEvent<RestMessage | { replaced: true; project: number; initiator: boolean }>) => {
+            // opening a staged project replaced the Sandbox, and the worker that served this page is
+            // gone. the page that opened it, and any other editor, opens the new project, as hosted's
+            // open does, since an old scene may not be in it
             if ('replaced' in e.data) {
                 leaving = true;
-                location.reload();
+                if (e.data.initiator || /^\/editor\/(scene|project)\//.test(location.pathname)) {
+                    location.assign(`/editor/project/${e.data.project}${location.search}`);
+                } else {
+                    location.reload();
+                }
                 return;
             }
             const { id, ...reply } = e.data;

@@ -228,6 +228,7 @@ const ROUTES: [RegExp, Handler][] = [
     ],
     [/^POST \/api\/upload\/complete-upload(\?|$)/, () => ok(null)],
     [/^POST \/api\/projects\/import(\?|$)/, () => projectImport()],
+    [/^POST \/api\/projects\/\d+\/open(\?|$)/, () => projectOpen()],
     [/^\/api\/projects\/\d+(\?|$)/, () => projectGet()],
     [/^PUT \/api\/projects\/\d+(\?|$)/, (req) => projectUpdate(req.body)],
     [/^POST \/api\/projects\/\d+\/image(\?|$)/, (req) => projectImage(req.body)],
@@ -326,24 +327,46 @@ const projectUpdate = (body: unknown) => {
     return ok(project);
 };
 
-// set once a New Project has deleted this Sandbox, so the worker ends after replying
+// set once opening a staged project has deleted this Sandbox, so the worker ends after replying
 let replacing = false;
 
+// a project New Project or import built, kept aside until it is opened. there is one Sandbox, so
+// opening it deletes the current one, and continuing without opening it drops it
+let staged: SeedOptions | null = null;
+
 /**
- * Answers `POST /api/projects`, the New Project dialog's create. There is one Sandbox, so this
- * deletes it and leaves the new project's fields for the next worker, which seeds it.
+ * Answers `POST /api/projects`, the New Project dialog's create, by staging the project, then
+ * announces it as hosted does once it is built.
  *
  * @param body - The JSON body.
  * @returns The new project.
  */
-const projectCreate = async (body: unknown) => {
+const projectCreate = (body: unknown) => {
     const { name, description, fork_from } = JSON.parse(body as string) as SeedOptions & { fork_from?: number };
     if (fork_from) {
         return { status: 400, body: { error: 'Starter kits are not available in local mode' } };
     }
-    await replaceSandbox({ name: name?.trim() || undefined, description });
-    replacing = true;
+    staged = { name: name?.trim() || undefined, description };
+
+    // announced as hosted does once it is built, after the reply; the dialog listens from before it creates
+    setTimeout(() => broadcast('project.create', { status: 'success', project_id: PROJECT_ID }));
     return { status: 201, body: { ...project, id: PROJECT_ID } };
+};
+
+/**
+ * Answers `POST /api/projects/:id/open` by replacing the Sandbox with the staged project. The
+ * next worker seeds it.
+ *
+ * @returns Nothing, once the Sandbox is replaced.
+ */
+const projectOpen = async () => {
+    if (!staged) {
+        return NOT_FOUND;
+    }
+    await replaceSandbox(staged);
+    staged = null;
+    replacing = true;
+    return ok(null);
 };
 
 // the latest export, which its job and download url read
@@ -421,6 +444,9 @@ const projectExport = async () => {
     return ok({ id });
 };
 
+// the latest import's job, done once the archive is staged
+let imported = 0;
+
 const jobGet = (id: number) =>
     exported?.id === id
         ? ok({
@@ -428,7 +454,9 @@ const jobGet = (id: number) =>
               status: 'complete',
               data: { url: `${API_PATH}projects/${PROJECT_ID}/export/${id}/${exported.filename}` }
           })
-        : NOT_FOUND;
+        : imported === id
+          ? ok({ id, status: 'complete', data: { project_id: PROJECT_ID } })
+          : NOT_FOUND;
 
 const exportDownload = (id: number): Reply =>
     exported?.id === id
@@ -441,10 +469,10 @@ const exportDownload = (id: number): Reply =>
         : NOT_FOUND;
 
 /**
- * Answers `POST /api/projects/import` for the archive just uploaded. There is one Sandbox, so this
- * replaces it, as a New Project does, and the next worker seeds from the archive.
+ * Answers `POST /api/projects/import` for the archive just uploaded by staging it, as a New
+ * Project does, then announces the finished job as the hosted import job does.
  *
- * @returns The job, which no page waits on, since every page reloads into the new Sandbox.
+ * @returns The job.
  */
 const projectImport = async () => {
     const zip = await new Blob(parts).arrayBuffer();
@@ -462,9 +490,13 @@ const projectImport = async () => {
         return FULL;
     }
 
-    await replaceSandbox({ name: archive.project.name, description: archive.project.description, archive: zip });
-    replacing = true;
-    return ok({ id: ++jobs });
+    staged = { name: archive.project.name, description: archive.project.description, archive: zip };
+    imported = ++jobs;
+
+    // after the reply, which the projects page waits on before reading the job
+    const id = imported;
+    setTimeout(() => broadcast('job.update', { job: { id } }));
+    return ok({ id });
 };
 
 /**
@@ -686,9 +718,9 @@ onStorage(() => broadcast('sandbox.storage', storage()));
  * Sends every page to the new Sandbox and ends this worker, so the pages' next connections start
  * one that seeds it.
  */
-const restart = () => {
+const restart = (from: MessagePort) => {
     for (const port of pages) {
-        port.postMessage({ replaced: true });
+        port.postMessage({ replaced: true, project: PROJECT_ID, initiator: port === from });
     }
     self.close();
 };
@@ -870,7 +902,7 @@ const attach = (port: MessagePort) => {
                 .then((reply) => {
                     port.postMessage({ id: msg.id, ...reply });
                     if (replacing) {
-                        restart();
+                        restart(port);
                     } else {
                         schedule();
                     }
