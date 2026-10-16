@@ -10,6 +10,7 @@ test-results
 src/realtime/share.uncompressed.js
 src/wasm
 static
+test/backend/download/fixtures
 
 # Owned by stylelint
 sass

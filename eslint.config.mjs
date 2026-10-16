@@ -53,6 +53,7 @@ export default [
             'src/wasm/**/*.js',
             'static/js/**', // vendored verbatim from the monorepo shells
             'static/module/**', // the editor-server's wasm modules and the monorepo's fact and exrs builds, verbatim
+            'test/backend/download/fixtures/**', // hosted's download output, verbatim
             'test/editor-api',
             'test-suite'
         ]

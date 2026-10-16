@@ -1,1 +1,1 @@
-Script Error. Could not resolve "./nope.mjs" from "../../../../../../var/folders/70/_bm3pzlx495214pclfmz5z8h0000gn/T/exports/1/1792163485393/esm-scripts/scripts/broken.mjs"
+Script Error. Could not resolve "./nope.mjs" from "<dir>/esm-scripts/scripts/broken.mjs"
