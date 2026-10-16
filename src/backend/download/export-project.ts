@@ -35,6 +35,9 @@ const ASSET_VARIANTS = ['', 'dxt', 'etc1', 'etc2', 'pvr', 'basis'];
 const SETTINGS_OMIT = ['_id', 'project', 'name', 'checkpoint_id', 'branch_id', 'item_id', '_type', '_v', '_m', '_o'];
 const SCENE_OMIT = ['_id', 'item_id', '_v', '_m', '_o', '_type', 'project_id', 'scene'];
 
+// hosted's `config.url.ammo`, the library `use3dPhysics` adds
+const AMMO_URL = 'https://code.playcanvas.com/ammo.dcab07b.js';
+
 const THUMB_SIZES = [180, 360, 540, 720];
 
 // a section tag alone on its line takes the line with it, as mustache's standalone rule does
@@ -656,17 +659,17 @@ export const exportProject = (input: ExportInput) => {
     // the rest come from the project's legacy code repository, which offline doesn't have
     exportScenes(out, scenes, options.optimizeSceneFormat);
 
-    // exportLibraries fetches the legacy ammo library, which offline can't, so fail rather than
-    // export a config naming a file the zip lacks
-    if (settings.use3dPhysics) {
-        throw new ExportError('The legacy ammo physics library (use3dPhysics) cannot be exported in local mode');
-    }
-
     // getProperties
-    const properties = { ...settings, libraries: [] as string[] };
+    const properties = { ...settings, libraries: settings.use3dPhysics ? [AMMO_URL] : [] };
     delete properties.plugins;
     if (properties.batchGroups) {
         properties.batchGroups = Object.values(properties.batchGroups);
+    }
+
+    // exportLibraries writes each library at the root under its url's name. offline that's the
+    // editor's own ammo build instead of a download
+    for (const url of properties.libraries) {
+        out[basename(url)] = statics['../module/ammo.js'];
     }
 
     exportTemplateAssets(assets, src);

@@ -15,6 +15,9 @@ const CLASSIC = ['classic-basic', 'classic-features', 'collision', 'unicode-name
 const UNWRITTEN = new Set(['index.html', 'playcanvas-stable.min.js', 'playcanvas.d.ts']);
 const SIDECAR = '.sha256';
 
+// the basename of hosted's `config.url.ammo`
+const AMMO = 'ammo.dcab07b.js';
+
 const dec = new TextDecoder();
 
 /**
@@ -79,4 +82,29 @@ describe('local backend project export, static step', () => {
             }
         });
     }
+
+    it('writes the ammo library for use3dPhysics where hosted does', async () => {
+        const input = await loadFixture('classic-basic');
+        const plain = exportProject(input);
+        input.project.settings = { ...input.project.settings, use3dPhysics: true };
+        const out = exportProject(input);
+
+        // hosted's exportLibraries writes `basename(config.url.ammo)` at the root, and exportConfig
+        // lists that basename; nothing else references it
+        expect(Object.keys(out).sort()).to.deep.equal([...Object.keys(plain), AMMO].sort());
+        expect(same(out[AMMO], input.statics['../module/ammo.js'])).to.equal(true);
+        const config = JSON.parse(dec.decode(out['config.json']));
+        expect(config.application_properties.libraries).to.deep.equal([AMMO]);
+        expect(config.application_properties.use3dPhysics).to.equal(true);
+        const was = JSON.parse(dec.decode(plain['config.json']));
+        expect({
+            ...config,
+            application_properties: { ...config.application_properties, libraries: [], use3dPhysics: false }
+        }).to.deep.equal(was);
+        for (const p in plain) {
+            if (p !== 'config.json') {
+                expect(same(out[p], plain[p]), p).to.equal(true);
+            }
+        }
+    });
 });

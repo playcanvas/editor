@@ -17,7 +17,8 @@ export const STATIC_FILES: readonly string[] = [
     'webgpu/twgsl.wasm',
     'pc-bootstrap.mjs',
     'logo.png',
-    '../js/pc-bootstrap.js'
+    '../js/pc-bootstrap.js',
+    '../module/ammo.js'
 ];
 
 /**
@@ -27,4 +28,4 @@ export const STATIC_FILES: readonly string[] = [
  * @returns The file bytes, keyed by `STATIC_FILES` path.
  */
 export const loadStatics = async (get: (path: string) => Promise<Uint8Array>) =>
-    Object.fromEntries(await Promise.all(STATIC_FILES.map(async p => [p, await get(p)] as const)));
+    Object.fromEntries(await Promise.all(STATIC_FILES.map(async (p) => [p, await get(p)] as const)));
