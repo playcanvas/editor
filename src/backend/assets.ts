@@ -11,6 +11,7 @@ import { mapLimit } from './map-limit';
 import { node } from './scene-data';
 import { sceneIds } from './scenes';
 import { peek, submitAt } from './store';
+import { ustar } from './tar';
 import { initTemplateJobs, templateUpdate } from './template-jobs';
 import { decodeTga } from './tga';
 import type { RestReply } from './worker-client';
@@ -2018,46 +2019,15 @@ export const deleteVariant = async ({
  * @returns The archive.
  */
 const bundleFile = (members: number[]) => {
-    const enc = new TextEncoder();
-    const blocks: Uint8Array[] = [];
-
+    const entries: [string, Uint8Array][] = [];
     for (const id of members) {
         const entry = assets.get(Number(id));
-        if (!entry?.part) {
-            continue;
+        if (entry?.part) {
+            const name = `files/assets/${id}/${entry.doc.data.revision}/${entry.part.filename}`;
+            entries.push([name, new Uint8Array(entry.part.bytes)]);
         }
-
-        const name = `files/assets/${id}/${entry.doc.data.revision}/${entry.part.filename}`;
-        const bytes = new Uint8Array(entry.part.bytes);
-
-        // a long name splits into the ustar prefix, which the engine joins back without a separator
-        const cut = enc.encode(name).length > 100 ? name.lastIndexOf('/') + 1 : 0;
-        const header = new Uint8Array(512);
-        const put = (value: string, at: number) => header.set(enc.encode(value), at);
-        put(name.slice(cut), 0);
-        put('0000644\0', 100);
-        put('0000000\0', 108);
-        put('0000000\0', 116);
-        put(`${bytes.length.toString(8).padStart(11, '0')}\0`, 124);
-        put('00000000000\0', 136);
-        put('        ', 148);
-        put('0', 156);
-        put('ustar\0', 257);
-        put('00', 263);
-        put(name.slice(0, cut), 345);
-        put(`${header.reduce((sum, b) => sum + b, 0).toString(8).padStart(6, '0')}\0 `, 148);
-
-        blocks.push(header, bytes, new Uint8Array((512 - (bytes.length % 512)) % 512));
     }
-    blocks.push(new Uint8Array(1024));
-
-    const out = new Uint8Array(blocks.reduce((sum, b) => sum + b.length, 0));
-    let at = 0;
-    for (const b of blocks) {
-        out.set(b, at);
-        at += b.length;
-    }
-    return out.buffer;
+    return ustar(entries).buffer;
 };
 
 /**
