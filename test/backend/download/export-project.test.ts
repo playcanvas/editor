@@ -5,14 +5,18 @@ import { expect } from 'chai';
 import { describe, it } from 'mocha';
 
 import { exportProject } from '../../../src/backend/download/export-project';
-import type { Files } from '../../../src/backend/download/types';
 
-import { FIXTURES, loadFixture, readTree } from './load-fixture';
+import { FIXTURES, loadFixture, members, readTree } from './load-fixture';
 
-const CLASSIC = ['classic-basic', 'classic-features', 'collision', 'unicode-name'];
+const PASSING = ['classic-basic', 'classic-features', 'collision', 'unicode-name', 'esm-basic'];
 
 // the engine copies and index.html, which the npm step deletes
-const UNWRITTEN = new Set(['index.html', 'playcanvas-stable.min.js', 'playcanvas.d.ts']);
+const UNWRITTEN = new Set([
+    'index.html',
+    'playcanvas-stable.min.js',
+    'playcanvas.d.ts',
+    'js/playcanvas-stable.min.mjs'
+]);
 const SIDECAR = '.sha256';
 
 // hosted's `config.url.ammo`
@@ -20,38 +24,12 @@ const AMMO_URL = 'https://code.playcanvas.com/ammo.dcab07b.js';
 
 const dec = new TextDecoder();
 
-/**
- * Reads a tar's regular files, skipping directory and pax entries.
- *
- * @param tar - The archive.
- * @returns Each member's bytes, keyed by its path.
- */
-const members = (tar: Uint8Array) => {
-    const out: Files = {};
-    for (let at = 0; at + 512 <= tar.length;) {
-        const head = tar.subarray(at, at + 512);
-        if (head.every((b) => b === 0)) {
-            break;
-        }
-        const str = (from: number, len: number) =>
-            dec.decode(head.subarray(from, from + len)).replace(/\0[\s\S]*$/, '');
-        const size = parseInt(str(124, 12).trim(), 8);
-        const prefix = str(345, 155);
-        at += 512;
-        if (['0', ''].includes(str(156, 1))) {
-            out[prefix ? `${prefix.replace(/\/$/, '')}/${str(0, 100)}` : str(0, 100)] = tar.slice(at, at + size);
-        }
-        at += Math.ceil(size / 512) * 512;
-    }
-    return out;
-};
-
 const same = (a: Uint8Array, b: Uint8Array) => Buffer.from(a).equals(Buffer.from(b));
 
 describe('local backend project export, static step', () => {
-    for (const name of CLASSIC) {
+    for (const name of PASSING) {
         it(`matches hosted for ${name}`, async () => {
-            const out = exportProject(await loadFixture(name));
+            const out = await exportProject(await loadFixture(name));
             const expected = readTree(join(FIXTURES, name, 'expected/static'));
             const paths = Object.keys(expected)
                 .filter((p) => !UNWRITTEN.has(p))
@@ -64,7 +42,8 @@ describe('local backend project export, static step', () => {
                     expect(createHash('sha256').update(got).digest('hex'), p).to.equal(
                         dec.decode(expected[p + SIDECAR])
                     );
-                } else if (p === 'logo.png') {
+                } else if (p === 'logo.png' || p.startsWith('js/')) {
+                    // esm modules are the raw sources and templates, where hosted has rollup's output
                     continue;
                 } else if (p.endsWith('.json')) {
                     expect(JSON.parse(dec.decode(got)), p).to.deep.equal(JSON.parse(dec.decode(want)));
@@ -85,9 +64,9 @@ describe('local backend project export, static step', () => {
 
     it('links the ammo library for use3dPhysics instead of downloading it', async () => {
         const input = await loadFixture('classic-basic');
-        const plain = exportProject(input);
+        const plain = await exportProject(input);
         input.project.settings = { ...input.project.settings, use3dPhysics: true };
-        const out = exportProject(input);
+        const out = await exportProject(input);
 
         // getProperties lists `config.url.ammo`; offline keeps the url and writes no ammo file
         const config = JSON.parse(dec.decode(out['config.json']));

@@ -1,5 +1,7 @@
 import { ustar } from '../tar';
 
+import { checkEsmScripts, updateAssetUrlsToSemanticPaths } from './esm-scripts';
+import type { ImportMap } from './esm-scripts';
 import type { AssetData, AssetDoc, AssetFile, ExportInput, Files } from './types';
 import { ExportError } from './types';
 
@@ -93,12 +95,26 @@ const md5 = (data: Uint8Array) => {
         .join('');
 };
 
-const basename = (f: string) => f.slice(f.lastIndexOf('/') + 1);
+export const basename = (f: string) => f.slice(f.lastIndexOf('/') + 1);
 
-const extname = (f: string) => {
+export const extname = (f: string) => {
     const b = basename(f);
     const i = b.lastIndexOf('.');
     return i > 0 ? b.slice(i) : '';
+};
+
+/**
+ * Runs a function, returning its error or its result.
+ *
+ * @param f - The function.
+ * @returns `[error, result]`.
+ */
+const tryCatch = <T>(f: () => T): [unknown, T | undefined] => {
+    try {
+        return [null, f()];
+    } catch (err) {
+        return [err, undefined];
+    }
 };
 
 /**
@@ -107,7 +123,7 @@ const extname = (f: string) => {
  * @param input - The name.
  * @returns The safe name, at most 255 utf-8 bytes.
  */
-const sanitize = (input: string) => {
+export const sanitize = (input: string) => {
     let s = input.replace(ILLEGAL, '').replace(CONTROL, '').replace(RESERVED, '').replace(WINDOWS_RESERVED, '');
     let end = s.length;
     while (end > 0 && (s[end - 1] === '.' || s[end - 1] === ' ')) {
@@ -227,8 +243,10 @@ const useGlslTranspilation = (settings: Settings) => {
  * @param statics - The export static files.
  * @param settings - The project settings.
  * @param areaLights - Whether a scene uses area lights, which the start script then embeds the LUT for.
+ * @param esm - Whether the project has esm scripts, which take the module templates, written where
+ * hosted's unbundled rollup output puts them.
  */
-const exportStaticFiles = (out: Files, statics: Files, settings: Settings, areaLights: boolean) => {
+const exportStaticFiles = (out: Files, statics: Files, settings: Settings, areaLights: boolean, esm: boolean) => {
     const glsl = useGlslTranspilation(settings);
     if (glsl) {
         for (const p in statics) {
@@ -240,7 +258,7 @@ const exportStaticFiles = (out: Files, statics: Files, settings: Settings, areaL
 
     out['logo.png'] = statics['logo.png'];
     out['styles.css'] = statics['style.css'];
-    out['__modules__.js'] = statics['modules.js'];
+    out[esm ? 'js/__modules__.mjs' : '__modules__.js'] = statics[esm ? 'esm/modules.mjs' : 'modules.js'];
 
     const luts = areaLights ? JSON.parse(dec.decode(statics['data/area-lights-lut.json'])) : null;
     const view = {
@@ -250,8 +268,9 @@ const exportStaticFiles = (out: Files, statics: Files, settings: Settings, areaL
             enableGlslTranspilation: glsl
         }
     };
-    const bootstrap = dec.decode(statics['../js/pc-bootstrap.js']);
-    out['__start__.js'] = enc.encode(`${bootstrap}\n\n${render(dec.decode(statics['start.js']), view)}`);
+    const bootstrap = dec.decode(statics[esm ? 'pc-bootstrap.mjs' : '../js/pc-bootstrap.js']);
+    const start = render(dec.decode(statics[esm ? 'esm/start.mjs' : 'start.js']), view);
+    out[esm ? 'js/index.mjs' : '__start__.js'] = enc.encode(`${bootstrap}\n\n${start}`);
 
     if (settings.serviceWorker) {
         out['__serviceworker__.js'] = statics['serviceworker.js'];
@@ -263,12 +282,13 @@ const exportStaticFiles = (out: Files, statics: Files, settings: Settings, areaL
  *
  * @param input - The export input.
  * @param settings - The project settings.
+ * @param esm - Whether the project has esm scripts, which take the module template.
  * @returns The script bytes.
  */
-const exportLoadingScript = (input: ExportInput, settings: Settings) => {
+const exportLoadingScript = (input: ExportInput, settings: Settings, esm: boolean) => {
     // a legacy project's loading script lives in its code repository, which offline doesn't have
     if (!settings.loadingScreenScript || settings.useLegacyScripts) {
-        return input.statics['loading.js'];
+        return input.statics[esm ? 'esm/loading.mjs' : 'loading.js'];
     }
     const asset = Object.values(input.assets).find((a) => a.item_id === `${settings.loadingScreenScript}`);
     if (!asset) {
@@ -537,6 +557,11 @@ const exportConfig = (
                 continue;
             }
             a.file.url ??= assetUrl(a);
+
+            // an implicit relative url is a bare specifier to an es module
+            if (isEsmScript(a)) {
+                a.file.url = `./${a.file.url}`;
+            }
             for (const v of Object.values(a.file.variants ?? {})) {
                 if (v.filename) {
                     v.url = `files/assets/${a.item_id}/${a.revision}/${encodeURIComponent(v.filename)}`;
@@ -573,9 +598,17 @@ const exportConfig = (
  * @param scenes - The scene documents, primary first.
  * @param assets - The exported assets.
  * @param title - The export name.
+ * @param esm - Whether the project has esm scripts, which take the module template.
  * @returns The script bytes.
  */
-const exportSettings = (statics: Files, settings: Settings, scenes: Scene[], assets: AssetDoc[], title: string) => {
+const exportSettings = (
+    statics: Files,
+    settings: Settings,
+    scenes: Scene[],
+    assets: AssetDoc[],
+    title: string,
+    esm: boolean
+) => {
     const has = (k: string) => Object.hasOwn(settings, k);
     const find = (id?: number | string) => (id ? assets.find((a) => a.item_id === `${id}`) : undefined);
     const preloadModules = assets
@@ -595,7 +628,7 @@ const exportSettings = (statics: Files, settings: Settings, scenes: Scene[], ass
         name: title,
         url: {
             scene: `${scenes[0].item_id}.json`,
-            engine: 'playcanvas-stable.min.js',
+            engine: esm ? './js/playcanvas-stable.min.mjs' : 'playcanvas-stable.min.js',
             assetPrefix: '',
             configPath: 'config.json'
         },
@@ -617,18 +650,76 @@ const exportSettings = (statics: Files, settings: Settings, scenes: Scene[], ass
         },
         preloadModules
     };
-    return enc.encode(render(dec.decode(statics['settings.js']), view));
+    return enc.encode(render(dec.decode(statics[esm ? 'esm/settings.mjs' : 'settings.js']), view));
+};
+
+/**
+ * Validates an import map as hosted does: keys lose a trailing slash, and http(s) entries move to
+ * the external imports.
+ *
+ * @param importMap - The parsed import map.
+ * @returns The import map and its external imports.
+ */
+const validateImportMap = (importMap: unknown): [ImportMap, Record<string, string>] => {
+    if (!importMap) {
+        return [{ imports: {} }, {}];
+    }
+    if (typeof importMap !== 'object') {
+        throw new Error('importMap must be an object');
+    }
+    const m = importMap as ImportMap;
+    if (m.imports && typeof m.imports !== 'object') {
+        throw new Error('importMap.imports must be an object');
+    }
+
+    const external: Record<string, string> = {};
+    for (const key in m.imports) {
+        if (m.imports[key].startsWith('http')) {
+            external[key] = m.imports[key];
+            delete m.imports[key];
+        }
+        if (key.endsWith('/')) {
+            m.imports[key.slice(0, -1)] = m.imports[key];
+            delete m.imports[key];
+        }
+    }
+    return [m, external];
+};
+
+/**
+ * Reads the project's import map asset, as hosted's `exportImportMap` does for every project.
+ *
+ * @param assets - The exported assets.
+ * @param files - The asset files.
+ * @param settings - The project settings.
+ * @returns The validated import map and its external imports.
+ */
+export const exportImportMap = (assets: AssetDoc[], files: Files, settings: { importMap?: unknown }) => {
+    const asset = settings.importMap ? assets.find((a) => a.item_id === settings.importMap) : null;
+    if (!asset) {
+        return validateImportMap(null);
+    }
+    const bytes = asset.file && files[`files/assets/${asset.item_id}/${asset.revision}/${asset.file.filename}`];
+    if (!bytes) {
+        throw new ExportError('Import Map does not exist');
+    }
+    const [err, map] = tryCatch(() => validateImportMap(JSON.parse(dec.decode(bytes))));
+    if (err) {
+        throw new ExportError(`Import Map Error. ${(err as Error).message}`);
+    }
+    return map!;
 };
 
 /**
  * Exports a project as hosted's static step (`exportProject`) does for a download, into a file map
  * instead of a directory. The engine, its types and `index.html` are left out, since the npm step
- * deletes them.
+ * deletes them. Esm scripts are never bundled: the export is hosted's unbundled (`preserveModules`)
+ * layout with the raw sources, failing where hosted's bundle step would.
  *
  * @param input - The project's documents, its file bytes and the export statics.
  * @returns The export, keyed by path.
  */
-export const exportProject = (input: ExportInput) => {
+export const exportProject = async (input: ExportInput) => {
     const { statics, options } = input;
     const out: Files = {};
 
@@ -644,18 +735,16 @@ export const exportProject = (input: ExportInput) => {
         throw new ExportError('No scenes found');
     }
 
-    // esm projects are task 4's
-    if (assets.some(isEsmScript)) {
-        throw new Error('ESM project export is not implemented');
-    }
+    const esm = assets.some(isEsmScript);
 
     exportStaticFiles(
         out,
         statics,
         settings,
-        scenes.some((s) => s.settings.render.lightingAreaLightsEnabled)
+        scenes.some((s) => s.settings.render.lightingAreaLightsEnabled),
+        esm
     );
-    out['__loading__.js'] = exportLoadingScript(input, settings);
+    out[esm ? 'js/__loading__.mjs' : '__loading__.js'] = exportLoadingScript(input, settings, esm);
 
     // exportScripts copies legacy scenes' script urls: http(s) ones stay links offline (spec), and
     // the rest come from the project's legacy code repository, which offline doesn't have
@@ -672,8 +761,34 @@ export const exportProject = (input: ExportInput) => {
     unbundleReferencedFonts(assets);
     ensureBundleFiles(assets, src);
     exportAssets(out, src, settings, assets);
+
+    // exportEsmScriptsToSemanticPath: the raw sources where hosted's unbundled output has them
+    const scripts = assets.filter(isEsmScript);
+    const sources = new Map(scripts.map((a) => [a, `files/assets/${a.item_id}/${a.revision}/${a.file!.filename}`]));
+    const folders = Object.values(input.assets).filter((a) => a.type === 'folder');
+    updateAssetUrlsToSemanticPaths(scripts, folders, 'js/esm-scripts');
+    for (const [a, from] of sources) {
+        if (!src[from]) {
+            throw new ExportError(`Could not find file ${basename(from)}`);
+        }
+        out[a.file!.url!] = src[from];
+    }
+
     exportConfig(out, properties, scenes, assets);
-    out['__settings__.js'] = exportSettings(statics, settings, scenes, assets, options.name);
+    const importMap = exportImportMap(assets, src, settings);
+    out[esm ? 'js/__settings__.mjs' : '__settings__.js'] = exportSettings(
+        statics,
+        settings,
+        scenes,
+        assets,
+        options.name,
+        esm
+    );
+
+    // bundleProject's checks, over the scripts named as modules, as the rollup plugin finds them
+    if (esm) {
+        await checkEsmScripts(out, assets.filter(isEsmScript), importMap);
+    }
 
     const manifest: Record<string, unknown> = {
         short_name: input.project.name,
