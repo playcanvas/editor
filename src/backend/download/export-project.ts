@@ -35,7 +35,7 @@ const ASSET_VARIANTS = ['', 'dxt', 'etc1', 'etc2', 'pvr', 'basis'];
 const SETTINGS_OMIT = ['_id', 'project', 'name', 'checkpoint_id', 'branch_id', 'item_id', '_type', '_v', '_m', '_o'];
 const SCENE_OMIT = ['_id', 'item_id', '_v', '_m', '_o', '_type', 'project_id', 'scene'];
 
-// hosted's `config.url.ammo`, the library `use3dPhysics` adds
+// hosted's `config.url.ammo` (shared-libs/config/live.json), the library `use3dPhysics` adds
 const AMMO_URL = 'https://code.playcanvas.com/ammo.dcab07b.js';
 
 const THUMB_SIZES = [180, 360, 540, 720];
@@ -555,7 +555,9 @@ const exportConfig = (
     }
 
     const config = {
-        application_properties: { ...properties, libraries: properties.libraries.map(basename) },
+        // hosted downloads each library and lists its basename. offline makes no request, so the
+        // url stays, as legacy script urls do
+        application_properties: properties,
         scenes: scenes.map((s) => ({ name: s.name, url: `${s.item_id}.json` })),
         assets: index
     };
@@ -664,12 +666,6 @@ export const exportProject = (input: ExportInput) => {
     delete properties.plugins;
     if (properties.batchGroups) {
         properties.batchGroups = Object.values(properties.batchGroups);
-    }
-
-    // exportLibraries writes each library at the root under its url's name. offline that's the
-    // editor's own ammo build instead of a download
-    for (const url of properties.libraries) {
-        out[basename(url)] = statics['../module/ammo.js'];
     }
 
     exportTemplateAssets(assets, src);

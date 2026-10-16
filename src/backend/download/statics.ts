@@ -17,8 +17,7 @@ export const STATIC_FILES: readonly string[] = [
     'webgpu/twgsl.wasm',
     'pc-bootstrap.mjs',
     'logo.png',
-    '../js/pc-bootstrap.js',
-    '../module/ammo.js'
+    '../js/pc-bootstrap.js'
 ];
 
 /**
