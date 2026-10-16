@@ -785,9 +785,12 @@ export const exportProject = async (input: ExportInput) => {
         esm
     );
 
-    // bundleProject's checks, over the scripts named as modules, as the rollup plugin finds them
+    // exportEsmScriptsBundle: bundleProject's checks, over the scripts named as modules as the rollup
+    // plugin finds them, and anything they throw as a script error
     if (esm) {
-        await checkEsmScripts(out, assets.filter(isEsmScript), importMap);
+        await checkEsmScripts(out, assets.filter(isEsmScript), importMap).catch((err: Error) => {
+            throw new ExportError(`Script Error. ${err.message}`);
+        });
     }
 
     const manifest: Record<string, unknown> = {

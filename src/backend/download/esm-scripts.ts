@@ -122,7 +122,8 @@ export const updateAssetUrlsToSemanticPaths = (scripts: AssetDoc[], folders: Ass
 /**
  * Fails an esm export as hosted's bundle step does, without bundling: an invalid import mapping, a
  * syntax error in an esm script (the attribute parser's, which hosted's rollup plugin runs), and an
- * import rollup can't resolve against the export.
+ * import rollup can't resolve against the export. Its errors are hosted's bundle step's, which the
+ * caller prefixes as hosted's `exportEsmScriptsBundle` does with everything that step throws.
  *
  * @param out - The export so far, with the scripts at `js/esm-scripts/`.
  * @param scripts - The esm scripts, at their semantic paths, in config order.
@@ -133,13 +134,11 @@ export const checkEsmScripts = async (
     scripts: AssetDoc[],
     [map, external]: [ImportMap, Record<string, string>]
 ) => {
-    const fail = (message: string) => new ExportError(`Script Error. ${message}`);
-
     const entries: Record<string, string> = {};
     for (const key in map.imports) {
         const value = map.imports[key];
         if (!value.startsWith('./')) {
-            throw fail(`Invalid import mapping: ${key} -> ${value}. Paths must start with ./`);
+            throw new Error(`Invalid import mapping: ${key} -> ${value}. Paths must start with ./`);
         }
         entries[key] = normalize(`/esm-scripts/${value.slice(2)}`);
     }
@@ -164,7 +163,7 @@ export const checkEsmScripts = async (
     const { errors, program } = await parseScripts(modules);
     const [err] = errors;
     if (err) {
-        throw fail(`In script '${err.file}' ${err.line}:${err.column}. ${err.message}`);
+        throw new Error(`In script '${err.file}' ${err.line}:${err.column}. ${err.message}`);
     }
 
     for (const [at] of modules) {
@@ -205,7 +204,7 @@ export const checkEsmScripts = async (
             if (alias) {
                 const id = spec.replace(alias[0], alias[1]).slice(1);
                 if (!find(`/${id}`)) {
-                    throw fail(
+                    throw new Error(
                         `Could not load ${id} (imported by ${importer.slice(1)}): ENOENT: no such file or ` +
                             `directory, open '${id}'`
                     );
@@ -216,7 +215,7 @@ export const checkEsmScripts = async (
             if (spec.startsWith('.') && find(`${importer.slice(0, importer.lastIndexOf('/'))}/${spec}`)) {
                 continue;
             }
-            throw fail(
+            throw new Error(
                 /^\.\.?(\/|$)/.test(spec)
                     ? `Could not resolve "${spec}" from "${importer.slice(1)}"`
                     : `Missing dependency: ${spec}`

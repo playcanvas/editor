@@ -197,6 +197,24 @@ describe('local backend project download, npm + vite', () => {
                 'two scripts at one path',
                 () => esmCase('', [['122', 'broken.mjs', 'export const a = 1;\n', [120]]]),
                 'Cannot create path for Asset (122). Asset (121) already exists with path /scripts/broken.mjs.'
+            ],
+            [
+                // validateImportMap leaves `three` undefined, which hosted's bundle step trips on
+                'a trailing-slash http import mapping',
+                async () => {
+                    const input = await loadFixture('esm-basic');
+                    input.files['files/assets/108/1/importmap.json'] = enc.encode(
+                        JSON.stringify({
+                            imports: {
+                                helpers: './scripts/util/helpers.mjs',
+                                'lib/': './scripts/lib/',
+                                'three/': 'https://cdn.example.com/three/'
+                            }
+                        })
+                    );
+                    return input;
+                },
+                "Script Error. Cannot read properties of undefined (reading 'startsWith')"
             ]
         ];
         for (const [title, input, want] of cases) {
