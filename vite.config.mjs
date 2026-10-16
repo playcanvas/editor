@@ -491,6 +491,15 @@ const LOCAL_TARGETS = [
     },
     {
         ...shared,
+        // the esm download's syntax check, which the backend imports only for an esm project, so the
+        // attribute parser it bundles stays out of the worker bundles
+        entryPoints: ['src/backend/download/esm-syntax.ts'],
+        outfile: 'js/backend/esm-syntax.mjs',
+        format: /** @type {const} */ ('esm'),
+        plugins: [stubNodeBuiltins]
+    },
+    {
+        ...shared,
         entryPoints: ['src/backend/api.sw.ts'],
         outfile: 'js/backend/api.sw.js',
         format: /** @type {const} */ ('esm'),

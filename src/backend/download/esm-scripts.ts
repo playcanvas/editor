@@ -1,3 +1,6 @@
+import { BASE_HREF } from '../../common/base-href';
+
+import type * as Syntax from './esm-syntax';
 import type { AssetDoc, Files } from './types';
 import { ExportError } from './types';
 
@@ -16,16 +19,9 @@ type AstNode = {
     forEachChild: (visit: (n: AstNode) => void) => void;
 };
 
-// the parser's environment wants the core global types, though a syntax check never reads them, and
-// the init only takes a `.d.ts` url
-const PARSER_LIB = `data:,${encodeURIComponent(
-    ['Array<T>', 'Boolean', 'Function', 'IArguments', 'Number', 'Object', 'RegExp', 'String']
-        .map((t) => `interface ${t} {}`)
-        .join('\n')
-)}//.d.ts`;
-
-// the parser requires the engine's types file, which a syntax check doesn't read
-const ENGINE_TYPES: [string, string] = ['/playcanvas.d.ts', 'export {};'];
+// the syntax check's own build in the browser, keeping its 3.5 MB parser out of the backend bundles,
+// and its source in node. a variable, so esbuild leaves the import alone
+const SYNTAX = typeof location === 'undefined' ? './esm-syntax' : `${BASE_HREF}js/backend/esm-syntax.mjs`;
 
 // where hosted's bundle aliases `playcanvas`, in the export directory rollup resolves against
 const ENGINE = '/playcanvas-stable.min.js';
@@ -164,15 +160,15 @@ export const checkEsmScripts = async (
         return [at, dec.decode(out[`js/esm-scripts${at}`])] as [string, string];
     });
 
-    const { JSDocParser } = await import('@playcanvas/attribute-parser');
-    const parser = await new JSDocParser().init(PARSER_LIB);
-    const [err] = parser.updateProgram([...modules, ENGINE_TYPES]);
+    const { parseScripts } = (await import(SYNTAX)) as typeof Syntax;
+    const { errors, program } = await parseScripts(modules);
+    const [err] = errors;
     if (err) {
         throw fail(`In script '${err.file}' ${err.line}:${err.column}. ${err.message}`);
     }
 
     for (const [at] of modules) {
-        const sf = parser.program.getSourceFile(at) as unknown as AstNode & { text: string };
+        const sf = program.getSourceFile(at) as unknown as AstNode & { text: string };
         const importer = `/esm-scripts${at}`;
         const specs: string[] = [];
         const visit = (n: AstNode) => {
