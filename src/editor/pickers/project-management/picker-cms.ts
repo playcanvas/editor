@@ -556,9 +556,10 @@ editor.once('load', () => {
     });
     root.append(overlay);
 
-    // the backend's write services; without one, its controls stay and are disabled
+    // the backend's services; without one, its controls stay and are disabled
     const importable = !!backend().projectImport;
     const accounts = !!backend().accountManagement;
+    const pages = !!backend().pages;
     // in the overlay, since the layout root's tooltips sit below the page
     const unsupported = (target: Element, align: 'top' | 'bottom' | 'left' | 'right' = 'bottom') =>
         TooltipHandle.attach({ root: overlay.dom, target: target.dom, ...UNSUPPORTED_TIP, align });
@@ -596,7 +597,7 @@ editor.once('load', () => {
     });
     side.append(importSideButton);
     if (!importable) {
-        unsupported(importSideButton, 'right');
+        unsupported(importSideButton, 'left');
     }
     importSideButton.on('click', () => filePicker.click());
 
@@ -614,7 +615,8 @@ editor.once('load', () => {
     };
 
     const projectsNav = navItem('E139', 'Projects', () => setFilter('all'));
-    navItem('E129', 'Explore', () => openPage((pages) => pages.explore()));
+    // public projects, linked like the docs
+    navItem('E129', 'Explore', () => window.open('https://playcanv.as/', '_blank'));
     navItem('E232', 'Docs', () => window.open('https://developer.playcanvas.com/', '_blank'));
 
     // recents and organizations scroll, so storage and the account row stay pinned at the bottom
@@ -941,9 +943,12 @@ editor.once('load', () => {
 
     // same look as the project menu, with delete set apart in red
     const orgDropdownMenu = addMenu('picker-builds-menu', [
-        menuItem('organization-details', 'Organization details', () =>
-            openPage((pages) => `${pages.user(dropdownOrg.username)}/account`)
-        ),
+        {
+            ...menuItem('organization-details', 'Organization details', () =>
+                openPage((site) => `${site.user(dropdownOrg.username)}/account`)
+            ),
+            onIsEnabled: () => pages
+        },
         menuItem(
             'organization-delete',
             'Delete organization',
@@ -1011,7 +1016,7 @@ editor.once('load', () => {
     // one tooltip, moved to each rebuilt upgrade button
     const upgradeTooltip = accounts
         ? null
-        : TooltipHandle.make({ root: overlay.dom, ...UNSUPPORTED_TIP, align: 'right' });
+        : TooltipHandle.make({ root: overlay.dom, ...UNSUPPORTED_TIP, align: 'left' });
 
     // storage breakdown, anchored next to the storage card
     const storagePopover = box('cms-storage-popover');
