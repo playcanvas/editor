@@ -14,38 +14,38 @@ const ammo = (data: Record<string, unknown>): LaunchAsset[] => [
 
 describe('wasmModules', () => {
     it('lists each wasm asset with its glue and fallback scripts, as hosted launch does', () => {
-        expect(wasmModules(ammo({ glueScriptId: 2, fallbackScriptId: 3 }), 'lite')).to.deep.equal([
+        expect(wasmModules(ammo({ glueScriptId: 2, fallbackScriptId: 3 }), 'main')).to.deep.equal([
             {
                 moduleName: 'Ammo',
-                glueUrl: '/api/assets/files/ammo.wasm.js?id=2&branchId=lite&t=h',
-                wasmUrl: '/api/assets/files/ammo.wasm.wasm?id=1&branchId=lite&t=h',
-                fallbackUrl: '/api/assets/files/ammo.js?id=3&branchId=lite&t=h',
+                glueUrl: '/api/assets/files/ammo.wasm.js?id=2&branchId=main&t=h',
+                wasmUrl: '/api/assets/files/ammo.wasm.wasm?id=1&branchId=main&t=h',
+                fallbackUrl: '/api/assets/files/ammo.js?id=3&branchId=main&t=h',
                 preload: true
             }
         ]);
     });
 
     it('leaves the fallback empty when the asset names none', () => {
-        expect(wasmModules(ammo({ glueScriptId: 2 }), 'lite')[0].fallbackUrl).to.equal('');
+        expect(wasmModules(ammo({ glueScriptId: 2 }), 'main')[0].fallbackUrl).to.equal('');
     });
 
     it('skips a wasm asset without a module name or glue script', () => {
-        expect(wasmModules(ammo({ moduleName: '', glueScriptId: 2 }), 'lite')).to.deep.equal([]);
-        expect(wasmModules(ammo({}), 'lite')).to.deep.equal([]);
+        expect(wasmModules(ammo({ moduleName: '', glueScriptId: 2 }), 'main')).to.deep.equal([]);
+        expect(wasmModules(ammo({}), 'main')).to.deep.equal([]);
     });
 
     it('skips a wasm asset whose glue script is missing or has no file', () => {
-        expect(wasmModules(ammo({ glueScriptId: 99 }), 'lite')).to.deep.equal([]);
+        expect(wasmModules(ammo({ glueScriptId: 99 }), 'main')).to.deep.equal([]);
         const assets = ammo({ glueScriptId: 2 });
         assets[1].file = null;
-        expect(wasmModules(assets, 'lite')).to.deep.equal([]);
+        expect(wasmModules(assets, 'main')).to.deep.equal([]);
     });
 
     it('url-encodes filenames', () => {
         const assets = ammo({ glueScriptId: 2 });
         assets[0].file = file('my ammo.wasm');
-        expect(wasmModules(assets, 'lite')[0].wasmUrl).to.equal(
-            '/api/assets/files/my%20ammo.wasm?id=1&branchId=lite&t=h'
+        expect(wasmModules(assets, 'main')[0].wasmUrl).to.equal(
+            '/api/assets/files/my%20ammo.wasm?id=1&branchId=main&t=h'
         );
     });
 });
@@ -58,13 +58,13 @@ const script = (id: number, loadingType: number, extra: Partial<LaunchAsset> = {
     ...extra
 });
 
-const url = (id: number) => ({ url: `/api/assets/files/s${id}.js?id=${id}&branchId=lite&t=h` });
+const url = (id: number) => ({ url: `/api/assets/files/s${id}.js?id=${id}&branchId=main&t=h` });
 
 describe('engineScripts', () => {
     it('lists external scripts, then before and after engine assets in script order, as hosted launch does', () => {
         const assets = [script(1, 1), script(2, 2), script(3, 1), script(4, 0), script(5, 2)];
         expect(
-            engineScripts(assets, { externalScripts: ['https://x/a.js', ''], scripts: [3, 1, 5, 2] }, 'lite')
+            engineScripts(assets, { externalScripts: ['https://x/a.js', ''], scripts: [3, 1, 5, 2] }, 'main')
         ).to.deep.equal({
             before: [{ url: 'https://x/a.js' }, url(3), url(1)],
             after: [url(5), url(2)]
@@ -73,12 +73,12 @@ describe('engineScripts', () => {
 
     it('skips excluded and fileless scripts', () => {
         const assets = [script(1, 1, { exclude: true }), script(2, 2, { file: null })];
-        expect(engineScripts(assets, {}, 'lite')).to.deep.equal({ before: [], after: [] });
+        expect(engineScripts(assets, {}, 'main')).to.deep.equal({ before: [], after: [] });
     });
 
     it('lists nothing for a legacy scripts project', () => {
         expect(
-            engineScripts([script(1, 1)], { useLegacyScripts: true, externalScripts: ['a.js'] }, 'lite')
+            engineScripts([script(1, 1)], { useLegacyScripts: true, externalScripts: ['a.js'] }, 'main')
         ).to.deep.equal({
             before: [],
             after: []

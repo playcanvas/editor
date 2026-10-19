@@ -50,7 +50,7 @@ const setup = (gather?: () => Promise<never>, stored?: Stored) => {
             { id: 2, name: 'Level' }
         ],
         user: { id: 1, username: 'local', name: 'Local', superUser: false },
-        branch: { id: 'lite', name: 'main' },
+        branch: { id: 'main', name: 'main' },
         project: { id: 7, ownerId: 1 }
     });
     const post = (body: unknown) => builds.download(JSON.stringify(body));
@@ -118,7 +118,7 @@ describe('local download builds', () => {
 
         it('accepts an existing branch id, a stable engine and string scene ids', async () => {
             const { post } = setup();
-            const reply = await post({ ...BODY, branch_id: 'lite', engine_version: 'stable', scenes: ['2', 1] });
+            const reply = await post({ ...BODY, branch_id: 'main', engine_version: 'stable', scenes: ['2', 1] });
             expect(reply.status).to.equal(201);
         });
     });
@@ -147,7 +147,7 @@ describe('local download builds', () => {
                 data: {
                     owner_id: 1,
                     project_id: 7,
-                    branch_id: 'lite',
+                    branch_id: 'main',
                     name: 'Demo',
                     scenes: ['2', '1'],
                     concatenate: true,
@@ -172,7 +172,7 @@ describe('local download builds', () => {
                     type: 'download',
                     status: 'running',
                     attempt: 1,
-                    branch: { id: 'lite', name: 'main' },
+                    branch: { id: 'main', name: 'main' },
                     actor: { id: 1, username: 'local', name: 'Local' },
                     source: { type: 'editor' },
                     settings: {
@@ -231,7 +231,7 @@ describe('local download builds', () => {
                 data: {
                     owner_id: 1,
                     project_id: 7,
-                    branch_id: 'lite',
+                    branch_id: 'main',
                     name: 'Demo',
                     scenes: ['1'],
                     concatenate: false,

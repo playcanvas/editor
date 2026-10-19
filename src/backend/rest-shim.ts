@@ -335,8 +335,7 @@ export const installRestShim = () => {
     globalThis.XMLHttpRequest = ApiXhr;
 
     navigator.serviceWorker?.addEventListener('message', async (e: MessageEvent) => {
-        // `lite-fetch` is what a service worker installed before the rename sends until it updates
-        if (e.data?.type !== 'local-fetch' && e.data?.type !== 'lite-fetch') {
+        if (e.data?.type !== 'local-fetch') {
             return;
         }
         const res = await localFetch(e.data.url).catch(() => new Response(null, { status: 500 }));

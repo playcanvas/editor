@@ -43,6 +43,7 @@ import {
 } from './assets';
 import {
     BRANCH_ID,
+    FULL_NAME,
     PROJECT,
     PROJECT_ID,
     PROJECT_NAME,
@@ -161,7 +162,9 @@ const project = {
 const user = {
     id: USER_ID,
     username: USERNAME,
-    fullName: USERNAME,
+    fullName: FULL_NAME,
+    // hosted's user read carries the name as `full_name`, which is what the pages show
+    full_name: FULL_NAME,
     flags: { tips: { ...TIPS } },
     email: '',
     plan: { id: 0, type: 'personal' },
@@ -215,7 +218,27 @@ const ROUTES: [RegExp, Handler][] = [
     [/^DELETE \/api\/projects\/\d+\/builds\/(\d+)(\?|$)/, (req, m) => builds.remove(Number(m[1]))],
     [/^POST \/api\/apps\/download(\?|$)/, (req) => builds.download(req.body)],
     // nothing is ever published, checkpointed or shared locally, so these lists are empty
-    [/^\/api\/projects\/\d+\/(apps|collaborators|activity)(\?|$)/, () => NONE],
+    [/^\/api\/projects\/\d+\/(apps|activity)(\?|$)/, () => NONE],
+    // the one user owns the project, listed as hosted lists its owner
+    [
+        /^\/api\/projects\/\d+\/collaborators(\?|$)/,
+        () =>
+            ok({
+                result: [
+                    {
+                        id: USER_ID,
+                        username: USERNAME,
+                        full_name: FULL_NAME,
+                        plan_id: user.plan.id,
+                        skills: [],
+                        created_at: CREATED,
+                        last_seen: CREATED,
+                        access_level: 'admin',
+                        super_user: false
+                    }
+                ]
+            })
+    ],
     [/^\/api\/branches\/[^/]+\/checkpoints(\?|$)/, () => NONE],
     [/^\/api\/(apps|invitations)(\?|$)/, () => NONE],
     // the store holds only the vendored wasm modules the editor imports by name

@@ -15,9 +15,10 @@ const [SCENE] = Object.values(SCENES);
 // the single in-memory project and user; these ids also spell the sharedb doc ids in ./seed
 export const PROJECT_ID = PROJECT.id;
 export const USER_ID = 1;
-export const USERNAME = 'local';
-// kept from the lite naming: the console worker stores log history in IndexedDB by branch id
-export const BRANCH_ID = 'lite';
+// the one user, named as hosted names its users: the pages show `full_name`, then `username`
+export const USERNAME = 'you';
+export const FULL_NAME = 'You';
+export const BRANCH_ID = 'main';
 export const SCENE_NAME = SCENE.name;
 export const PROJECT_NAME = PROJECT.name;
 export const PROJECT_SETTINGS_ID = `project_${PROJECT_ID}`;
