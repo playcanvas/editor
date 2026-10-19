@@ -119,6 +119,9 @@ const JOB_REPLIES: Record<string, string> = {
 
 const ok = (body: unknown): Reply => ({ status: 200, body });
 
+// what this browser stores for the editor's origin, and how much it allows, when it can tell
+const estimate = async () => navigator.storage?.estimate?.().catch(() => undefined);
+
 // the empty page each list read answers, in the pagination shapes its pickers read
 const NONE = ok({ result: [], pagination: { skip: 0, limit: 0, total: 0, hasMore: false } });
 
@@ -167,7 +170,8 @@ const user = {
     flags: { tips: { ...TIPS } },
     email: '',
     plan: { id: 0, type: 'personal' },
-    // the projects page reads the allowance in MB from `limits`, and lists the user's organizations
+    // the projects page reads the allowance in MB from `limits`, and lists the user's organizations.
+    // the user read replaces the allowance with this browser's quota when it can tell it
     limits: { seats: 1, diskAllowance: 1024 },
     organizations: [] as unknown[],
     size: 0,
@@ -246,7 +250,8 @@ const ROUTES: [RegExp, Handler][] = [
     [/^\/api\/assets(\?|$)/, () => NONE],
     [new RegExp(`^/api/users/${USER_ID}/projects(\\?|$)`), () => ok({ result: [project] })],
     [/^\/api\/users\/\d+\/collaborators(\?|$)/, () => NONE],
-    [/^\/api\/users\/\d+\/usage(\?|$)/, () => ok({ total: 0 })],
+    // the local user's disk is this browser's storage for the editor's origin
+    [/^\/api\/users\/\d+\/usage(\?|$)/, async () => ok({ total: (await estimate())?.usage ?? 0 })],
     [/^POST \/api\/projects(\?|$)/, (req) => projectCreate(req.body)],
     [/^POST \/api\/projects\/\d+\/export(\?|$)/, () => projectExport()],
     [/^\/api\/projects\/\d+\/export\/(\d+)\//, (req, m) => exportDownload(Number(m[1]))],
@@ -283,7 +288,13 @@ const ROUTES: [RegExp, Handler][] = [
             return { status: res.status, body: await res.arrayBuffer(), type: 'image/svg+xml' };
         }
     ],
-    [/^\/api\/users\/\d+/, () => ok(user)],
+    [
+        /^\/api\/users\/\d+/,
+        async () => {
+            const quota = (await estimate())?.quota;
+            return ok(quota ? { ...user, limits: { ...user.limits, diskAllowance: Math.floor(quota / 1e6) } } : user);
+        }
+    ],
     // the asset inspector reads this on every link() to label a store asset's license. no local asset
     // comes from the store, so the empty list hosted returns for no licenses is the whole answer
     [/^\/api\/store\/licenses/, () => ok({ result: [] })],
