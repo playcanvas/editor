@@ -2,6 +2,8 @@ import { ustar } from '../tar';
 
 import { checkEsmScripts, updateAssetUrlsToSemanticPaths } from './esm-scripts';
 import type { ImportMap } from './esm-scripts';
+import { formatCompress } from './format-compress/format-compress';
+import { sceneCompressInit } from './format-compress/format-utils';
 import type { AssetData, AssetDoc, AssetFile, ExportInput, Files } from './types';
 import { ExportError } from './types';
 
@@ -309,16 +311,14 @@ const exportLoadingScript = (input: ExportInput, settings: Settings, esm: boolea
  * @param optimize - Whether to compress the scene format.
  */
 const exportScenes = (out: Files, scenes: Scene[], optimize: boolean) => {
+    // hosted resets once per export, so the guid keys run on across its scenes
+    sceneCompressInit();
+
     for (const scene of scenes) {
         const id = parseInt(scene.item_id, 10);
         const copy: Record<string, unknown> = { ...scene, id };
         SCENE_OMIT.forEach((k) => delete copy[k]);
-
-        // format-compress is task 8's
-        if (optimize) {
-            throw new Error('optimizeSceneFormat is not implemented');
-        }
-        out[`${id}.json`] = enc.encode(JSON.stringify(copy));
+        out[`${id}.json`] = enc.encode(JSON.stringify(optimize ? formatCompress(copy) : copy));
     }
 };
 
