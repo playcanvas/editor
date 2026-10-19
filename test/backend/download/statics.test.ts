@@ -8,7 +8,9 @@ import { describe, it } from 'mocha';
 import { STATIC_FILES, loadStatics } from '../../../src/backend/download/statics';
 
 const EXPORT = resolve('static/export');
-const HOSTED = '/Users/kbamrah/Snapchat/Dev/editor-plans/project-download/hosted/templates';
+
+// a copy of hosted's export templates to compare the vendored files with, when one is given
+const HOSTED = process.env.HOSTED_TEMPLATES;
 const TEXT = /\.(m?js|css)$/;
 const VENDORED = (f: string) =>
     TEXT.test(f) && !f.startsWith('..') && !f.startsWith('webgpu') && f !== 'pc-bootstrap.mjs';
@@ -22,11 +24,11 @@ describe('local backend export statics', () => {
         }
     });
 
-    (existsSync(HOSTED) ? it : it.skip)('matches hosted templates', async () => {
+    (HOSTED && existsSync(HOSTED) ? it : it.skip)('matches hosted templates', async () => {
         for (const p of STATIC_FILES.filter(VENDORED)) {
             const [a, b] = await Promise.all([
                 readFile(resolve(EXPORT, p), 'utf8'),
-                readFile(resolve(HOSTED, p), 'utf8')
+                readFile(resolve(HOSTED!, p), 'utf8')
             ]);
             expect(a, p).to.equal(b);
         }
