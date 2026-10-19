@@ -47,6 +47,8 @@ export type BackendServices = {
     teamManagement?: Picked<'projects', 'projectCollabCreate' | 'projectCollabUpdate' | 'projectCollabDelete'> &
         Picked<'invitations', 'invitationCreate' | 'invitationDelete'>;
     accountManagement?: Picked<'users', 'userCreate' | 'userDelete'> & Rest['payment'];
+    /** Lists and writes a project's dev log posts. */
+    devLog?: Rest['posts'];
 
     /** Completion is announced by the messenger's `job.update`, then read with `jobs`. */
     projectExport?: Picked<'projects', 'projectExport'>;
@@ -162,6 +164,7 @@ export const services = (rest: Rest): Required<BackendServices> => ({
         ...pick(rest.invitations, 'invitationCreate', 'invitationDelete')
     },
     accountManagement: { ...pick(rest.users, 'userCreate', 'userDelete'), ...rest.payment },
+    devLog: { ...rest.posts },
 
     projectExport: pick(rest.projects, 'projectExport'),
     projectImport: { ...pick(rest.projects, 'projectImport'), ...rest.upload },

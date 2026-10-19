@@ -67,6 +67,7 @@ export const UNSUPPORTED_SERVICES: (keyof BackendServices)[] = [
     'projectTransfer',
     'teamManagement',
     'accountManagement',
+    'devLog',
     'entityJobs',
     'publishing',
     'staticDownloads',

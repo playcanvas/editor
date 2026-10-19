@@ -36,6 +36,7 @@ const SERVICES: (keyof BackendServices)[] = [
     'teamList',
     'teamManagement',
     'accountManagement',
+    'devLog',
     'projectExport',
     'projectImport',
     'jobs',
