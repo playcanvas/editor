@@ -298,7 +298,14 @@ export const createBuilds = (deps: {
                 .then(({ input, image }) => deps.run(input, image))
                 .then(
                     (zip) => settle(job, build, zip),
-                    (err: unknown) => settle(job, build, err instanceof ExportError ? err.message : 'Could not export')
+                    (err: unknown) => {
+                        if (err instanceof ExportError) {
+                            settle(job, build, err.message);
+                            return;
+                        }
+                        console.error('local download failed', err);
+                        settle(job, build, 'Could not export');
+                    }
                 );
 
             return { status: 201, body: structuredClone(job) };

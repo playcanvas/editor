@@ -263,13 +263,19 @@ describe('local download builds', () => {
         expect(builds.artifact(2).status).to.equal(404);
     });
 
-    it('reports any other error as Could not export', async () => {
+    it('reports any other error as Could not export, and logs it', async () => {
         const { builds, post, list, runs } = setup();
         await post(BODY);
         await flush();
-        runs[0].reject(new TypeError('boom'));
+        const err = new TypeError('boom');
+        const logged: unknown[][] = [];
+        const error = console.error;
+        console.error = (...args: unknown[]) => logged.push(args);
+        runs[0].reject(err);
         await flush();
+        console.error = error;
 
+        expect(logged).to.deep.equal([['local download failed', err]]);
         expect(builds.job(1)?.body).to.deep.include({ status: 'error', messages: ['Could not export'] });
         expect(list().result[0]).to.include({ status: 'error', message: 'Could not export' });
     });
