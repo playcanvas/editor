@@ -1,4 +1,8 @@
+import { ExportError } from './download/types';
+
 const enc = new TextEncoder();
+
+const SLASH = 0x2f;
 
 /**
  * Builds a plain ustar archive, which the engine's `Untar` reads.
@@ -10,11 +14,16 @@ export const ustar = (entries: [string, Uint8Array][]) => {
     const blocks: Uint8Array[] = [];
 
     for (const [name, bytes] of entries) {
-        // a long name splits into the ustar prefix, which the engine joins back without a separator
-        const cut = enc.encode(name).length > 100 ? name.lastIndexOf('/') + 1 : 0;
+        // a long name splits at a slash into the 155-byte ustar prefix, which the engine joins back
+        // without a separator. it skips pax headers, so a longer name can't be stored
+        const path = enc.encode(name);
+        const cut = path.length > 100 ? path.lastIndexOf(SLASH, 154) + 1 : 0;
+        if (path.length - cut > 100) {
+            throw new ExportError(`File name too long: ${name}`);
+        }
         const header = new Uint8Array(512);
         const put = (value: string, at: number) => header.set(enc.encode(value), at);
-        put(name.slice(cut), 0);
+        header.set(path.subarray(cut), 0);
         put('0000644\0', 100);
         put('0000000\0', 108);
         put('0000000\0', 116);
@@ -24,7 +33,7 @@ export const ustar = (entries: [string, Uint8Array][]) => {
         put('0', 156);
         put('ustar\0', 257);
         put('00', 263);
-        put(name.slice(0, cut), 345);
+        header.set(path.subarray(0, cut), 345);
         const sum = header.reduce((s, b) => s + b, 0);
         put(`${sum.toString(8).padStart(6, '0')}\0 `, 148);
 
