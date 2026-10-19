@@ -26,14 +26,3 @@ describe('download and build delete services', () => {
         expect(local).to.not.include.members(['publishing']);
     });
 });
-
-describe('fork service', () => {
-    const all = services(new Rest());
-    const local = Object.keys(all).filter((name) => !UNSUPPORTED.includes(name));
-
-    it('hosted forks projects, while local creates them without forking', () => {
-        expect(all.projectForking).to.equal(true);
-        expect(local).to.include.members(['projectCreation', 'jobs']);
-        expect(local).to.not.include.members(['projectForking']);
-    });
-});

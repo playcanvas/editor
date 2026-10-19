@@ -1,5 +1,3 @@
-import type { Zippable } from 'fflate';
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import filenamify from 'filenamify/browser';
 import { type as text } from 'ot-text';
 import ShareDB from 'sharedb';
@@ -7,6 +5,7 @@ import StreamSocket from 'sharedb/lib/stream-socket';
 
 import { API_PATH, BASE_HREF } from '@/common/base-href';
 
+import { readArchive, writeArchive } from './archive';
 import type { CompressData, Form, ParseResult, Part, TemplateInstanceData } from './assets';
 import {
     assetCreate,
@@ -378,15 +377,15 @@ let staged: SeedOptions | null = null;
 
 /**
  * Answers `POST /api/projects`, the New Project dialog's create, by staging the project, then
- * announces it as hosted does once it is built.
+ * announces it as hosted does once it is built. A fork stages a copy of the Sandbox instead.
  *
  * @param body - The JSON body.
- * @returns The new project.
+ * @returns The new project, or a fork's job.
  */
 const projectCreate = (body: unknown) => {
     const { name, description, fork_from } = JSON.parse(body as string) as SeedOptions & { fork_from?: number };
     if (fork_from) {
-        return { status: 400, body: { error: 'Starter kits are not available in local mode' } };
+        return projectFork(Number(fork_from), name, description);
     }
     staged = { name: name?.trim() || undefined, description };
 
@@ -418,58 +417,29 @@ let jobs = 0;
 // an import's upload parts, by part number
 const parts: ArrayBuffer[] = [];
 
-/**
- * Reads a project export archive.
- *
- * @param zip - The zip bytes.
- * @returns Its json files and every file, by path.
- */
-const readArchive = (zip: ArrayBuffer) => {
-    const files = unzipSync(new Uint8Array(zip));
-    const json = (name: string) => JSON.parse(strFromU8(files[name]));
-    return { files, project: json('project.json'), scenes: json('scenes.json'), assets: json('assets.json') };
-};
-
-/**
- * Answers `POST /api/projects/:id/export` by zipping the Sandbox in the project export archive's
- * layout, then announces the finished job as the hosted export job does. The archive is unsigned,
- * so only the local backend imports it.
- *
- * @returns The job.
- */
-const projectExport = async () => {
+// the Sandbox, zipped as a project export archive
+const pack = async () => {
     const { id: _, ...settings } = ((await projectGet()).body as typeof project).settings;
     const docs = (collection: string) =>
         Object.fromEntries(
             Object.entries(db.docs[collection] ?? {}).map(([id, { data }]) => [id, { ...(data as object), id }])
-        ) as Record<string, { file?: { filename?: string }; revision?: number }>;
-    const assets = docs('assets');
-    const json = (data: unknown) => strToU8(JSON.stringify(data));
+        );
+    return writeArchive(
+        { id: PROJECT_ID, name: project.name, description: project.description, private: project.private, settings },
+        docs('scenes'),
+        docs('assets'),
+        assetFiles()
+    );
+};
 
-    const files: Zippable = {
-        'archive.json': json({ project_id: PROJECT_ID, created: new Date(), version: 3 }),
-        'project.json': json({
-            id: PROJECT_ID,
-            name: project.name,
-            description: project.description,
-            private: project.private,
-            settings
-        }),
-        'scenes.json': json(docs('scenes')),
-        'assets.json': json(assets)
-    };
-    for (const [id, { part }] of assetFiles()) {
-        const asset = assets[id];
-        if (part && asset?.file?.filename) {
-            // already compressed, mostly, so stored as is
-            files[`files/assets/${id}/${asset.revision ?? 1}/${asset.file.filename}`] = [
-                new Uint8Array((part as Part).bytes),
-                { level: 0 }
-            ];
-        }
-    }
-
-    const zip = zipSync(files);
+/**
+ * Answers `POST /api/projects/:id/export` by zipping the Sandbox, then announces the finished job
+ * as the hosted export job does.
+ *
+ * @returns The job.
+ */
+const projectExport = async () => {
+    const zip = await pack();
 
     // named as the hosted export job names its archive
     const d = new Date();
@@ -477,7 +447,7 @@ const projectExport = async () => {
     exported = {
         id: ++jobs,
         filename: `${filenamify(project.name, { replacement: '' })}_${stamp}.zip`,
-        bytes: zip.buffer as ArrayBuffer
+        bytes: zip
     };
 
     // after the reply, which the picker waits on before listening
@@ -486,8 +456,8 @@ const projectExport = async () => {
     return ok({ id });
 };
 
-// the latest import's job, done once the archive is staged
-let imported = 0;
+// the staged project's import or fork job, done once it is staged, and the data its caller reads
+let stagedJob: { id: number; data: object } | null = null;
 
 const jobGet = (id: number) =>
     exported?.id === id
@@ -496,8 +466,8 @@ const jobGet = (id: number) =>
               status: 'complete',
               data: { url: `${API_PATH}projects/${PROJECT_ID}/export/${id}/${exported.filename}` }
           })
-        : imported === id
-          ? ok({ id, status: 'complete', data: { project_id: PROJECT_ID } })
+        : stagedJob?.id === id
+          ? ok({ id, status: 'complete', data: stagedJob.data })
           : (builds.job(id) ?? NOT_FOUND);
 
 const exportDownload = (id: number): Reply =>
@@ -596,8 +566,38 @@ const builds = createBuilds({
 });
 
 /**
- * Answers `POST /api/projects/import` for the archive just uploaded by staging it, as a New
- * Project does, then announces the finished job as the hosted import job does.
+ * Stages a project export archive, as a New Project does, then announces its finished job as the
+ * hosted import and fork jobs do.
+ *
+ * @param zip - The archive.
+ * @param data - The finished job's data.
+ * @param options - The name and description to give the project, over the archive's.
+ * @returns The job, or the reply when the archive wouldn't seed or fit.
+ */
+const stage = async (zip: ArrayBuffer, data: object, options: SeedOptions = {}) => {
+    // read and mapped before replacing, so an archive that wouldn't seed leaves the Sandbox as it was
+    const archive = await Promise.resolve()
+        .then(() => readArchive(zip))
+        .then((a) => (createSeedScenes(schema, a.scenes), createSeedAssets(a.assets), a))
+        .catch(() => null);
+    if (!archive) {
+        return { status: 400, body: { error: 'Not a project export archive' } } as Reply;
+    }
+    if (!(await room(zip.byteLength))) {
+        return FULL;
+    }
+
+    staged = { name: archive.project.name, description: archive.project.description, ...options, archive: zip };
+    stagedJob = { id: ++jobs, data };
+
+    // after the reply, which its caller waits on before reading the job
+    const { id } = stagedJob;
+    setTimeout(() => broadcast('job.update', { job: { id } }));
+    return stagedJob;
+};
+
+/**
+ * Answers `POST /api/projects/import` for the archive just uploaded by staging it.
  *
  * @returns The job.
  */
@@ -605,25 +605,36 @@ const projectImport = async () => {
     const zip = await new Blob(parts).arrayBuffer();
     parts.length = 0;
 
-    // read and mapped before replacing, so an archive that wouldn't seed leaves the Sandbox as it was
-    const archive = await Promise.resolve()
-        .then(() => readArchive(zip))
-        .then((a) => (createSeedScenes(schema, a.scenes), createSeedAssets(a.assets), a))
-        .catch(() => null);
-    if (!archive) {
-        return { status: 400, body: { error: 'Not a project export archive' } };
-    }
-    if (!(await room(zip.byteLength))) {
-        return FULL;
-    }
+    const job = await stage(zip, { project_id: PROJECT_ID });
+    return 'status' in job ? job : ok({ id: job.id });
+};
 
-    staged = { name: archive.project.name, description: archive.project.description, archive: zip };
-    imported = ++jobs;
-
-    // after the reply, which the projects page waits on before reading the job
-    const id = imported;
-    setTimeout(() => broadcast('job.update', { job: { id } }));
-    return ok({ id });
+/**
+ * Answers a fork, `POST /api/projects` with `fork_from`, by staging an export of the Sandbox under
+ * the new name and description, and replies with its job as hosted does.
+ *
+ * @param from - The project to fork.
+ * @param name - The fork's name, else the project's.
+ * @param description - The fork's description, else the project's.
+ * @returns The job.
+ */
+const projectFork = async (from: number, name?: string, description?: string) => {
+    if (from !== PROJECT_ID) {
+        return { status: 404, body: { error: 'master project is not found' } };
+    }
+    const job = await stage(
+        await pack(),
+        { master_id: PROJECT_ID, forked_id: PROJECT_ID },
+        { name: name?.trim() || project.name, description: description ?? project.description }
+    );
+    if ('status' in job) {
+        return job;
+    }
+    const now = new Date();
+    return {
+        status: 201,
+        body: { id: job.id, created_at: now, modified_at: now, status: 'running', messages: [], data: job.data }
+    };
 };
 
 /**

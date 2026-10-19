@@ -91,8 +91,7 @@ editor.once('load', () => {
         });
 
         // forks finish as jobs
-        createBtn.enabled =
-            !!backend().projectCreation && (!formInputs.fork_from || !!(backend().projectForking && backend().jobs));
+        createBtn.enabled = !!backend().projectCreation && (!formInputs.fork_from || !!backend().jobs);
         if (createBtn.enabled) {
             createTooltip.detach();
         } else {
@@ -557,9 +556,6 @@ editor.once('load', () => {
 
     // displays the fork dialog for a project; the owner defaults to you, else its organization, else a paid one
     editor.method('picker:project:fork', (project) => {
-        if (!backend().projectForking) {
-            return;
-        }
         editor.call('users:loadOne', config.self.id, (self) => {
             editor.call('projects:getOne', project.id, (full) => {
                 rootUser = self;

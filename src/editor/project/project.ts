@@ -505,7 +505,7 @@ editor.once('load', () => {
         ) => {
             const deferred = new Defer();
 
-            const service = backend().projectForking && backend().projectCreation;
+            const service = backend().projectCreation;
             if (!service) {
                 deferred.reject(UNSUPPORTED);
                 errorFn?.(deferred.promise);
