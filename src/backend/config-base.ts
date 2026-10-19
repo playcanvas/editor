@@ -19,12 +19,16 @@ export const USER_ID = 1;
 export const USERNAME = 'you';
 export const FULL_NAME = 'You';
 export const BRANCH_ID = 'main';
+export const SCENE_ID = SCENE.id;
 export const SCENE_NAME = SCENE.name;
 export const PROJECT_NAME = PROJECT.name;
 export const PROJECT_SETTINGS_ID = `project_${PROJECT_ID}`;
 export const USER_SETTINGS_ID = `user_${USER_ID}`;
 export const PROJECT_USER_SETTINGS_ID = `project_${PROJECT_ID}_${USER_ID}`;
 export const PROJECT_PRIVATE_SETTINGS_ID = `project-private_${PROJECT_ID}`;
+
+// the blank template New Project forks as hosted's Blank Project kit, which the Sandbox seeds from
+export const BLANK_KIT_ID = PROJECT_ID + 1;
 
 export const TIPS = {
     assets: false,

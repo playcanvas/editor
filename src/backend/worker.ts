@@ -5,7 +5,7 @@ import StreamSocket from 'sharedb/lib/stream-socket';
 
 import { API_PATH, BASE_HREF } from '@/common/base-href';
 
-import { readArchive, writeArchive } from './archive';
+import { PROJECT_IMAGE_SIZES, imagePath, readArchive, writeArchive } from './archive';
 import type { CompressData, Form, ParseResult, Part, TemplateInstanceData } from './assets';
 import {
     assetCreate,
@@ -41,6 +41,7 @@ import {
     textureCompress
 } from './assets';
 import {
+    BLANK_KIT_ID,
     BRANCH_ID,
     FULL_NAME,
     PROJECT,
@@ -48,6 +49,7 @@ import {
     PROJECT_NAME,
     PROJECT_SETTINGS,
     PROJECT_SETTINGS_ID,
+    SCENE_ID,
     TIPS,
     USERNAME,
     USER_ID,
@@ -72,6 +74,7 @@ import {
     storage
 } from './persist';
 import { Relay } from './relay';
+import { starterEntities, starterSettings } from './scene-data';
 import {
     initScenes,
     sceneCreate,
@@ -100,7 +103,8 @@ type SocketTag = { type: 'messenger' } | { type: 'relay' } | { type: 'close' } |
 const MAX_RELAY_MESSAGE = 10000;
 const ENCODER = new TextEncoder();
 
-const UNAVAILABLE = 'not available in local mode';
+// as the pages word what a backend lacks
+const UNAVAILABLE = 'Not available with this backend';
 
 const NOT_FOUND: Reply = { status: 404, body: { error: UNAVAILABLE } };
 
@@ -170,6 +174,8 @@ const user = {
     flags: { tips: { ...TIPS } },
     email: '',
     plan: { id: 0, type: 'personal' },
+    // the plan as the pages read it from a user
+    plan_type: 'personal',
     // the projects page reads the allowance in MB from `limits`, and lists the user's organizations.
     // the user read replaces the allowance with this browser's quota when it can tell it
     limits: { seats: 1, diskAllowance: 1024 },
@@ -274,6 +280,8 @@ const ROUTES: [RegExp, Handler][] = [
     [/^POST \/api\/upload\/complete-upload(\?|$)/, () => ok(null)],
     [/^POST \/api\/projects\/import(\?|$)/, () => projectImport()],
     [/^POST \/api\/projects\/\d+\/open(\?|$)/, () => projectOpen()],
+    // the blank kit is only a template here, with no project page or app to preview
+    [new RegExp(`^/api/projects/${BLANK_KIT_ID}(\\?|$)`), () => NOT_FOUND],
     [/^\/api\/projects\/\d+(\?|$)/, () => projectGet()],
     [/^PUT \/api\/projects\/\d+(\?|$)/, (req) => projectUpdate(req.body)],
     [/^POST \/api\/projects\/\d+\/image(\?|$)/, (req) => projectImage(req.body)],
@@ -394,11 +402,17 @@ let staged: SeedOptions | null = null;
  * @returns The new project, or a fork's job.
  */
 const projectCreate = (body: unknown) => {
-    const { name, description, fork_from } = JSON.parse(body as string) as SeedOptions & { fork_from?: number };
+    const {
+        name,
+        description,
+        fork_from,
+        private: priv
+    } = JSON.parse(body as string) as SeedOptions & { fork_from?: number };
     if (fork_from) {
-        return projectFork(Number(fork_from), name, description);
+        return projectFork(Number(fork_from), name, description, priv);
     }
-    staged = { name: name?.trim() || undefined, description };
+    // a project with nothing in it, which hosted starts from one starter scene
+    staged = { name: name?.trim() || undefined, description, private: priv, empty: true };
 
     // announced as hosted does once it is built, after the reply; the dialog listens from before it creates
     setTimeout(() => broadcast('project.create', { status: 'success', project_id: PROJECT_ID }));
@@ -428,6 +442,17 @@ let jobs = 0;
 // an import's upload parts, by part number
 const parts: ArrayBuffer[] = [];
 
+// the project image is kept as data urls, which the pages show as they are
+const dataUrl = (type: string, bytes: Uint8Array) => {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    }
+    return `data:${type};base64,${btoa(bin)}`;
+};
+
+const dataBytes = (url: string) => Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+
 // the Sandbox, zipped as a project export archive
 const pack = async () => {
     const { id: _, ...settings } = ((await projectGet()).body as typeof project).settings;
@@ -439,7 +464,12 @@ const pack = async () => {
         { id: PROJECT_ID, name: project.name, description: project.description, private: project.private, settings },
         docs('scenes'),
         docs('assets'),
-        assetFiles()
+        assetFiles(),
+        Object.fromEntries(
+            Object.entries(project.thumbnails ?? {})
+                .filter(([, url]) => url.startsWith('data:'))
+                .map(([size, url]) => [size, dataBytes(url)])
+        )
     );
 };
 
@@ -544,9 +574,7 @@ const builds = createBuilds({
 
         // the project image is the data url `projectImage` answered
         const url = project.thumbnails?.s;
-        const image = url?.startsWith('data:')
-            ? Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0))
-            : null;
+        const image = url?.startsWith('data:') ? dataBytes(url) : null;
 
         return {
             input: {
@@ -598,10 +626,20 @@ const stage = async (zip: ArrayBuffer, data: object, options: SeedOptions = {}) 
         return FULL;
     }
 
-    staged = { name: archive.project.name, description: archive.project.description, ...options, archive: zip };
-    stagedJob = { id: ++jobs, data };
+    return stageJob({ name: archive.project.name, description: archive.project.description, ...options, archive: zip }, data);
+};
 
-    // after the reply, which its caller waits on before reading the job
+/**
+ * Keeps a project aside until it is opened, under a job that is announced after the reply, which
+ * its caller waits on before reading the job.
+ *
+ * @param options - What the project seeds from.
+ * @param data - The job's data.
+ * @returns The job.
+ */
+const stageJob = (options: SeedOptions, data: object) => {
+    staged = options;
+    stagedJob = { id: ++jobs, data };
     const { id } = stagedJob;
     setTimeout(() => broadcast('job.update', { job: { id } }));
     return stagedJob;
@@ -629,15 +667,23 @@ const projectImport = async () => {
  * @param description - The fork's description, else the project's.
  * @returns The job.
  */
-const projectFork = async (from: number, name?: string, description?: string) => {
-    if (from !== PROJECT_ID) {
+const projectFork = async (from: number, name?: string, description?: string, priv?: boolean) => {
+    if (from !== PROJECT_ID && from !== BLANK_KIT_ID) {
         return { status: 404, body: { error: 'master project is not found' } };
     }
-    const job = await stage(
-        await pack(),
-        { master_id: PROJECT_ID, forked_id: PROJECT_ID },
-        { name: name?.trim() || project.name, description: description ?? project.description }
-    );
+    const data = { master_id: from, forked_id: PROJECT_ID };
+    // the blank kit is the template the Sandbox seeds from, so it needs no archive
+    const job =
+        from === BLANK_KIT_ID
+            ? stageJob(
+                  { name: name?.trim() || PROJECT_NAME, description: description ?? PROJECT.description, private: priv },
+                  data
+              )
+            : await stage(await pack(), data, {
+                  name: name?.trim() || project.name,
+                  description: description ?? project.description,
+                  private: priv
+              });
     if ('status' in job) {
         return job;
     }
@@ -662,12 +708,7 @@ const projectImage = (body: unknown) => {
         return { status: 400, body: { error: 'not an image' } };
     }
 
-    const bytes = new Uint8Array(file.bytes);
-    let bin = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) {
-        bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    }
-    return ok({ url: `data:${file.type};base64,${btoa(bin)}` });
+    return ok({ url: dataUrl(file.type, new Uint8Array(file.bytes)) });
 };
 
 const route = (req: RestRequest) => {
@@ -721,13 +762,50 @@ const seed = async (options?: SeedOptions) => {
     if (options?.description !== undefined) {
         project.description = options.description;
     }
+    if (options?.private !== undefined) {
+        project.private = options.private;
+    }
+
+    // the project image at each size, an archive's or the template's own, where a size it lacks shows
+    // the largest it has
+    const template = archive || options?.empty ? [] : await Promise.all(
+        PROJECT_IMAGE_SIZES.map(async (size) => {
+            const res = await fetch(`${BASE_HREF}static/project/${imagePath(size)}`).catch(() => null);
+            return [size, res?.ok ? new Uint8Array(await res.arrayBuffer()) : undefined] as const;
+        })
+    );
+    const found: Partial<Record<string, Uint8Array>> =
+        archive?.images ?? Object.fromEntries(template.filter(([, bytes]) => bytes));
+    const images = Object.values(found);
+    if (images.length) {
+        project.thumbnails = Object.fromEntries(
+            PROJECT_IMAGE_SIZES.map((size) => {
+                const bytes = found[size] ?? images[images.length - 1];
+                // an archive names every size .jpg, whatever it holds
+                return [size, dataUrl(bytes[0] === 0x89 ? 'image/png' : 'image/jpeg', bytes)];
+            })
+        );
+    }
 
     // engineV2 stays true, see `PROJECT_SETTINGS`
-    const settings = archive && {
+    const settings = (archive || options?.empty) && {
         ...schema.settings.getDefaultProjectSettings(),
-        ...archive.project.settings,
+        ...archive?.project.settings,
         engineV2: true
     };
+
+    // an empty project is one starter scene and no assets, as hosted creates it
+    const scenes = options?.empty
+        ? {
+              [SCENE_ID]: {
+                  id: SCENE_ID,
+                  name: 'Untitled',
+                  entities: starterEntities(schema),
+                  settings: starterSettings(schema)
+              }
+          }
+        : archive?.scenes;
+    const assets = options?.empty ? {} : archive?.assets;
 
     const connection = backend.connect();
     await Promise.all(
@@ -740,10 +818,14 @@ const seed = async (options?: SeedOptions) => {
     );
     connection.close();
 
-    await Promise.all(createSeedScenes(schema, archive?.scenes).map(({ id, data }) => sceneImport(id, data)));
+    await Promise.all(
+        createSeedScenes(schema, scenes as Parameters<typeof createSeedScenes>[1]).map(({ id, data }) =>
+            sceneImport(id, data)
+        )
+    );
 
     const results = await Promise.allSettled(
-        createSeedAssets(archive?.assets).map(async ({ id, data, file }) => {
+        createSeedAssets(assets).map(async ({ id, data, file }) => {
             if (!file) {
                 return assetImport(id, data);
             }

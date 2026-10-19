@@ -52,4 +52,19 @@ describe('project archive', () => {
             'files/assets/1/2/a.png'
         ]);
     });
+
+    // hosted's export writes the project image at each size, and its import reads it from there
+    it('keeps the project image at the paths a hosted archive carries it', () => {
+        const image = new Uint8Array([0xff, 0xd8, 0xff]);
+
+        const archive = readArchive(writeArchive({ id: 1 }, {}, {}, [], { s: image, xl: image }));
+
+        expect(Object.keys(archive.files).filter((name) => name.startsWith('thumbnails/'))).to.have.members([
+            'thumbnails/project/s.jpg',
+            'thumbnails/project/xl.jpg'
+        ]);
+        expect(Object.keys(archive.images)).to.deep.equal(['s', 'xl']);
+        expect([...archive.images.xl]).to.deep.equal([...image]);
+        expect(readArchive(writeArchive({ id: 1 }, {}, {}, [])).images).to.deep.equal({});
+    });
 });

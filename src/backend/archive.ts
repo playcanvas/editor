@@ -5,6 +5,11 @@ import type { Part } from './assets';
 
 type Doc = { file?: { filename?: string } | null; revision?: number; [key: string]: unknown };
 
+// the project image sizes hosted serves, each a `thumbnails/project/<size>.jpg` in the archive
+export const PROJECT_IMAGE_SIZES = ['s', 'm', 'l', 'xl'] as const;
+
+export const imagePath = (size: string) => `thumbnails/project/${size}.jpg`;
+
 /**
  * Zips a project in the project export archive's layout. The archive is unsigned, so only the
  * local backend imports it.
@@ -13,13 +18,15 @@ type Doc = { file?: { filename?: string } | null; revision?: number; [key: strin
  * @param scenes - Its `scenes.json`, by id.
  * @param assets - Its `assets.json`, by id.
  * @param files - Each asset's file fields, by asset id.
+ * @param images - The project image, by size.
  * @returns The zip bytes.
  */
 export const writeArchive = (
     project: { id: number } & Record<string, unknown>,
     scenes: Record<string, unknown>,
     assets: Record<string, Doc>,
-    files: Iterable<[number, Record<string, unknown>]>
+    files: Iterable<[number, Record<string, unknown>]>,
+    images: Partial<Record<string, Uint8Array>> = {}
 ) => {
     const json = (data: unknown) => strToU8(JSON.stringify(data));
     const zip: Zippable = {
@@ -38,6 +45,11 @@ export const writeArchive = (
             ];
         }
     }
+    for (const [size, bytes] of Object.entries(images)) {
+        if (bytes) {
+            zip[imagePath(size)] = [bytes, { level: 0 }];
+        }
+    }
     return zipSync(zip).buffer as ArrayBuffer;
 };
 
@@ -45,10 +57,19 @@ export const writeArchive = (
  * Reads a project export archive.
  *
  * @param zip - The zip bytes.
- * @returns Its json files and every file, by path.
+ * @returns Its json files, the project image by size, and every file, by path.
  */
 export const readArchive = (zip: ArrayBuffer) => {
     const files = unzipSync(new Uint8Array(zip));
     const json = (name: string) => JSON.parse(strFromU8(files[name]));
-    return { files, project: json('project.json'), scenes: json('scenes.json'), assets: json('assets.json') };
+    const images = Object.fromEntries(
+        PROJECT_IMAGE_SIZES.filter((size) => files[imagePath(size)]).map((size) => [size, files[imagePath(size)]])
+    );
+    return {
+        files,
+        images,
+        project: json('project.json'),
+        scenes: json('scenes.json'),
+        assets: json('assets.json')
+    };
 };

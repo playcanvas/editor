@@ -75,6 +75,7 @@ const LOCAL_ASSETS = [
     { src: 'static/js/pc-bootstrap.js', dest: 'js/pc-bootstrap.js' },
     { src: 'static/module', dest: 'module' },
     { src: 'static/project/files', dest: 'static/project/files' },
+    { src: 'static/project/thumbnails', dest: 'static/project/thumbnails' },
 
     // the download export's files, fetched at their source paths (see `STATIC_FILES`)
     { src: 'static/export', dest: 'static/export' },

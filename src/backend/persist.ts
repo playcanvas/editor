@@ -7,7 +7,14 @@ import type { CowMemoryDB, Stored } from './memory-db';
 export type StorageState = 'saved' | 'memory' | 'full' | 'failed';
 
 /** The fields a New Project gives the Seed it creates, or an imported archive the Seed is made from. */
-export type SeedOptions = { name?: string; description?: string; archive?: ArrayBuffer };
+/** What a staged project seeds from: an archive, nothing (`empty`), else the blank template. */
+export type SeedOptions = {
+    name?: string;
+    description?: string;
+    private?: boolean;
+    empty?: boolean;
+    archive?: ArrayBuffer;
+};
 
 /** What the worker keeps beside the documents and files: its counters, timestamps and project. */
 export type AppState = Record<string, unknown>;
