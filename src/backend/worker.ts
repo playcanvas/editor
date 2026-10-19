@@ -60,7 +60,17 @@ import type { AssetDoc, Files } from './download/types';
 import { job, useJobPort } from './jobs';
 import { CowMemoryDB } from './memory-db';
 import type { Loaded, SeedOptions } from './persist';
-import { onStorage, openSandbox, replaceSandbox, room, schedule, startSaving, stopSaving, storage } from './persist';
+import {
+    hold,
+    onStorage,
+    openSandbox,
+    replaceSandbox,
+    room,
+    schedule,
+    startSaving,
+    stopSaving,
+    storage
+} from './persist';
 import { Relay } from './relay';
 import {
     initScenes,
@@ -551,6 +561,9 @@ const builds = createBuilds({
 
     // declared further down
     broadcast: (name, data) => broadcast(name, data),
+    room,
+    hold,
+    save: schedule,
     now: () => new Date(),
     scenes: () => (sceneList().body as { result: { id: number; name: string }[] }).result,
     user: { id: USER_ID, username: USERNAME, name: user.fullName, superUser: false },
@@ -752,7 +765,9 @@ const appState = () => ({
     },
     tips: user.flags.tips,
     scenes: sceneState(),
-    assets: assetState()
+    assets: assetState(),
+    jobs,
+    downloads: builds.state()
 });
 
 /**
@@ -780,6 +795,10 @@ const restore = async ({ docs, files, app }: Loaded) => {
     project.private = stored.private ?? project.private;
     project.thumbnails = stored.thumbnails ?? null;
     user.flags.tips = { ...TIPS, ...(app.tips as typeof TIPS) };
+
+    // so no job or build id is reused
+    jobs = Math.max(jobs, Number(app.jobs) || 0);
+    builds.restore(app.downloads as Parameters<typeof builds.restore>[0], files);
 };
 
 /**
@@ -797,7 +816,7 @@ const start = async () => {
         stopSaving();
         return;
     }
-    startSaving(db, appState, assetFiles, !loaded);
+    startSaving(db, appState, () => [...assetFiles(), ...builds.files()], !loaded);
 };
 
 const ready = start();

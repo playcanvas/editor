@@ -49,6 +49,9 @@ let aside = false;
 let changed = false;
 let ready = false;
 
+// something kept in memory only for lack of space, though every other change is stored
+let held = false;
+
 let busy = false;
 let again = false;
 
@@ -195,7 +198,8 @@ const read = async (db: IDBDatabase, meta: Meta) => {
  */
 const valid = (loaded: Loaded) =>
     loaded.docs.every(
-        ([c, id, s]) => typeof c === 'string' && typeof id === 'string' && Number.isInteger(s?.v) && typeof s.type === 'string'
+        ([c, id, s]) =>
+            typeof c === 'string' && typeof id === 'string' && Number.isInteger(s?.v) && typeof s.type === 'string'
     ) &&
     [...loaded.files.keys()].every(Number.isInteger) &&
     ['project', 'scenes', 'assets'].every((key) => typeof loaded.app[key] === 'object' && loaded.app[key] !== null);
@@ -432,7 +436,20 @@ export const schedule = () => {
  * @returns How the Sandbox is kept, whether a Set-aside Sandbox exists, and whether it differs
  * from its Seed.
  */
-export const storage = () => ({ state, aside, changed });
+export const storage = () => ({ state: held && state === 'saved' ? 'full' : state, aside, changed });
+
+/**
+ * Reports the Sandbox as full while something in it is kept in memory only, as it didn't fit in
+ * storage. Uploads still check the space itself.
+ *
+ * @param on - Whether anything is.
+ */
+export const hold = (on: boolean) => {
+    if (on !== held) {
+        held = on;
+        notify();
+    }
+};
 
 /**
  * @param fn - Called whenever `storage()` changes.

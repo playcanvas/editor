@@ -25,6 +25,9 @@ const DEFAULT_LIMIT = 16;
 
 const NOT_FOUND: RestReply = { status: 404, body: { error: 'Not Found' } };
 
+// hosted's message for an export that failed on no export error, and for one cut off here
+const COULD_NOT_EXPORT = 'Could not export';
+
 const bad = (error: string): RestReply => ({ status: 400, body: { error } });
 
 type Fields = Record<string, unknown>;
@@ -85,16 +88,28 @@ export type Build = {
     duration_ms: number | null;
 };
 
+/** What storage keeps of the builds: the stored builds, and their jobs. */
+export type Saved = { builds: Build[]; jobs: Job[] };
+
 /**
- * Answers hosted's download REST flow from memory: `POST /api/apps/download` validates as hosted's
+ * Answers hosted's download REST flow: `POST /api/apps/download` validates as hosted's
  * `apps/download.ts`, creates its job and durable build, and runs the export; the builds list, its
- * delete and the zip download read what it made. Everything is lost when the backend restarts.
+ * delete and the zip download read what it made.
+ *
+ * One build is stored, as one Sandbox is: a download drops the older failed builds when it starts,
+ * and drops every older build once it completes, so concurrent downloads leave the newest complete
+ * one. A failed download leaves the complete one before it. Superseded builds' jobs stay readable
+ * for the session, as a deleted build's do, but only stored builds' jobs are kept in storage. A
+ * build still running when the backend ends is restored as failed.
  *
  * @param deps - What the flow reads and runs.
  * @param deps.nextId - Allocates a job or build id, shared with the backend's other jobs.
  * @param deps.gather - Reads the export input and the project image for the scenes asked for.
  * @param deps.run - Exports the input as the npm + vite zip.
  * @param deps.broadcast - Sends a messenger message to the pages.
+ * @param deps.room - Whether storage has room for this many more bytes.
+ * @param deps.hold - Reports whether a complete build is kept in memory only, its zip too big to store.
+ * @param deps.save - Stores what changed, which no REST reply does for a download that settles later.
  * @param deps.now - The clock.
  * @param deps.scenes - The branch's scenes.
  * @param deps.user - The user downloading.
@@ -110,6 +125,9 @@ export const createBuilds = (deps: {
     ) => Promise<{ input: ExportInput; image: Uint8Array | null }>;
     run: (input: ExportInput, image: Uint8Array | null) => Promise<Uint8Array>;
     broadcast: (name: string, data: unknown) => void;
+    room: (bytes: number) => Promise<boolean>;
+    hold: (on: boolean) => void;
+    save: () => void;
     now: () => Date;
     scenes: () => { id: number; name: string }[];
     user: { id: number; username: string; name: string; superUser: boolean };
@@ -120,10 +138,33 @@ export const createBuilds = (deps: {
     const builds = new Map<number, Build>();
     const zips = new Map<number, { bytes: ArrayBuffer; filename: string }>();
 
+    // complete builds whose zip didn't fit in storage, kept for this session only
+    const held = new Set<number>();
+
+    const keep = (build: Build, bytes: ArrayBuffer) =>
+        zips.set(build.id, { bytes, filename: `${sanitize(build.settings.name)}.zip` });
+
+    const drop = (id: number) => {
+        builds.delete(id);
+        zips.delete(id);
+        held.delete(id);
+        deps.hold(held.size > 0);
+        deps.broadcast('build_job.delete', { build_job: { id } });
+    };
+
+    // drops every build older than one that completes, and the failed ones older than any other
+    const supersede = (by: Build) => {
+        for (const b of builds.values()) {
+            if (b.id < by.id && (by.status === 'complete' || b.status === 'error')) {
+                drop(b.id);
+            }
+        }
+    };
+
     // hosted `completeJob` or the error path's job update, and `updateBuildJob`, which finds nothing
     // for a deleted build, whose zip is then dropped; `job.update` goes last so a list reload sees the
     // build settled. the outcome is the zip, or the error message
-    const settle = (job: Job, build: Build, outcome: Uint8Array | string) => {
+    const settle = (job: Job, build: Build, outcome: Uint8Array | string, fits = true) => {
         const failed = typeof outcome === 'string';
         const status = failed ? 'error' : 'complete';
         const url = `${API_PATH}projects/${deps.project.id}/builds/${build.id}/download/${encodeURIComponent(sanitize(build.settings.name))}.zip`;
@@ -148,13 +189,16 @@ export const createBuilds = (deps: {
 
                 // the reply body must be a whole ArrayBuffer
                 const whole = outcome.byteOffset === 0 && outcome.byteLength === outcome.buffer.byteLength;
-                zips.set(build.id, {
-                    bytes: (whole ? outcome : outcome.slice()).buffer as ArrayBuffer,
-                    filename: `${sanitize(build.settings.name)}.zip`
-                });
+                keep(build, (whole ? outcome : outcome.slice()).buffer as ArrayBuffer);
+                if (!fits) {
+                    held.add(build.id);
+                    deps.hold(true);
+                }
             }
+            supersede(build);
         }
         deps.broadcast('job.update', { job: { id: job.id } });
+        deps.save();
     };
 
     return {
@@ -291,20 +335,21 @@ export const createBuilds = (deps: {
             };
             jobs.set(job.id, job);
             builds.set(build.id, build);
+            supersede(build);
 
             // no engine version exports for `latest`, as an undefined one does on hosted
             const options = { name, engineVersion: engine ?? '', optimizeSceneFormat: !!d.optimize_scene_format };
             deps.gather(ids.map(Number), options)
                 .then(({ input, image }) => deps.run(input, image))
                 .then(
-                    (zip) => settle(job, build, zip),
+                    (zip) => deps.room(zip.byteLength).then((fits) => settle(job, build, zip, fits)),
                     (err: unknown) => {
                         if (err instanceof ExportError) {
                             settle(job, build, err.message);
                             return;
                         }
                         console.error('local download failed', err);
-                        settle(job, build, 'Could not export');
+                        settle(job, build, COULD_NOT_EXPORT);
                     }
                 );
 
@@ -363,9 +408,7 @@ export const createBuilds = (deps: {
             if (!build) {
                 return NOT_FOUND;
             }
-            builds.delete(id);
-            zips.delete(id);
-            deps.broadcast('build_job.delete', { build_job: { id } });
+            drop(id);
             return { status: 202, body: build };
         },
 
@@ -411,6 +454,53 @@ export const createBuilds = (deps: {
                     data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v ?? null]))
                 }
             };
+        },
+
+        /**
+         * @returns The stored builds and their jobs, for storage to keep beside the app state.
+         */
+        state: () => {
+            const kept = [...builds.values()].filter((b) => !held.has(b.id));
+            return { builds: kept, jobs: [...jobs.values()].filter((j) => kept.some((b) => b.job_id === j.id)) };
+        },
+
+        /**
+         * The stored builds' zips, which share storage's file fields with the assets', under negative
+         * ids so that none meets an asset's. Each is the same buffer every time, as storage compares
+         * them by reference.
+         *
+         * @returns The zips, as `[-build id, { zip }]`.
+         */
+        files: () =>
+            [...zips]
+                .filter(([id]) => !held.has(id))
+                .map(([id, { bytes }]) => [-id, { zip: bytes }] as [number, Record<string, unknown>]),
+
+        /**
+         * Puts back what `state()` and `files()` kept, before any page connects. A build that was still
+         * running fails, as its export ended with the backend.
+         *
+         * @param saved - What `state()` returned, or nothing for storage that predates it.
+         * @param files - The stored file fields, by id.
+         */
+        restore: (saved: Partial<Saved> | undefined, files: Map<number, Record<string, unknown>>) => {
+            for (const job of saved?.jobs ?? []) {
+                jobs.set(job.id, job);
+            }
+            for (const build of saved?.builds ?? []) {
+                const job = jobs.get(build.job_id);
+                if (!job) {
+                    continue;
+                }
+                builds.set(build.id, build);
+                const zip = files.get(-build.id)?.zip;
+                if (zip instanceof ArrayBuffer) {
+                    keep(build, zip);
+                }
+                if (build.status === 'running') {
+                    settle(job, build, COULD_NOT_EXPORT);
+                }
+            }
         }
     };
 };

@@ -2,7 +2,7 @@ import { expect } from 'chai';
 import { describe, it } from 'mocha';
 
 import { createBuilds } from '../../../src/backend/download/builds';
-import type { Build, Job } from '../../../src/backend/download/builds';
+import type { Build, Job, Saved } from '../../../src/backend/download/builds';
 import { ExportError } from '../../../src/backend/download/types';
 import type { ExportInput } from '../../../src/backend/download/types';
 
@@ -19,9 +19,15 @@ const iso = (s: number) => new Date(START + s * 1000).toISOString();
 // lets the gather and run promises the reply kicked off settle
 const flush = () => new Promise((resolve) => setTimeout(resolve));
 
-const setup = (gather?: () => Promise<never>) => {
-    let id = 0;
+// the builds a reload reads back, through the structured clone indexeddb stores them with
+type Stored = { saved: Saved; files: Map<number, Record<string, unknown>>; id: number };
+
+const setup = (gather?: () => Promise<never>, stored?: Stored) => {
+    let id = stored?.id ?? 0;
     let t = 0;
+    const space = { fits: true };
+    const holds: boolean[] = [];
+    let saves = 0;
     const sent: [string, unknown][] = [];
     const runs: Deferred[] = [];
     const gathered: [number[], ExportInput['options']][] = [];
@@ -35,6 +41,9 @@ const setup = (gather?: () => Promise<never>) => {
             }),
         run: () => new Promise<Uint8Array>((resolve, reject) => runs.push({ resolve, reject })),
         broadcast: (name, data) => sent.push([name, data]),
+        room: async () => space.fits,
+        hold: (on) => holds.push(on),
+        save: () => saves++,
         now: () => new Date(START + t++ * 1000),
         scenes: () => [
             { id: 1, name: 'Main' },
@@ -47,7 +56,19 @@ const setup = (gather?: () => Promise<never>) => {
     const post = (body: unknown) => builds.download(JSON.stringify(body));
     const list = (query = '') => builds.list(`/api/projects/7/builds?limit=0&skip=0${query}`).body as Page;
     const url = (job: number) => (builds.job(job)?.body as Job).data.download_url;
-    return { builds, sent, runs, gathered, post, list, url };
+    const bytes = (build: number) => [...new Uint8Array(builds.artifact(build).body as ArrayBuffer)];
+    const ids = () => list().result.map((b) => [b.id, b.status]);
+
+    // the worker keeps the id counter beside the builds, so a reload carries it too
+    const store = (): Stored => ({
+        saved: structuredClone(builds.state()),
+        files: new Map(builds.files().map(([k, v]) => [k, structuredClone(v)])),
+        id
+    });
+    if (stored) {
+        builds.restore(stored.saved, stored.files);
+    }
+    return { builds, sent, runs, gathered, post, list, url, bytes, ids, store, space, holds, saves: () => saves };
 };
 
 describe('local download builds', () => {
@@ -290,31 +311,46 @@ describe('local download builds', () => {
         expect(sent).to.deep.equal([['job.update', { job: { id: 1 } }]]);
     });
 
-    it('completes concurrent downloads independently', async () => {
-        const { builds, post, list, runs, sent, url } = setup();
+    it('leaves the newest complete build of concurrent downloads, whichever completes first', async () => {
+        const { builds, post, runs, sent, url, bytes, ids } = setup();
         await post({ ...BODY, name: 'One' });
         await post({ ...BODY, name: 'Two' });
         await flush();
         expect(runs).to.have.length(2);
 
+        // the newer one completes first, dropping the older one still running
         runs[1].resolve(new Uint8Array([2, 2]));
         await flush();
-        expect(list('&status=running').result.map((b) => b.id)).to.deep.equal([2]);
+        expect(ids()).to.deep.equal([[4, 'complete']]);
         runs[0].resolve(new Uint8Array([1]));
         await flush();
 
         expect(sent).to.deep.equal([
+            ['build_job.delete', { build_job: { id: 2 } }],
             ['job.update', { job: { id: 3 } }],
             ['job.update', { job: { id: 1 } }]
         ]);
         expect(url(1)).to.equal('/api/projects/7/builds/2/download/One.zip');
         expect(url(3)).to.equal('/api/projects/7/builds/4/download/Two.zip');
-        expect([...new Uint8Array(builds.artifact(2).body as ArrayBuffer)]).to.deep.equal([1]);
-        expect([...new Uint8Array(builds.artifact(4).body as ArrayBuffer)]).to.deep.equal([2, 2]);
-        expect(list().result.map((b) => [b.id, b.status])).to.deep.equal([
-            [4, 'complete'],
+        expect(builds.artifact(2).status).to.equal(404);
+        expect(bytes(4)).to.deep.equal([2, 2]);
+        expect(ids()).to.deep.equal([[4, 'complete']]);
+
+        // in order, the older completes, then the newer drops it
+        const next = setup();
+        await next.post({ ...BODY, name: 'One' });
+        await next.post({ ...BODY, name: 'Two' });
+        await flush();
+        next.runs[0].resolve(new Uint8Array([1]));
+        await flush();
+        expect(next.ids()).to.deep.equal([
+            [4, 'running'],
             [2, 'complete']
         ]);
+        next.runs[1].resolve(new Uint8Array([2]));
+        await flush();
+        expect(next.ids()).to.deep.equal([[4, 'complete']]);
+        expect(next.sent.at(-2)).to.deep.equal(['build_job.delete', { build_job: { id: 2 } }]);
     });
 
     it('deletes a running build, whose job still completes as on hosted, without keeping its zip', async () => {
@@ -423,6 +459,141 @@ describe('local download builds', () => {
         expect(builds.list('/api/projects/7/builds?actor=x')).to.deep.equal({
             status: 400,
             body: { error: 'actor: must be a number' }
+        });
+    });
+
+    describe('stored builds', () => {
+        it('replaces the previous complete build once a new one completes', async () => {
+            const { builds, post, runs, sent, bytes, ids, saves } = setup();
+            await post({ ...BODY, name: 'One' });
+            await flush();
+            runs[0].resolve(new Uint8Array([1]));
+            await flush();
+            expect(saves()).to.equal(1);
+
+            // kept while the new one runs
+            await post({ ...BODY, name: 'Two' });
+            await flush();
+            expect(ids()).to.deep.equal([
+                [4, 'running'],
+                [2, 'complete']
+            ]);
+            expect(bytes(2)).to.deep.equal([1]);
+
+            runs[1].resolve(new Uint8Array([2]));
+            await flush();
+            expect(sent.slice(1)).to.deep.equal([
+                ['build_job.delete', { build_job: { id: 2 } }],
+                ['job.update', { job: { id: 3 } }]
+            ]);
+            expect(saves()).to.equal(2);
+            expect(ids()).to.deep.equal([[4, 'complete']]);
+            expect(builds.artifact(2).status).to.equal(404);
+            expect(bytes(4)).to.deep.equal([2]);
+
+            // the old job stays readable for the session, but only the stored build's is kept
+            expect(builds.job(1)?.body).to.include({ status: 'complete' });
+            const saved = builds.state();
+            expect(saved.builds.map((b) => b.id)).to.deep.equal([4]);
+            expect(saved.jobs.map((j) => j.id)).to.deep.equal([3]);
+            expect(builds.files().map(([k]) => k)).to.deep.equal([-4]);
+        });
+
+        it('keeps the previous complete build when a new one fails, until the next starts', async () => {
+            const { builds, post, runs, sent, bytes, ids } = setup();
+            await post(BODY);
+            await flush();
+            runs[0].resolve(new Uint8Array([1]));
+            await flush();
+            await post(BODY);
+            await flush();
+            runs[1].reject(new ExportError('No scenes found'));
+            await flush();
+
+            expect(ids()).to.deep.equal([
+                [4, 'error'],
+                [2, 'complete']
+            ]);
+            expect(bytes(2)).to.deep.equal([1]);
+            expect(builds.state().builds.map((b) => b.id)).to.deep.equal([2, 4]);
+            expect(builds.files().map(([k]) => k)).to.deep.equal([-2]);
+
+            await post(BODY);
+            expect(sent.at(-1)).to.deep.equal(['build_job.delete', { build_job: { id: 4 } }]);
+            expect(ids()).to.deep.equal([
+                [6, 'running'],
+                [2, 'complete']
+            ]);
+        });
+
+        it('restores the list, jobs and zip after a reload, failing a build cut off running', async () => {
+            const first = setup();
+            await first.post({ ...BODY, name: 'One' });
+            await flush();
+            first.runs[0].resolve(new Uint8Array([1, 2, 3]));
+            await flush();
+            await first.post({ ...BODY, name: 'Two' });
+            await flush();
+            const before = first.list();
+            const job = first.builds.job(1);
+
+            const { builds, list, bytes, post, store } = setup(undefined, first.store());
+            const after = list();
+            expect(after.pagination).to.deep.equal(before.pagination);
+            expect(after.result[1]).to.deep.equal(before.result[1]);
+            expect(builds.job(1)).to.deep.equal(job);
+            expect(bytes(2)).to.deep.equal([1, 2, 3]);
+            expect(builds.artifact(2).disposition).to.equal("attachment;filename*=utf-8''One.zip");
+
+            expect(after.result[0]).to.deep.equal({
+                ...before.result[0],
+                status: 'error',
+                message: 'Could not export',
+                modified_at: iso(0),
+                completed_at: iso(0),
+                duration_ms: Date.parse(iso(0)) - Date.parse(before.result[0].created_at)
+            });
+            expect(builds.job(3)?.body).to.deep.include({ status: 'error', messages: ['Could not export'] });
+
+            // storage reads the same buffer back, so a flush finds nothing to rewrite
+            const files = builds.files();
+            expect(files.map(([k]) => k)).to.deep.equal([-2]);
+            expect(files[0][1].zip).to.equal(builds.artifact(2).body);
+
+            // ids carry on from the stored counter
+            expect((await post(BODY)).body).to.include({ id: 5 });
+            expect(store().id).to.equal(6);
+        });
+
+        it('restores nothing from storage that predates stored builds', () => {
+            const { builds, list } = setup();
+            builds.restore(undefined, new Map([[3, { part: {} }]]));
+            expect(list().result).to.deep.equal([]);
+            expect(builds.state()).to.deep.equal({ builds: [], jobs: [] });
+        });
+
+        it('keeps a zip with no room in memory only, reporting it held until it goes', async () => {
+            const { builds, post, runs, bytes, ids, space, holds } = setup();
+            await post(BODY);
+            await flush();
+            runs[0].resolve(new Uint8Array([1]));
+            await flush();
+
+            space.fits = false;
+            await post(BODY);
+            await flush();
+            runs[1].resolve(new Uint8Array([2]));
+            await flush();
+
+            // it still replaces the stored one, and serves its zip for the session
+            expect(ids()).to.deep.equal([[4, 'complete']]);
+            expect(bytes(4)).to.deep.equal([2]);
+            expect(holds.at(-1)).to.equal(true);
+            expect(builds.state()).to.deep.equal({ builds: [], jobs: [] });
+            expect(builds.files()).to.deep.equal([]);
+
+            builds.remove(4);
+            expect(holds.at(-1)).to.equal(false);
         });
     });
 });
