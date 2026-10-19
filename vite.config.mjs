@@ -65,7 +65,7 @@ const ENGINE_VERSION = pkg.devDependencies.playcanvas;
 const ENGINE_BUILD = 'node_modules/playcanvas/build';
 
 // the local shells, the launch page's canvas bootstrap and the editor-server's basis and draco
-// decoders, vendored from the monorepo, the seeded project's asset files, and the engine, named like
+// decoders, vendored from hosted, the seeded project's asset files, and the engine, named like
 // the cdn's so the engine settings panel shows its version
 const LOCAL_ASSETS = [
     { src: 'static/index.html', dest: 'index.html' },
@@ -749,7 +749,7 @@ const localRoutingPlugin = (local) => ({
 
 // vite orchestrates the build lifecycle; rollup is fed a no-op input
 // while esbuildBundlePlugin does the actual bundling via esbuild contexts
-// every build emits the page bundles and, unless `--mode online` (the monorepo's image), the offline
+// every build emits the page bundles and, unless `--mode online` (the hosted image), the offline
 // backend and shells that run them standalone
 export default defineConfig(({ mode }) => {
     const local = mode !== 'online';
