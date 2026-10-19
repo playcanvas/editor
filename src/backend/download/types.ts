@@ -53,7 +53,10 @@ export type ExportInput = {
     /** Every asset document, folders included, keyed by id. */
     assets: Record<string, AssetDoc>;
 
-    /** Asset file bytes, keyed `files/assets/<id>/<revision>/<filename>`. */
+    /**
+     * The file bytes of the `exportable` assets and the loading screen script, keyed
+     * `files/assets/<id>/<revision>/<filename>`.
+     */
     files: Files;
 
     /** The export static files, keyed by `STATIC_FILES` path. */
@@ -66,3 +69,11 @@ export type ExportInput = {
 
 /** An export failure whose message is shown to the user, as hosted's. */
 export class ExportError extends Error {}
+
+/**
+ * Whether the export keeps an asset, as hosted's `loadAssets`: neither a source nor excluded.
+ *
+ * @param a - The asset document.
+ * @returns True to export it.
+ */
+export const exportable = (a: Pick<AssetDoc, 'source' | 'exclude'>) => a.source === false && !a.exclude;

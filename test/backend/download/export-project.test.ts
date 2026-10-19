@@ -5,6 +5,7 @@ import { expect } from 'chai';
 import { describe, it } from 'mocha';
 
 import { exportProject } from '../../../src/backend/download/export-project';
+import { exportable } from '../../../src/backend/download/types';
 
 import { FIXTURES, loadFixture, members, readTree } from './load-fixture';
 
@@ -92,5 +93,22 @@ describe('local backend project export, static step', () => {
                 expect(same(out[p], plain[p]), p).to.equal(true);
             }
         }
+    });
+
+    it('reads no file of an asset it drops, bar the loading screen script', async () => {
+        const input = await loadFixture('classic-basic');
+        const ls = `${input.project.settings.loadingScreenScript}`;
+        input.assets[ls].exclude = true;
+        const full = await exportProject(input);
+
+        // what the backend's gather sends
+        const kept = Object.values(input.assets)
+            .filter((a) => exportable(a) || a.item_id === ls)
+            .map((a) => `files/assets/${a.item_id}/`);
+        const files = Object.fromEntries(
+            Object.entries(input.files).filter(([p]) => kept.some((k) => p.startsWith(k)))
+        );
+        expect(Object.keys(files).length).to.be.lessThan(Object.keys(input.files).length);
+        expect(await exportProject({ ...input, files })).to.deep.equal(full);
     });
 });

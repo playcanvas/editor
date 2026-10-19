@@ -5,7 +5,7 @@ import type { ImportMap } from './esm-scripts';
 import { formatCompress } from './format-compress/format-compress';
 import { sceneCompressInit } from './format-compress/format-utils';
 import type { AssetData, AssetDoc, AssetFile, ExportInput, Files } from './types';
-import { ExportError } from './types';
+import { ExportError, exportable } from './types';
 
 type Settings = {
     loadingScreenScript?: string | number | null;
@@ -729,7 +729,7 @@ export const exportProject = async (input: ExportInput) => {
     const settings = Object.fromEntries(
         Object.entries(input.project.settings).filter(([k]) => !SETTINGS_OMIT.includes(k))
     ) as Settings;
-    const assets = Object.values(structuredClone(input.assets)).filter((a) => a.source === false && !a.exclude);
+    const assets = Object.values(structuredClone(input.assets)).filter(exportable);
     const scenes = input.scenes.map((s) => s.data as Scene);
     if (!scenes.length) {
         throw new ExportError('No scenes found');

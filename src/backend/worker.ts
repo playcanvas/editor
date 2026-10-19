@@ -55,7 +55,7 @@ import {
 } from './config-base';
 import { createBuilds } from './download/builds';
 import { loadStatics } from './download/statics';
-import { ExportError } from './download/types';
+import { ExportError, exportable } from './download/types';
 import type { AssetDoc, Files } from './download/types';
 import { job, useJobPort } from './jobs';
 import { CowMemoryDB } from './memory-db';
@@ -499,8 +499,15 @@ const builds = createBuilds({
         ) as Record<string, AssetDoc>;
         const files: Files = {};
         for (const [id, { part, variants }] of assetFiles()) {
-            const file = assets[id]?.file;
-            const dir = `files/assets/${id}/${assets[id]?.revision ?? 1}/`;
+            const a = assets[id];
+
+            // the bytes the export drops would only be copied to the job worker, but its loading
+            // screen script is read whatever its flags, as hosted's
+            if (!a || (!exportable(a) && `${id}` !== `${settings.loadingScreenScript}`)) {
+                continue;
+            }
+            const file = a.file;
+            const dir = `files/assets/${id}/${a.revision ?? 1}/`;
             if (part && file?.filename) {
                 files[dir + file.filename] = new Uint8Array((part as Part).bytes);
             }
