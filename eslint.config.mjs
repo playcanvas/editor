@@ -52,7 +52,7 @@ export default [
             'src/realtime/share.uncompressed.js', // added when serving
             'src/wasm/**/*.js',
             'static/js/**', // vendored verbatim from hosted's shells
-            'static/module/**', // the editor-server's wasm modules and hosted's fact and exrs builds, verbatim
+            'static/module/**', // hosted's wasm modules and its fact and exrs builds, verbatim
             'test/backend/download/fixtures/**', // hosted's download output, verbatim
             'test/editor-api',
             'test-suite'

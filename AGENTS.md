@@ -18,7 +18,7 @@
     - **Code Editor** — `src/code-editor/index.ts` → `code-editor.js` (Monaco)
     - **Launch** — `src/launch/index.ts` → `launch.js` (app preview)
     - **Local** — the same editor, launch and code editor bundles, loaded by the `static/*.html` shells after a local backend bootstrap (`src/backend/{editor,launch,code-editor}.ts` → `js/backend/*.js`) that sets `config` and routes REST, realtime, messenger and relay traffic to the `js/backend/worker.js` SharedWorker (in-memory ShareDB plus a small REST router, shared by all local pages); `js/backend/api.sw.js` relays native `/api/*` loads back to the page; the Vite preview plugin in `vite.config.mjs` routes the shells
-- Builds: `npm run build`, `npm run dev` and `npm run serve` build or serve the page bundles plus the local backend and shells in `dist/`; append `-- --mode online` to leave the local backend and shells out (the monorepo's image)
+- Builds: `npm run build`, `npm run dev` and `npm run serve` build or serve the page bundles plus the local backend and shells in `dist/`; append `-- --mode online` to leave the local backend and shells out (the hosted image)
 - The page bundles never know which backend they run on: a hosted page talks to the real services, a local shell installs `src/backend/*` before the page bundle loads; the frontend only checks which services `backend()` supplies
 
 ## Architecture

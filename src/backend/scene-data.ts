@@ -12,8 +12,8 @@ export type Entity = {
 
 export type Entities = Record<string, Entity>;
 
-// the hosted starter scene (`default-scene.ts`): each child of Root, its transform, and where its
-// components differ from the schema defaults
+// the hosted starter scene: each child of Root, its transform, and where its components differ
+// from the schema defaults
 const STARTER = [
     { name: 'Camera', position: [4, 3.5, 4], rotation: [-30, 45, 0], scale: [1, 1, 1], components: { camera: {} } },
     {

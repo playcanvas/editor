@@ -218,7 +218,7 @@ describe('local download builds', () => {
         runs[0].resolve(new Uint8Array([1, 2, 3]));
         await flush();
 
-        // hosted `jobs/show.ts` answers `job.render(false)`: no scope, and the db's null for an unsent engine
+        // as hosted's job read answers: no scope, and the db's null for an unsent engine
         const url = '/api/projects/7/builds/2/download/Demo.zip';
         expect(builds.job(1)).to.deep.equal({
             status: 200,

@@ -2031,8 +2031,8 @@ const bundleFile = (members: number[]) => {
 };
 
 /**
- * Serves an asset's file as an attachment, as hosted `controllers/assets/download.ts` does for
- * everything it does not zip.
+ * Serves an asset's file as an attachment, as hosted's asset download does for everything it does
+ * not zip.
  *
  * @param id - The asset id.
  * @returns The file bytes.
@@ -2345,9 +2345,9 @@ const convertAttr = (attr: ParsedAttr): StoredAttr => ({
 });
 
 /**
- * The default value for one stored attribute declaration, mirroring the job's
- * `script-attrs/default-script-attr-value.js`: a declared default of the right type wins, else the
- * type's own default, with a `json` attribute's sub-schema and a `curve`'s keys filled in.
+ * The default value for one stored attribute declaration, as the `script-attributes` job picks it:
+ * a declared default of the right type wins, else the type's own default, with a `json`
+ * attribute's sub-schema and a `curve`'s keys filled in.
  *
  * @param decl - The attribute declaration, in document shape.
  * @returns The default value.
@@ -2414,9 +2414,9 @@ const badCurve = (keys: unknown[], count: number) =>
     count === 1 ? Array.isArray(keys[0]) : !Array.isArray(keys[0]) || keys.length !== count;
 
 /**
- * Whether an entity's value for an attribute has to be rewritten, mirroring the job's
- * `script-attrs/is-attr-default-needed.js`: a missing value, a changed type, array flag or json
- * schema, a value still at the old default, or a curve that no longer fits its declaration.
+ * Whether an entity's value for an attribute has to be rewritten, as the `script-attributes` job
+ * decides it: a missing value, a changed type, array flag or json schema, a value still at the old
+ * default, or a curve that no longer fits its declaration.
  *
  * @param decl - The attribute declaration, in document shape.
  * @param orig - The declaration the value was written for; the same one for a new attribute.
@@ -2449,8 +2449,8 @@ const needsDefault = (decl: StoredAttr, orig: StoredAttr, value: unknown) => {
 };
 
 /**
- * A json value rebuilt for a new schema, mirroring the job's `script-attrs/attr-val-for-json.js`:
- * the new defaults, with every field that still fits its declaration carried over.
+ * A json value rebuilt for a new schema, as the `script-attributes` job rebuilds it: the new
+ * defaults, with every field that still fits its declaration carried over.
  *
  * @param decl - The attribute declaration, in document shape.
  * @param orig - The declaration the value was written for.
@@ -2484,7 +2484,7 @@ const jsonValue = (decl: StoredAttr, orig: StoredAttr, value: unknown) => {
 
 /**
  * The scene ops that bring one entity's stored attributes in line with a script declaration,
- * mirroring the conflicts the job's `script-attrs/script-attr-ent-conflicts.js` builds.
+ * mirroring the conflicts the `script-attributes` job builds.
  *
  * @param ent - The entity node from the scene document.
  * @param name - The script class name.

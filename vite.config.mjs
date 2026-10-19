@@ -64,7 +64,7 @@ const STATIC_ASSETS = [
 const ENGINE_VERSION = pkg.devDependencies.playcanvas;
 const ENGINE_BUILD = 'node_modules/playcanvas/build';
 
-// the local shells, the launch page's canvas bootstrap and the editor-server's basis and draco
+// the local shells, the launch page's canvas bootstrap and hosted's basis and draco
 // decoders, vendored from hosted, the seeded project's asset files, and the engine, named like
 // the cdn's so the engine settings panel shows its version
 const LOCAL_ASSETS = [

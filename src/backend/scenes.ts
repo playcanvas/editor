@@ -174,8 +174,8 @@ export const sceneList = (): RestReply => ({
 export const sceneGet = (id: number): RestReply => (scenes.has(id) ? { status: 200, body: render(id) } : NOT_FOUND);
 
 /**
- * Creates a scene from a `POST /api/scenes` body, mirroring hosted `controllers/scenes/create.ts`: a
- * starter scene, or a copy of `duplicateFrom` with new entity ids, then `scene.new`.
+ * Creates a scene from a `POST /api/scenes` body, mirroring hosted's scene create: a starter
+ * scene, or a copy of `duplicateFrom` with new entity ids, then `scene.new`.
  *
  * @param body - The JSON body.
  * @returns The created scene JSON.

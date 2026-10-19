@@ -4,7 +4,7 @@ import type { RestReply } from '../worker-client';
 import { ExportError } from './types';
 import type { ExportInput } from './types';
 
-// hosted `App` limits and engine version check, which `apps/download.ts` validates against
+// hosted's app limits and engine version check, which its download request validates against
 const MAX_LENGTH_NAME = 1000;
 const MAX_LENGTH_DESCRIPTION = 10000;
 const MAX_LENGTH_VERSION = 20;
@@ -17,7 +17,7 @@ const LEGACY_DOWNLOAD_FLAGS = ['web_lens', 'npm_project'];
 const FLAGS = ['scripts_concatenate', 'scripts_minify', 'scripts_sourcemaps', 'optimize_scene_format'];
 const STATIC_UNAVAILABLE = 'format: static downloads are not available in local mode';
 
-// hosted `build-jobs/list.ts` filters and `lib/pagination.ts` default
+// hosted's builds list filters and page size default
 const TYPES = ['publish', 'download'];
 const STATUSES = ['running', 'complete', 'error'];
 const FORMATS = ['playcanvas', 'static', 'npm', 'web_lens'];
@@ -92,9 +92,9 @@ export type Build = {
 export type Saved = { builds: Build[]; jobs: Job[] };
 
 /**
- * Answers hosted's download REST flow: `POST /api/apps/download` validates as hosted's
- * `apps/download.ts`, creates its job and durable build, and runs the export; the builds list, its
- * delete and the zip download read what it made.
+ * Answers hosted's download REST flow: `POST /api/apps/download` validates as hosted's does,
+ * creates its job and durable build, and runs the export; the builds list, its delete and the zip
+ * download read what it made.
  *
  * One build is stored, as one Sandbox is: a download drops the older failed builds when it starts,
  * and drops every older build once it completes, so concurrent downloads leave the newest complete
@@ -357,7 +357,7 @@ export const createBuilds = (deps: {
         },
 
         /**
-         * Answers `GET /api/projects/:id/builds`, as hosted's `build-jobs/list.ts`.
+         * Answers `GET /api/projects/:id/builds`, as hosted's builds list does.
          *
          * @param url - The request url, for its filters and paging.
          * @returns The page of builds, newest first unless `order=1`.
@@ -397,7 +397,7 @@ export const createBuilds = (deps: {
         },
 
         /**
-         * Answers `DELETE /api/projects/:id/builds/:id`, as hosted's `build-jobs/delete.ts` does for a
+         * Answers `DELETE /api/projects/:id/builds/:id`, as hosted's build delete does for a
          * download: drops the build and its zip. Its job stays, so a running export still completes it.
          *
          * @param id - The build id.

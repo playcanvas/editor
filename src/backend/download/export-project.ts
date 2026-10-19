@@ -39,7 +39,7 @@ const ASSET_VARIANTS = ['', 'dxt', 'etc1', 'etc2', 'pvr', 'basis'];
 const SETTINGS_OMIT = ['_id', 'project', 'name', 'checkpoint_id', 'branch_id', 'item_id', '_type', '_v', '_m', '_o'];
 const SCENE_OMIT = ['_id', 'item_id', '_v', '_m', '_o', '_type', 'project_id', 'scene'];
 
-// hosted's `config.url.ammo` (shared-libs/config/live.json), the library `use3dPhysics` adds
+// hosted's `config.url.ammo`, the library `use3dPhysics` adds
 const AMMO_URL = 'https://code.playcanvas.com/ammo.dcab07b.js';
 
 const THUMB_SIZES = [180, 360, 540, 720];
