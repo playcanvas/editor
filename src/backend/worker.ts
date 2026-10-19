@@ -279,8 +279,9 @@ const ROUTES: [RegExp, Handler][] = [
     [
         new RegExp(`^/api/users/${USER_ID}/thumbnail(\\?|$)`),
         async () => {
-            const res = await fetch(`${BASE_HREF}static/img/playcanvas.jpg`);
-            return { status: res.status, body: await res.arrayBuffer(), type: 'image/jpeg' };
+            // a generic user, where hosted falls back to a gravatar
+            const res = await fetch(`${BASE_HREF}static/img/user-avatar.svg`);
+            return { status: res.status, body: await res.arrayBuffer(), type: 'image/svg+xml' };
         }
     ],
     [/^\/api\/users\/\d+/, () => ok(user)],
