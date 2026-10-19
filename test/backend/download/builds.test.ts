@@ -281,8 +281,8 @@ describe('local download builds', () => {
         ]);
     });
 
-    it('deletes a build, and drops a running one once it finishes', async () => {
-        const { builds, post, list, runs, sent } = setup();
+    it('deletes a running build, whose job still completes as on hosted, without keeping its zip', async () => {
+        const { builds, post, list, runs, sent, url } = setup();
         await post(BODY);
         await flush();
 
@@ -291,13 +291,34 @@ describe('local download builds', () => {
         expect(reply.body).to.include({ id: 2, status: 'running', type: 'download' });
         expect(sent).to.deep.equal([['build_job.delete', { build_job: { id: 2 } }]]);
         expect(list().result).to.deep.equal([]);
+        expect(builds.job(1)?.body).to.include({ status: 'running' });
 
         runs[0].resolve(new Uint8Array([1]));
         await flush();
-        expect(sent).to.have.length(1);
-        expect(builds.artifact(2).status).to.equal(404);
-        expect(builds.job(1)).to.equal(null);
+        expect(sent).to.deep.equal([
+            ['build_job.delete', { build_job: { id: 2 } }],
+            ['job.update', { job: { id: 1 } }]
+        ]);
+        expect(builds.job(1)?.status).to.equal(200);
+        expect(builds.job(1)?.body).to.include({ status: 'complete' });
+        expect(url(1)).to.equal('/api/projects/7/builds/2/download/Demo.zip');
+
+        // the artifact route reads the kept zips only, so a 404 means no bytes were kept
+        expect(builds.artifact(2)).to.deep.equal({ status: 404, body: { error: 'Not Found' } });
+        expect(list().result).to.deep.equal([]);
         expect(builds.remove(2)).to.deep.equal({ status: 404, body: { error: 'Not Found' } });
+    });
+
+    it('fails a deleted running build job with its error, as on hosted', async () => {
+        const { builds, post, runs, sent } = setup();
+        await post(BODY);
+        await flush();
+        builds.remove(2);
+        runs[0].reject(new ExportError('No scenes found'));
+        await flush();
+
+        expect(builds.job(1)?.body).to.deep.include({ status: 'error', messages: ['No scenes found'] });
+        expect(sent.at(-1)).to.deep.equal(['job.update', { job: { id: 1 } }]);
     });
 
     it('deletes a complete build and its zip', async () => {

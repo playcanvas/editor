@@ -118,36 +118,42 @@ export const createBuilds = (deps: {
 }) => {
     const jobs = new Map<number, Job>();
     const builds = new Map<number, Build>();
-    const zips = new Map<number, ArrayBuffer>();
+    const zips = new Map<number, { bytes: ArrayBuffer; filename: string }>();
 
-    // hosted `updateBuildJob`, then `completeJob` or the error path's job update, then `job.update`;
-    // the outcome is the zip, or the error message
+    // hosted `completeJob` or the error path's job update, and `updateBuildJob`, which finds nothing
+    // for a deleted build, whose zip is then dropped; `job.update` goes last so a list reload sees the
+    // build settled. the outcome is the zip, or the error message
     const settle = (job: Job, build: Build, outcome: Uint8Array | string) => {
-        if (!builds.has(build.id)) {
-            return;
-        }
         const failed = typeof outcome === 'string';
         const status = failed ? 'error' : 'complete';
-        const now = deps.now();
-        Object.assign(build, {
-            status,
-            message: failed ? outcome : null,
-            modified_at: now.toISOString(),
-            completed_at: now.toISOString(),
-            duration_ms: now.getTime() - Date.parse(build.created_at)
-        });
+        const url = `${API_PATH}projects/${deps.project.id}/builds/${build.id}/download/${encodeURIComponent(sanitize(build.settings.name))}.zip`;
         if (failed) {
             job.messages = [outcome];
         } else {
-            const url = `${API_PATH}projects/${deps.project.id}/builds/${build.id}/download/${encodeURIComponent(sanitize(build.settings.name))}.zip`;
-            build.artifacts = [{ type: 'download', url, bytes: outcome.byteLength }];
             job.data.download_url = url;
-
-            // the reply body must be a whole ArrayBuffer
-            const whole = outcome.byteOffset === 0 && outcome.byteLength === outcome.buffer.byteLength;
-            zips.set(build.id, (whole ? outcome : outcome.slice()).buffer as ArrayBuffer);
         }
         job.status = status;
+
+        if (builds.has(build.id)) {
+            const now = deps.now();
+            Object.assign(build, {
+                status,
+                message: failed ? outcome : null,
+                modified_at: now.toISOString(),
+                completed_at: now.toISOString(),
+                duration_ms: now.getTime() - Date.parse(build.created_at)
+            });
+            if (!failed) {
+                build.artifacts = [{ type: 'download', url, bytes: outcome.byteLength }];
+
+                // the reply body must be a whole ArrayBuffer
+                const whole = outcome.byteOffset === 0 && outcome.byteLength === outcome.buffer.byteLength;
+                zips.set(build.id, {
+                    bytes: (whole ? outcome : outcome.slice()).buffer as ArrayBuffer,
+                    filename: `${sanitize(build.settings.name)}.zip`
+                });
+            }
+        }
         deps.broadcast('job.update', { job: { id: job.id } });
     };
 
@@ -339,7 +345,7 @@ export const createBuilds = (deps: {
 
         /**
          * Answers `DELETE /api/projects/:id/builds/:id`, as hosted's `build-jobs/delete.ts` does for a
-         * download: drops the build, its zip and its job, so a running export is dropped when it ends.
+         * download: drops the build and its zip. Its job stays, so a running export still completes it.
          *
          * @param id - The build id.
          * @returns The deleted build.
@@ -351,7 +357,6 @@ export const createBuilds = (deps: {
             }
             builds.delete(id);
             zips.delete(id);
-            jobs.delete(build.job_id);
             deps.broadcast('build_job.delete', { build_job: { id } });
             return { status: 202, body: build };
         },
@@ -364,13 +369,12 @@ export const createBuilds = (deps: {
          */
         artifact: (id: number): RestReply => {
             const zip = zips.get(id);
-            const name = builds.get(id)?.settings.name;
-            return zip && name !== undefined
+            return zip
                 ? {
                       status: 200,
-                      body: zip,
+                      body: zip.bytes,
                       type: 'application/zip',
-                      disposition: `attachment;filename*=utf-8''${encodeURIComponent(`${sanitize(name)}.zip`)}`
+                      disposition: `attachment;filename*=utf-8''${encodeURIComponent(zip.filename)}`
                   }
                 : NOT_FOUND;
         },
