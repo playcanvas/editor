@@ -827,9 +827,9 @@ onStorage(() => broadcast('sandbox.storage', storage()));
  * Sends every page to the new Sandbox and ends this worker, so the pages' next connections start
  * one that seeds it.
  */
-const restart = (from: MessagePort) => {
+const restart = () => {
     for (const port of pages) {
-        port.postMessage({ replaced: true, project: PROJECT_ID, initiator: port === from });
+        port.postMessage({ replaced: true, project: PROJECT_ID });
     }
     self.close();
 };
@@ -1011,7 +1011,7 @@ const attach = (port: MessagePort) => {
                 .then((reply) => {
                     port.postMessage({ id: msg.id, ...reply });
                     if (replacing) {
-                        restart(port);
+                        restart();
                     } else {
                         schedule();
                     }

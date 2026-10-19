@@ -169,7 +169,7 @@ editor.once('load', () => {
     });
 
     // a backend with one project keeps a created or imported one aside, and replaces the open
-    // project with it once it is opened. the backend then sends every page to it
+    // project with it once it is opened. the backend then sends every editor tab to it
     editor.method('projects:openStaged', (projectId: number) =>
         backend().transport.fetch(`${config.url.api}/projects/${projectId}/open`, { method: 'POST' })
     );

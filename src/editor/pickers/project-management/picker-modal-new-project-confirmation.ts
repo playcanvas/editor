@@ -66,13 +66,14 @@ editor.once('load', () => {
     const openProjectButton = button({ kind: 'primary', text: 'Open project' });
     footer.append(openProjectButton);
 
+    // the project opens in its own tab while the click allows it. with one project, opening replaces
+    // the current one, and the backend then moves every editor tab to it
     openProjectButton.on('click', () => {
         overlay.hidden = true;
+        openProject(projectId);
         if (!backend().multipleProjects) {
             editor.call('projects:openStaged', projectId);
-            return;
         }
-        openProject(projectId);
     });
 
     // CONTROLLERS
