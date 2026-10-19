@@ -75,6 +75,10 @@ const LOCAL_ASSETS = [
     { src: 'static/js/pc-bootstrap.js', dest: 'js/pc-bootstrap.js' },
     { src: 'static/module', dest: 'module' },
     { src: 'static/project/files', dest: 'static/project/files' },
+
+    // the download export's files, fetched at their source paths (see `STATIC_FILES`)
+    { src: 'static/export', dest: 'static/export' },
+    { src: 'static/js/pc-bootstrap.js', dest: 'static/js/pc-bootstrap.js' },
     { src: `${ENGINE_BUILD}/playcanvas.min.js`, dest: `js/engine/playcanvas-${ENGINE_VERSION}.min.js` },
     { src: `${ENGINE_BUILD}/playcanvas.min.mjs`, dest: `js/engine/playcanvas-${ENGINE_VERSION}.min.mjs` },
     { src: `${ENGINE_BUILD}/playcanvas.d.ts`, dest: `js/engine/playcanvas-${ENGINE_VERSION}.d.ts` }
