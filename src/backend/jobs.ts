@@ -1,4 +1,7 @@
 import { runBasisu } from './basisu';
+import { downloadZip } from './download/npm-project';
+import { ExportError } from './download/types';
+import type { ExportInput } from './download/types';
 import { decodeExr } from './exr';
 import { runFact } from './fact';
 import { decodeHdr } from './hdr';
@@ -6,6 +9,9 @@ import { createPool } from './job-pool';
 import { rgbmPng } from './rgbm';
 import { renderThumbnails } from './thumbnails';
 import { decodeTif } from './tif';
+
+// the project thumbnails an export writes, by `ExportInput.thumbs` key
+const PROJECT_THUMBS = { '180.jpg': 180, '360.jpg': 360, '540.jpg': 540, '720.jpg': 720 };
 
 /**
  * The cpu-heavy steps of the asset jobs. The backend hands them to the job worker, a second
@@ -19,7 +25,33 @@ export const JOBS = {
     hdr: decodeHdr,
     exr: decodeExr,
     rgbm: rgbmPng,
-    thumbnails: renderThumbnails
+    thumbnails: renderThumbnails,
+
+    /**
+     * Renders the project thumbnails from its image, if any, then zips the npm + vite download.
+     * An export error comes back as `error`, since only a message crosses from the job worker.
+     *
+     * @param input - The export input.
+     * @param image - The project image.
+     * @returns The zip, or the export error's message.
+     */
+    download: async (input: ExportInput, image: Uint8Array | null) => {
+        if (image) {
+            const thumbs = await renderThumbnails(
+                { bytes: image.slice().buffer, type: '' },
+                false,
+                undefined,
+                PROJECT_THUMBS
+            );
+            input.thumbs = thumbs
+                ? Object.fromEntries(Object.entries(thumbs).map(([k, v]) => [k, new Uint8Array(v)]))
+                : null;
+        }
+        return downloadZip(input).then(
+            (zip) => ({ zip }),
+            (err: unknown) => (err instanceof ExportError ? { error: err.message } : Promise.reject(err))
+        );
+    }
 };
 
 type Jobs = typeof JOBS;

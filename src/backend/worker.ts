@@ -53,7 +53,11 @@ import {
     USER_ID,
     schema
 } from './config-base';
-import { useJobPort } from './jobs';
+import { createBuilds } from './download/builds';
+import { loadStatics } from './download/statics';
+import { ExportError } from './download/types';
+import type { AssetDoc, Files } from './download/types';
+import { job, useJobPort } from './jobs';
 import { CowMemoryDB } from './memory-db';
 import type { Loaded, SeedOptions } from './persist';
 import { onStorage, openSandbox, replaceSandbox, room, schedule, startSaving, stopSaving, storage } from './persist';
@@ -196,8 +200,12 @@ const ROUTES: [RegExp, Handler][] = [
     [/^\/api\/projects\/\d+\/scenes/, () => sceneList()],
     [/^\/api\/projects\/\d+\/branches/, () => ok({ result: [branch], pagination: { hasMore: false } })],
     [/^\/editor\/project\/\d+\/branch(\?|$)/, () => ok(branch)],
+    [/^\/api\/projects\/\d+\/builds(\?|$)/, (req) => builds.list(req.url)],
+    [/^\/api\/projects\/\d+\/builds\/(\d+)\/download\//, (req, m) => builds.artifact(Number(m[1]))],
+    [/^DELETE \/api\/projects\/\d+\/builds\/(\d+)(\?|$)/, (req, m) => builds.remove(Number(m[1]))],
+    [/^POST \/api\/apps\/download(\?|$)/, (req) => builds.download(req.body)],
     // nothing is ever published, checkpointed or shared locally, so these lists are empty
-    [/^\/api\/projects\/\d+\/(apps|builds|collaborators|activity)(\?|$)/, () => NONE],
+    [/^\/api\/projects\/\d+\/(apps|collaborators|activity)(\?|$)/, () => NONE],
     [/^\/api\/branches\/[^/]+\/checkpoints(\?|$)/, () => NONE],
     [/^\/api\/(apps|invitations)(\?|$)/, () => NONE],
     // the store holds only the vendored wasm modules the editor imports by name
@@ -456,7 +464,7 @@ const jobGet = (id: number) =>
           })
         : imported === id
           ? ok({ id, status: 'complete', data: { project_id: PROJECT_ID } })
-          : NOT_FOUND;
+          : (builds.job(id) ?? NOT_FOUND);
 
 const exportDownload = (id: number): Reply =>
     exported?.id === id
@@ -467,6 +475,81 @@ const exportDownload = (id: number): Reply =>
               disposition: `attachment;filename*=utf-8''${encodeURIComponent(exported.filename)}`
           }
         : NOT_FOUND;
+
+// the Download dialog's builds, exported on the job worker from what the Sandbox holds when one starts
+const builds = createBuilds({
+    nextId: () => ++jobs,
+    gather: async (sceneIds, options) => {
+        const { id: _, ...settings } = ((await projectGet()).body as typeof project).settings;
+
+        // hosted `loadScenes`: those still there, in the order asked
+        const docs = db.docs.scenes ?? {};
+        const scenes = sceneIds
+            .filter((id) => docs[id])
+            .map((id) => {
+                const data = docs[id].data as { name: string };
+                return { id, name: data.name, data };
+            });
+        if (!scenes.length) {
+            throw new ExportError('No scenes found');
+        }
+
+        const assets = Object.fromEntries(
+            Object.entries(db.docs.assets ?? {}).map(([id, { data }]) => [id, { ...(data as object), id: Number(id) }])
+        ) as Record<string, AssetDoc>;
+        const files: Files = {};
+        for (const [id, { part, variants }] of assetFiles()) {
+            const file = assets[id]?.file;
+            const dir = `files/assets/${id}/${assets[id]?.revision ?? 1}/`;
+            if (part && file?.filename) {
+                files[dir + file.filename] = new Uint8Array((part as Part).bytes);
+            }
+            for (const [format, v] of Object.entries((variants ?? {}) as Record<string, Part>)) {
+                const name = file?.variants?.[format]?.filename;
+                if (name) {
+                    files[dir + name] = new Uint8Array(v.bytes);
+                }
+            }
+        }
+
+        const statics = await loadStatics(async (p) => {
+            const res = await fetch(`${BASE_HREF}static/export/${p}`);
+            if (!res.ok) {
+                throw new Error(`static/export/${p}: ${res.status}`);
+            }
+            return new Uint8Array(await res.arrayBuffer());
+        });
+
+        // the project image is the data url `projectImage` answered
+        const url = project.thumbnails?.s;
+        const image = url?.startsWith('data:')
+            ? Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0))
+            : null;
+
+        return {
+            input: {
+                project: { id: PROJECT_ID, name: project.name, settings },
+                scenes,
+                assets,
+                files,
+                statics,
+                thumbs: null,
+                options
+            },
+            image
+        };
+    },
+    run: (input, image) =>
+        job('download', input, image).then((r) => ('error' in r ? Promise.reject(new ExportError(r.error)) : r.zip)),
+
+    // declared further down
+    broadcast: (name, data) => broadcast(name, data),
+    now: () => new Date(),
+    scenes: () => (sceneList().body as { result: { id: number; name: string }[] }).result,
+    user: { id: USER_ID, username: USERNAME, name: user.fullName, superUser: false },
+    branch: { id: BRANCH_ID, name: branch.name },
+    project: { id: PROJECT_ID, ownerId: USER_ID }
+});
 
 /**
  * Answers `POST /api/projects/import` for the archive just uploaded by staging it, as a New

@@ -12,12 +12,14 @@ const THUMB_SIZES = { xlarge: 512, large: 256, medium: 128, small: 64 };
  * @param stored - The texture file.
  * @param rgbm - Whether the file is rgbm encoded.
  * @param float - The float source an rgbm target was made from, which the job tonemaps instead.
+ * @param sizes - The square sizes, by name.
  * @returns The jpeg bytes by size name, or undefined for a file the browser can't decode.
  */
 export const renderThumbnails = async (
     stored: { bytes: ArrayBuffer; type: string },
     rgbm: boolean,
-    float?: FloatImage
+    float?: FloatImage,
+    sizes: Record<string, number> = THUMB_SIZES
 ) => {
     let bmp: ImageBitmap | OffscreenCanvas;
     if (float) {
@@ -32,7 +34,7 @@ export const renderThumbnails = async (
     }
 
     const out: Record<string, ArrayBuffer> = {};
-    for (const [name, size] of Object.entries(THUMB_SIZES)) {
+    for (const [name, size] of Object.entries(sizes)) {
         const canvas = new OffscreenCanvas(size, size);
         const ctx = canvas.getContext('2d');
         ctx.drawImage(bmp, 0, 0, size, size);
