@@ -146,11 +146,11 @@ driver.method('builds:delete', async (id) => {
     if (!editor.call('permissions:write')) {
         return { error: 'Write permission is required to delete a build.' };
     }
-    const { publishing } = backend();
-    if (!publishing) {
+    const { buildDeletion } = backend();
+    if (!buildDeletion) {
         return { error: UNSUPPORTED };
     }
-    const data = await publishing.projectBuildDelete(Number(id)).promisify();
+    const data = await buildDeletion.projectBuildDelete(Number(id)).promisify();
     log(`Deleted build(${id})`);
     return { data };
 });

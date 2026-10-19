@@ -57,8 +57,12 @@ export type BackendServices = {
     entityJobs?: true;
 
     builds?: Picked<'apps', 'appGet'> & Picked<'projects', 'projectApps' | 'projectBuilds'>;
-    publishing?: Picked<'apps', 'appCreate' | 'appDelete'> & Picked<'projects', 'projectBuildDelete'>;
+    publishing?: Picked<'apps', 'appCreate' | 'appDelete'>;
     downloads?: Picked<'apps', 'appDownload'>;
+    /** Serves the deprecated Static Website download format; without it the dialog omits it. */
+    staticDownloads?: true;
+    /** Deletes download and publish builds by job id, apart from `publishing`'s app deletes. */
+    buildDeletion?: Picked<'projects', 'projectBuildDelete'>;
 
     storeCatalog?: Picked<'store', 'storeList' | 'storeGet' | 'storeAssets' | 'storeAssetFile' | 'storeLicenses'>;
     /** Searches Sketchfab's public api from the page; a third-party call, not REST. */
@@ -168,11 +172,10 @@ export const services = (rest: Rest): Required<BackendServices> => ({
         ...pick(rest.apps, 'appGet'),
         ...pick(rest.projects, 'projectApps', 'projectBuilds')
     },
-    publishing: {
-        ...pick(rest.apps, 'appCreate', 'appDelete'),
-        ...pick(rest.projects, 'projectBuildDelete')
-    },
+    publishing: pick(rest.apps, 'appCreate', 'appDelete'),
     downloads: pick(rest.apps, 'appDownload'),
+    staticDownloads: true,
+    buildDeletion: pick(rest.projects, 'projectBuildDelete'),
 
     storeCatalog: pick(rest.store, 'storeList', 'storeGet', 'storeAssets', 'storeAssetFile', 'storeLicenses'),
     storeImport: { ...pick(rest.store, 'storeClone'), ...pick(rest.assets, 'assetClone') },

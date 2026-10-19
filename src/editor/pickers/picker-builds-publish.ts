@@ -412,8 +412,7 @@ editor.once('load', () => {
             {
                 text: 'Delete',
                 class: 'delete',
-                onIsEnabled: () =>
-                    editor.call('permissions:write') && canDeleteBuild(menuApp) && !!backend().publishing,
+                onIsEnabled: () => editor.call('permissions:write') && canDeleteBuild(menuApp) && !!deletion(menuApp),
                 onSelect: () => {
                     deleteBuild(menuApp);
                 }
@@ -1238,7 +1237,7 @@ editor.once('load', () => {
         editor.call('picker:confirm', 'Are you sure you want to delete this build?');
         editor.once('picker:confirm:yes', () => {
             if (app.build_job_id) {
-                service('publishing').projectBuildDelete(app.build_job_id);
+                service('buildDeletion').projectBuildDelete(app.build_job_id);
             } else {
                 service('publishing').appDelete(Number(app.app_id));
             }
@@ -1371,7 +1370,7 @@ editor.once('load', () => {
 
         if (canDelete) {
             const del = new Button({ text: 'Delete', class: 'delete' });
-            if (backend().publishing) {
+            if (deletion(app)) {
                 detailEvents.push(handlePermissions(del));
             } else {
                 del.enabled = false;

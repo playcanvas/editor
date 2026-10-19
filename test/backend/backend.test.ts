@@ -43,6 +43,8 @@ const SERVICES: (keyof BackendServices)[] = [
     'builds',
     'publishing',
     'downloads',
+    'staticDownloads',
+    'buildDeletion',
     'storeCatalog',
     'sketchfabCatalog',
     'storeImport',
