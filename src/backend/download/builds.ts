@@ -267,18 +267,19 @@ export const createBuilds = (deps: {
                 branch: { ...deps.branch },
                 actor: { id: user.id, username: user.username, name: user.name },
                 source: { type: 'editor' },
+                // hosted re-reads the build it inserts, which stores an unsent field as null
                 settings: {
                     name,
-                    description: d.description,
-                    version: d.version,
-                    release_notes: d.release_notes,
-                    image_s3_key: d.image_s3_key,
+                    description: d.description ?? null,
+                    version: d.version ?? null,
+                    release_notes: d.release_notes ?? null,
+                    image_s3_key: d.image_s3_key ?? null,
                     scenes: ids.map((s) => ({ id: parseInt(s, 10), name: names.get(s) || 'Untitled' })),
                     scripts_concatenate: !!d.scripts_concatenate,
                     scripts_minify: !!d.scripts_minify,
                     scripts_sourcemaps: !!d.scripts_sourcemaps,
                     optimize_scene_format: !!d.optimize_scene_format,
-                    engine_version: engine,
+                    engine_version: engine ?? null,
                     format
                 },
                 artifacts: [],
@@ -380,14 +381,29 @@ export const createBuilds = (deps: {
         },
 
         /**
-         * Answers `GET /api/jobs/:id` for a download job.
+         * Answers `GET /api/jobs/:id` for a download job with hosted's `job.render(false)` fields, as
+         * re-read from the db, which stores an unsent `engineVersion` as null.
          *
          * @param id - The job id.
          * @returns The job, or null if it isn't a download's.
          */
         job: (id: number) => {
             const job = jobs.get(id);
-            return job ? { status: 200, body: structuredClone(job) } : null;
+            if (!job) {
+                return null;
+            }
+            const { created_at, modified_at, status, messages, data } = structuredClone(job);
+            return {
+                status: 200,
+                body: {
+                    id,
+                    created_at,
+                    modified_at,
+                    status,
+                    messages,
+                    data: Object.fromEntries(Object.entries(data).map(([k, v]) => [k, v ?? null]))
+                }
+            };
         }
     };
 };

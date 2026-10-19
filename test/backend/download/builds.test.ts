@@ -157,9 +157,9 @@ describe('local download builds', () => {
                     settings: {
                         name: 'Demo',
                         description: 'A demo',
-                        version: undefined,
-                        release_notes: undefined,
-                        image_s3_key: undefined,
+                        version: null,
+                        release_notes: null,
+                        image_s3_key: null,
                         scenes: [
                             { id: 2, name: 'Level' },
                             { id: 1, name: 'Main' }
@@ -197,15 +197,45 @@ describe('local download builds', () => {
         runs[0].resolve(new Uint8Array([1, 2, 3]));
         await flush();
 
+        // hosted `jobs/show.ts` answers `job.render(false)`: no scope, and the db's null for an unsent engine
         const url = '/api/projects/7/builds/2/download/Demo.zip';
-        const job = builds.job(1)?.body as Job;
-        expect(job.status).to.equal('complete');
-        expect(job.messages).to.deep.equal([]);
-        expect(job.data.download_url).to.equal(url);
+        expect(builds.job(1)).to.deep.equal({
+            status: 200,
+            body: {
+                id: 1,
+                created_at: iso(0),
+                modified_at: iso(0),
+                status: 'complete',
+                messages: [],
+                data: {
+                    owner_id: 1,
+                    project_id: 7,
+                    branch_id: 'lite',
+                    name: 'Demo',
+                    scenes: ['1'],
+                    concatenate: false,
+                    minify: false,
+                    sourcemaps: false,
+                    optimize_scene_format: false,
+                    format: 'npm',
+                    web_lens: false,
+                    npm_project: true,
+                    engineVersion: null,
+                    download_url: url
+                }
+            }
+        });
         expect(sent).to.deep.equal([['job.update', { job: { id: 1 } }]]);
 
         const [build] = list().result;
         expect(build).to.include({ status: 'complete', message: null, completed_at: iso(2), modified_at: iso(2) });
+        expect(build.settings).to.include({
+            description: null,
+            version: null,
+            release_notes: null,
+            image_s3_key: null,
+            engine_version: null
+        });
         expect(build.duration_ms).to.equal(1000);
         expect(build.artifacts).to.deep.equal([{ type: 'download', url, bytes: 3 }]);
 
