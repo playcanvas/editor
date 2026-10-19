@@ -311,7 +311,8 @@ const exportLoadingScript = (input: ExportInput, settings: Settings, esm: boolea
  * @param optimize - Whether to compress the scene format.
  */
 const exportScenes = (out: Files, scenes: Scene[], optimize: boolean) => {
-    // hosted resets once per export, so the guid keys run on across its scenes
+    // hosted resets once per export, so the guid keys run on across its scenes. that state is
+    // module-wide and jobs interleave on the job worker, so nothing from here to the end may await
     sceneCompressInit();
 
     for (const scene of scenes) {
