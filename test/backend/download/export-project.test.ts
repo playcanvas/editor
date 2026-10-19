@@ -8,7 +8,15 @@ import { exportProject } from '../../../src/backend/download/export-project';
 
 import { FIXTURES, loadFixture, members, readTree } from './load-fixture';
 
-const PASSING = ['classic-basic', 'classic-optimized', 'classic-features', 'collision', 'unicode-name', 'esm-basic'];
+const PASSING = [
+    'classic-basic',
+    'classic-optimized',
+    'classic-optimized-multi',
+    'classic-features',
+    'collision',
+    'unicode-name',
+    'esm-basic'
+];
 
 // the engine copies and index.html, which the npm step deletes
 const UNWRITTEN = new Set([

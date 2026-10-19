@@ -12,7 +12,15 @@ import type { AssetDoc, ExportInput, Files } from '../../../src/backend/download
 
 import { FIXTURES, loadFixture, members, readTree } from './load-fixture';
 
-const PASSING = ['classic-basic', 'classic-optimized', 'classic-features', 'collision', 'unicode-name', 'esm-basic'];
+const PASSING = [
+    'classic-basic',
+    'classic-optimized',
+    'classic-optimized-multi',
+    'classic-features',
+    'collision',
+    'unicode-name',
+    'esm-basic'
+];
 const FAILING = ['esm-parse-error', 'esm-missing-import'];
 const SIDECAR = '.sha256';
 
