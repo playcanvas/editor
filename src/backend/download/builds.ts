@@ -25,7 +25,7 @@ const DEFAULT_LIMIT = 16;
 
 const NOT_FOUND: RestReply = { status: 404, body: { error: 'Not Found' } };
 
-// hosted's message for an export that failed on no export error, and for one cut off here
+// hosted's message for a non-export failure, and for a build cut off by a reload
 const COULD_NOT_EXPORT = 'Could not export';
 
 const bad = (error: string): RestReply => ({ status: 400, body: { error } });
@@ -484,12 +484,16 @@ export const createBuilds = (deps: {
          * @param files - The stored file fields, by id.
          */
         restore: (saved: Partial<Saved> | undefined, files: Map<number, Record<string, unknown>>) => {
-            for (const job of saved?.jobs ?? []) {
-                jobs.set(job.id, job);
+            // storage isn't checked past its top level, so an entry it can't use is dropped
+            const list = <T>(v: T[] | undefined) => (Array.isArray(v) ? v : []);
+            for (const job of list(saved?.jobs)) {
+                if (typeof job?.id === 'number') {
+                    jobs.set(job.id, job);
+                }
             }
-            for (const build of saved?.builds ?? []) {
-                const job = jobs.get(build.job_id);
-                if (!job) {
+            for (const build of list(saved?.builds)) {
+                const job = jobs.get(build?.job_id);
+                if (!job || typeof build.id !== 'number' || typeof build.settings?.name !== 'string') {
                     continue;
                 }
                 builds.set(build.id, build);
@@ -499,8 +503,26 @@ export const createBuilds = (deps: {
                 }
                 if (build.status === 'running') {
                     settle(job, build, COULD_NOT_EXPORT);
+
+                    // the time the page was closed isn't the export's
+                    build.duration_ms = null;
                 }
             }
+        },
+
+        /**
+         * Keeps zips in memory only, as storage had no room for them. Each is reported held, as one
+         * that didn't fit when it completed.
+         *
+         * @param ids - The builds, as `files()` names them but positive.
+         */
+        spill: (ids: number[]) => {
+            for (const id of ids) {
+                if (zips.has(id)) {
+                    held.add(id);
+                }
+            }
+            deps.hold(held.size > 0);
         }
     };
 };

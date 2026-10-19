@@ -43,6 +43,7 @@ let idb: IDBDatabase | null = null;
 let mem: CowMemoryDB;
 let app: () => AppState;
 let files: () => Iterable<[number, Record<string, unknown>]>;
+let spill: (ids: number[]) => void;
 
 let state: StorageState = 'memory';
 let aside = false;
@@ -273,18 +274,22 @@ export const openSandbox = async () => {
  *
  * @param db - The documents.
  * @param getApp - Reads the app state.
- * @param getFiles - Reads every asset's file fields.
+ * @param getFiles - Reads every asset's file fields, and the download zips' under negative ids.
+ * @param keepOut - Called with the download builds whose zips storage had no room for, to keep them in
+ * memory only so the rest of a flush can be stored.
  * @param seeded - Whether the Sandbox was just seeded, so everything in it is new to storage.
  */
 export const startSaving = (
     db: CowMemoryDB,
     getApp: () => AppState,
     getFiles: () => Iterable<[number, Record<string, unknown>]>,
+    keepOut: (ids: number[]) => void,
     seeded: boolean
 ) => {
     mem = db;
     app = getApp;
     files = getFiles;
+    spill = keepOut;
 
     db.onWrite = (collection, id) => {
         dirty.set(`${collection}/${id}`, [collection, id]);
@@ -349,6 +354,8 @@ const flush = async () => {
         return;
     }
 
+    let zips: number[] = [];
+
     // snapshots go in by reference: none is ever edited in place
     const err = await new Promise<void>((resolve, reject) => {
         const tx = db.transaction(STORES, 'readwrite');
@@ -384,7 +391,15 @@ const flush = async () => {
             dirty.set(`${collection}/${id}`, [collection, id]);
         }
         console.error('local save failed', err);
-        setState(err.name === 'QuotaExceededError' ? 'full' : 'failed');
+
+        // the flush is atomic, so a zip that never fits would fail every save and lose the user's work with it
+        const quota = err.name === 'QuotaExceededError';
+        zips = quota ? changes.filter((c) => c.key[0] < 0 && c.value).map((c) => -c.key[0]) : [];
+        if (zips.length) {
+            spill(zips);
+        } else {
+            setState(quota ? 'full' : 'failed');
+        }
     } else {
         for (const { k, key, value } of changes) {
             if (value === undefined) {
@@ -397,7 +412,7 @@ const flush = async () => {
         setState('saved');
     }
 
-    const retry = again && !err;
+    const retry = zips.length > 0 || (again && !err);
     again = false;
     busy = false;
     if (retry) {

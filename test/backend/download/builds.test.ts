@@ -551,7 +551,7 @@ describe('local download builds', () => {
                 message: 'Could not export',
                 modified_at: iso(0),
                 completed_at: iso(0),
-                duration_ms: Date.parse(iso(0)) - Date.parse(before.result[0].created_at)
+                duration_ms: null
             });
             expect(builds.job(3)?.body).to.deep.include({ status: 'error', messages: ['Could not export'] });
 
@@ -569,6 +569,50 @@ describe('local download builds', () => {
             const { builds, list } = setup();
             builds.restore(undefined, new Map([[3, { part: {} }]]));
             expect(list().result).to.deep.equal([]);
+            expect(builds.state()).to.deep.equal({ builds: [], jobs: [] });
+        });
+
+        it('drops what malformed storage holds instead of throwing', async () => {
+            const first = setup();
+            await first.post(BODY);
+            await flush();
+            first.runs[0].resolve(new Uint8Array([1]));
+            await flush();
+            const { saved } = first.store();
+            const [build] = saved.builds;
+            const bad = { ...build, id: 9, settings: undefined };
+            const files = new Map<number, Record<string, unknown>>([
+                [-9, { zip: 'garbage' }],
+                [-build.id, { zip: 'garbage' }]
+            ]);
+
+            for (const junk of [
+                { builds: 1, jobs: {} },
+                { builds: [null, 3, bad], jobs: [null, 'x', ...saved.jobs] }
+            ]) {
+                const { builds, list } = setup();
+                expect(() => builds.restore(junk as never, files)).to.not.throw();
+                expect(list().result).to.deep.equal([]);
+            }
+
+            // a usable build still comes back, without its garbage zip
+            const { builds, list } = setup();
+            builds.restore({ builds: [bad as never, build], jobs: saved.jobs }, files);
+            expect(list().result.map((b) => b.id)).to.deep.equal([build.id]);
+            expect(builds.files()).to.deep.equal([]);
+        });
+
+        it('spills a zip storage had no room for, keeping it for the session only', async () => {
+            const { builds, post, runs, bytes, holds } = setup();
+            await post(BODY);
+            await flush();
+            runs[0].resolve(new Uint8Array([1]));
+            await flush();
+
+            builds.spill([2, 99]);
+            expect(holds.at(-1)).to.equal(true);
+            expect(bytes(2)).to.deep.equal([1]);
+            expect(builds.files()).to.deep.equal([]);
             expect(builds.state()).to.deep.equal({ builds: [], jobs: [] });
         });
 

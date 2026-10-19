@@ -816,7 +816,7 @@ const start = async () => {
         stopSaving();
         return;
     }
-    startSaving(db, appState, () => [...assetFiles(), ...builds.files()], !loaded);
+    startSaving(db, appState, () => [...assetFiles(), ...builds.files()], builds.spill, !loaded);
 };
 
 const ready = start();
