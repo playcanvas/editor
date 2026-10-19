@@ -511,7 +511,7 @@ editor.once('load', () => {
         exportProjectButton.text = getExportButtonText();
 
         // forking and exporting need an account
-        forkProjectButton.hidden = !!currentProject.locked || !config.self;
+        forkProjectButton.hidden = !!currentProject.locked || !config.self || !backend().projectForking;
         exportProjectButtonContainer.hidden = !config.self;
         copyLinkButton.hidden = !!currentProject.locked;
 

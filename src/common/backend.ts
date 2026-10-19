@@ -39,6 +39,8 @@ export type BackendServices = {
     projectCreation?: Picked<'projects', 'projectCreate'>;
     /** Holds more than one project, so creating one leaves the open project as it was. */
     multipleProjects?: true;
+    /** Copies a project into a new one, `projectCreate` with `fork_from`; the copy finishes as a job. */
+    projectForking?: true;
     projectManagement?: Picked<'projects', 'projectDelete' | 'projectUnlock'> & Rest['watch'] & Rest['star'];
     projectTransfer?: Picked<'projects', 'projectTransfer' | 'projectAcceptTransfer' | 'projectDeclineTransfer'>;
     teamList?: Picked<'projects', 'projectCollabList'> &
@@ -148,6 +150,7 @@ export const services = (rest: Rest): Required<BackendServices> => ({
     },
     projectCreation: pick(rest.projects, 'projectCreate'),
     multipleProjects: true,
+    projectForking: true,
     projectManagement: {
         ...pick(rest.projects, 'projectDelete', 'projectUnlock'),
         ...rest.watch,

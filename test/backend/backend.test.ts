@@ -31,6 +31,7 @@ const SERVICES: (keyof BackendServices)[] = [
     'projectList',
     'projectCreation',
     'multipleProjects',
+    'projectForking',
     'projectManagement',
     'projectTransfer',
     'teamList',

@@ -27,13 +27,13 @@ describe('download and build delete services', () => {
     });
 });
 
-describe('project management services', () => {
+describe('fork service', () => {
     const all = services(new Rest());
+    const local = Object.keys(all).filter((name) => !UNSUPPORTED.includes(name));
 
-    it('hosted supplies unlocking and following apart from deleting', () => {
-        expect(Object.keys(all.projectManagement)).to.deep.equal(['projectDelete']);
-        expect(Object.keys(all.projectUnlock)).to.deep.equal(['projectUnlock']);
-        expect(all.projectFollowing.watchCreate).to.be.a('function');
-        expect(all.projectFollowing.starCreate).to.be.a('function');
+    it('hosted forks projects, while local creates them without forking', () => {
+        expect(all.projectForking).to.equal(true);
+        expect(local).to.include.members(['projectCreation', 'jobs']);
+        expect(local).to.not.include.members(['projectForking']);
     });
 });

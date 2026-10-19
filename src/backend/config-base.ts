@@ -63,6 +63,7 @@ export const PROJECT_SETTINGS = {
 // the workflows the local backend cannot serve; their pickers still open where the reads are served
 export const UNSUPPORTED_SERVICES: (keyof BackendServices)[] = [
     'multipleProjects',
+    'projectForking',
     'projectManagement',
     'projectTransfer',
     'teamManagement',
