@@ -128,9 +128,12 @@ editor.once('load', () => {
             confirmationMessage.text = replaceText();
         }
         exportButton.hidden = !replace || !backend().projectExport;
-        openProjectButton.text = replace ? 'Delete current and open new project' : 'Open project';
+        // replacing is destructive, so it confirms as the other deletes do
+        openProjectButton.text = replace ? 'Replace project' : 'Open project';
+        openProjectButton.class[replace ? 'add' : 'remove']('danger');
+        openProjectButton.class[replace ? 'remove' : 'add']('primary');
         openProjectButton.hidden = !projectId;
-        continueButton.text = replace ? 'Keep current project' : projectId ? 'Not now' : 'Close';
+        continueButton.text = replace ? 'Cancel' : projectId ? 'Not now' : 'Close';
         overlay.hidden = false;
     });
 });
