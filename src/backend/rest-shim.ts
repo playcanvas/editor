@@ -26,7 +26,11 @@ const path = (url: string) => {
 // only editor-api's own REST calls are intercepted; asset files, the engine and the cdn are not
 const isApi = (url: string, method: string) => {
     const local = path(url);
-    if (local.startsWith('/api/') || /^\/editor\/scene\/\d+\/tips\/[^/?]+(?:\?|$)/.test(local)) {
+    if (
+        local.startsWith('/api/') ||
+        /^\/editor\/scene\/\d+\/tips\/[^/?]+(?:\?|$)/.test(local) ||
+        /^\/editor\/project\/\d+\/branch(?:\?|$)/.test(local)
+    ) {
         return true;
     }
 
