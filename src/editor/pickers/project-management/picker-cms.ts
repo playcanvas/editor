@@ -1013,10 +1013,11 @@ editor.once('load', () => {
     pressable(meId.dom, 'Account menu', openAccountMenu);
     meId.dom.setAttribute('aria-haspopup', 'menu');
 
-    // one tooltip, moved to each rebuilt upgrade button
+    // one tooltip, moved to each rebuilt upgrade button. beside the popover and above it, which would
+    // otherwise cover its arrow and the gap the pointer crosses to reach its links
     const upgradeTooltip = accounts
         ? null
-        : TooltipHandle.make({ root: overlay.dom, ...UNSUPPORTED_TIP, align: 'left' });
+        : TooltipHandle.make({ root, ...UNSUPPORTED_TIP, align: 'left', class: 'cms-popover-tooltip' });
 
     // storage breakdown, anchored next to the storage card
     const storagePopover = box('cms-storage-popover');
