@@ -183,6 +183,7 @@ const FACT_DEFAULTS = {
     useGlb: false,
     useContainers: false,
     meshCompression: 'none',
+    dracoDecodeSpeed: 0.5,
     dracoMeshSize: 0.5,
     animSampleRate: 10,
     animCurveTolerance: 0,
@@ -969,8 +970,8 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
         throw new Error('importing models without glb containers is not available in local mode');
     }
 
-    // bits per channel from the mesh size, as `scene-meta` derives them
-    const lerp = (a: number, b: number) => Math.floor(a + (b - a) * pipeline.dracoMeshSize);
+    // decode speed from its setting and bits per channel from the mesh size, as `scene-meta` derives them
+    const lerp = (a: number, b: number, t = pipeline.dracoMeshSize) => Math.floor(a + (b - a) * t);
     const { filename } = src.part;
     const { files, error } = await job('fact', filename, src.part.bytes, [
         ...['-m', 'model.glb', '-a', 'animation.glb', '-r', 'materials.json', '-n', 'manifest.json'],
@@ -980,7 +981,8 @@ const sceneImport = async (id: number, opts: Record<string, unknown>) => {
         ...['-u', `${!!pipeline.unwrapUv}`, '-q', `${pipeline.unwrapUvTexelsPerMeter}`],
         ...['-N', `${!!pipeline.importMorphNormals}`, '-U', `${!!pipeline.useUniqueIndices}`],
         ...['-C', pipeline.meshCompression === 'draco' ? 'draco' : 'none', '--draco-encode-speed', '0'],
-        ...['--draco-decode-speed', `${lerp(0, 10)}`, '--draco-position-bits', `${lerp(2, 20)}`],
+        ...['--draco-decode-speed', `${lerp(0, 10, pipeline.dracoDecodeSpeed)}`],
+        ...['--draco-position-bits', `${lerp(2, 20)}`],
         ...['--draco-normal-bits', `${lerp(2, 16)}`, '--draco-color-bits', `${Math.min(8, lerp(1, 16))}`],
         ...['--draco-texcoord-bits', `${lerp(1, 20)}`, '--draco-generic-bits', `${lerp(1, 16)}`]
     ]);
