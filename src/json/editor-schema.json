@@ -5940,7 +5940,7 @@
                   "x-scope": "projectUser"
                 },
                 "dracoDecodeSpeed": {
-                  "default": 0,
+                  "default": 0.5,
                   "type": "number",
                   "x-scope": "projectUser"
                 },
@@ -16908,7 +16908,7 @@
                   "x-scope": "projectUser"
                 },
                 "dracoDecodeSpeed": {
-                  "default": 0,
+                  "default": 0.5,
                   "type": "number",
                   "x-scope": "projectUser"
                 },
