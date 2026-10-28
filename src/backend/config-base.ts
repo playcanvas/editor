@@ -69,6 +69,8 @@ export const PROJECT_SETTINGS = {
 export const UNSUPPORTED_SERVICES: (keyof BackendServices)[] = [
     'multipleProjects',
     'projectManagement',
+    'projectUnlock',
+    'projectFollowing',
     'projectTransfer',
     'teamManagement',
     'accountManagement',
