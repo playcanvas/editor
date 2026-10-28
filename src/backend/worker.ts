@@ -249,6 +249,21 @@ const ROUTES: [RegExp, Handler][] = [
             })
     ],
     [/^\/api\/branches\/[^/]+\/checkpoints(\?|$)/, () => NONE],
+    // the blank template is the one starter kit, as New project lists it on hosted
+    [
+        /^\/api\/apps\?(.*&)?starter_kits=true(&|$)/,
+        () =>
+            ok({
+                result: [
+                    {
+                        project_id: BLANK_KIT_ID,
+                        name: 'Blank Project',
+                        description: 'A scene with a skybox, a cube and a plane to start from.',
+                        tags: ['games']
+                    }
+                ]
+            })
+    ],
     [/^\/api\/(apps|invitations)(\?|$)/, () => NONE],
     // the store holds only the vendored wasm modules the editor imports by name
     [/^\/api\/store(\?|$)/, (req) => storeList(req.url)],

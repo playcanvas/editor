@@ -1,5 +1,4 @@
 import {
-    BLANK_KIT_ID,
     ENGINE_VERSIONS,
     SCHEMA,
     UNSUPPORTED_SERVICES,
@@ -41,9 +40,7 @@ window.config = {
     metrics: { env: 'local', send: false },
     oneTrustDomainKey: '',
     unsupported: UNSUPPORTED_SERVICES,
-    wasmModules: WASM_MODULES,
-    // New Project offers Empty Project and the blank template, as on hosted; there are no other kits
-    starterKits: { blank: BLANK_KIT_ID, modelViewer: 0, vr: 0 }
+    wasmModules: WASM_MODULES
 } satisfies EditorBlankConfig;
 
 // the hosted shell injects the metrics client; nothing is reported locally
