@@ -39,7 +39,10 @@ export type BackendServices = {
     projectCreation?: Picked<'projects', 'projectCreate'>;
     /** Holds more than one project, so creating one leaves the open project as it was. */
     multipleProjects?: true;
-    projectManagement?: Picked<'projects', 'projectDelete' | 'projectUnlock'> & Rest['watch'] & Rest['star'];
+    projectManagement?: Picked<'projects', 'projectDelete'>;
+    projectUnlock?: Picked<'projects', 'projectUnlock'>;
+    /** Starring and watching projects. */
+    projectFollowing?: Rest['watch'] & Rest['star'];
     projectTransfer?: Picked<'projects', 'projectTransfer' | 'projectAcceptTransfer' | 'projectDeclineTransfer'>;
     teamList?: Picked<'projects', 'projectCollabList'> &
         Picked<'users', 'userCollabList'> &
@@ -90,6 +93,7 @@ export type BackendServices = {
     pages?: {
         project: (projectId: number) => string;
         user: (username: string) => string;
+        projects: () => string;
         account: () => string;
         explore: () => string;
     };
@@ -148,11 +152,9 @@ export const services = (rest: Rest): Required<BackendServices> => ({
     },
     projectCreation: pick(rest.projects, 'projectCreate'),
     multipleProjects: true,
-    projectManagement: {
-        ...pick(rest.projects, 'projectDelete', 'projectUnlock'),
-        ...rest.watch,
-        ...rest.star
-    },
+    projectManagement: pick(rest.projects, 'projectDelete'),
+    projectUnlock: pick(rest.projects, 'projectUnlock'),
+    projectFollowing: { ...rest.watch, ...rest.star },
     projectTransfer: pick(rest.projects, 'projectTransfer', 'projectAcceptTransfer', 'projectDeclineTransfer'),
     teamList: {
         ...pick(rest.projects, 'projectCollabList'),
@@ -205,6 +207,7 @@ export const services = (rest: Rest): Required<BackendServices> => ({
     pages: {
         project: (projectId) => `/project/${projectId}`,
         user: (username) => `/user/${username}`,
+        projects: () => '/editor',
         account: () => '/account',
         explore: () => '/explore/featured'
     }

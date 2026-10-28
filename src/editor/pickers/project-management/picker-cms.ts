@@ -925,7 +925,7 @@ editor.once('load', () => {
         menuEntry(rowMenu, 'cms-row-launch').enabled = !!project.primary_app_url;
         menuEntry(rowMenu, 'cms-row-watch').text = project.watch_id ? 'Stop watching' : 'Watch';
         menuEntry(rowMenu, 'cms-row-watch').hidden = !signedIn || !canStar(project);
-        menuEntry(rowMenu, 'cms-row-watch').enabled = !!backend().projectManagement;
+        menuEntry(rowMenu, 'cms-row-watch').enabled = !!backend().projectFollowing;
         menuEntry(rowMenu, 'cms-row-fork').hidden = !signedIn || blocked(project);
 
         // forks finish as jobs

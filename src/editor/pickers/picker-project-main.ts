@@ -87,7 +87,7 @@ editor.once('load', () => {
     const unlockable = !!backend().projectUnlock;
     const unlockButton = button({ kind: 'primary', icon: 'E340', text: 'Unlock' });
     lockedContainer.append(unlockButton);
-    if (!managed) {
+    if (!unlockable) {
         TooltipHandle.attach({ target: unlockButton.dom, ...UNSUPPORTED_TIP, align: 'bottom' });
     }
     lockedContainer.style.display = 'none'; // hide by default
@@ -346,16 +346,7 @@ editor.once('load', () => {
         TooltipHandle.attach({ target: exportProjectButton.dom, ...UNSUPPORTED_TIP, align: 'bottom' });
     }
 
-    const loader = new Element({
-        class: ['loader', 'xsmall', 'white']
-    });
-    loader.style.display = 'none';
-    exportProjectButtonContainer.append(loader);
-
-    exportProjectButton.on('click', () => {
-        toggleLoader(true);
-        exportProject();
-    });
+    exportProjectButton.on('click', () => exportProject());
 
     // CONTROLLERS
 
