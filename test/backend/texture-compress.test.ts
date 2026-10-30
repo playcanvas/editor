@@ -116,7 +116,10 @@ describe('basisu', () => {
         let doc: ShareDB.Doc;
         const ops: { p: unknown[]; oi?: unknown; od?: unknown }[] = [];
         const data = () =>
-            doc.data as { task: unknown; file: { filename: string; variants: Record<string, Record<string, unknown>> } };
+            doc.data as {
+                task: unknown;
+                file: { filename: string; variants: Record<string, Record<string, unknown>> };
+            };
 
         before(async () => {
             a = await import('../../src/backend/assets');
@@ -154,7 +157,14 @@ describe('basisu', () => {
             expect(args.slice(4)).to.deep.equal(['-q', '128', '-mipmap', '-no_multithreading']);
 
             const v = data().file.variants.basis;
-            expect(v).to.include({ filename: 'tex.basis', size: 6, opt: 0, quality: 128, compressionMode: 'etc', noFlip: true });
+            expect(v).to.include({
+                filename: 'tex.basis',
+                size: 6,
+                opt: 0,
+                quality: 128,
+                compressionMode: 'etc',
+                noFlip: true
+            });
             expect(v.sizeGzip).to.be.greaterThan(0);
             expect(v.hash).to.be.a('string');
             expect(ops.filter((o) => o.p[0] === 'task').map((o) => o.oi)).to.deep.equal(['running', null]);
@@ -207,7 +217,10 @@ describe('basisu', () => {
             const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 7, 7, 7, 7]).buffer;
             let replaced: Promise<unknown>;
             g.basisuHook = () => {
-                replaced = a.assetUpdate(ID, { file: { filename: 'x.png', type: 'image/png', bytes }, noConvert: 'true' });
+                replaced = a.assetUpdate(ID, {
+                    file: { filename: 'x.png', type: 'image/png', bytes },
+                    noConvert: 'true'
+                });
             };
             await compress();
             await replaced;

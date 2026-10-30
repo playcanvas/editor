@@ -32,7 +32,7 @@ export const decodeTga = (bytes: Uint8Array) => {
         image.data[to] = bytes[from + 2];
         image.data[to + 1] = bytes[from + 1];
         image.data[to + 2] = bytes[from];
-        image.data[to + 3] = size === 4 && (bytes[17] & 0x0f) ? bytes[from + 3] : 255;
+        image.data[to + 3] = size === 4 && bytes[17] & 0x0f ? bytes[from + 3] : 255;
         alpha ||= image.data[to + 3] < 255;
         pixel++;
     };

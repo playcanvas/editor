@@ -65,12 +65,17 @@ describe('template util', () => {
 
         it('adds and deletes whole entities under the start path', () => {
             const e = ent('e', 'p');
-            expect(toOps([{ id: 'e', src: e, kind: 'add' }], ['data'])).to.deep.equal([{ p: ['data', 'entities', 'e'], oi: e }]);
+            expect(toOps([{ id: 'e', src: e, kind: 'add' }], ['data'])).to.deep.equal([
+                { p: ['data', 'entities', 'e'], oi: e }
+            ]);
             expect(toOps([{ id: 'e', dst: e, kind: 'delete' }], [])).to.deep.equal([{ p: ['entities', 'e'], od: e }]);
         });
 
         it('turns a list change into deletes, then inserts and moves', () => {
-            const ops = toOps([{ id: 'p', path: 'children', serialize: true, src: ['c', 'a', 'd'], dst: ['a', 'b', 'c'] }], []);
+            const ops = toOps(
+                [{ id: 'p', path: 'children', serialize: true, src: ['c', 'a', 'd'], dst: ['a', 'b', 'c'] }],
+                []
+            );
             expect(ops).to.deep.equal([
                 { p: ['entities', 'p', 'children', 1], ld: 'b' },
                 { p: ['entities', 'p', 'children', 1], lm: 0 },
@@ -79,7 +84,10 @@ describe('template util', () => {
         });
 
         it('replaces a list of objects element by element', () => {
-            const ops = toOps([{ id: 'p', path: 'x', serialize: true, src: [{ a: 1 }], dst: [{ a: 0 }, { a: 2 }] }], []);
+            const ops = toOps(
+                [{ id: 'p', path: 'x', serialize: true, src: [{ a: 1 }], dst: [{ a: 0 }, { a: 2 }] }],
+                []
+            );
             expect(ops).to.deep.equal([
                 { p: ['entities', 'p', 'x', 1], ld: { a: 2 } },
                 { p: ['entities', 'p', 'x', 0], ld: { a: 0 } },
@@ -135,7 +143,12 @@ describe('template util', () => {
 
     describe('hierarchy', () => {
         it('lists an entity and everything under it once, skipping missing children', () => {
-            const byId = entities(ent('r', null, ['a', 'b', 'gone']), ent('a', 'r', ['c']), ent('b', 'r', ['c']), ent('c', 'a'));
+            const byId = entities(
+                ent('r', null, ['a', 'b', 'gone']),
+                ent('a', 'r', ['c']),
+                ent('b', 'r', ['c']),
+                ent('c', 'a')
+            );
             expect(descendants(byId.r, byId).list.map((e) => e.resource_id)).to.deep.equal(['r', 'a', 'c', 'b']);
             expect(descendants(undefined, byId).list).to.deep.equal([]);
         });
@@ -177,7 +190,9 @@ describe('template util', () => {
     });
 
     it('names the element of a json array attribute a property path is in', () => {
-        expect(shortPath('components.script.scripts.s.attributes.list.2.ent')).to.equal('components.script.scripts.s.attributes.list.2');
+        expect(shortPath('components.script.scripts.s.attributes.list.2.ent')).to.equal(
+            'components.script.scripts.s.attributes.list.2'
+        );
         expect(shortPath('components.script.scripts.s.attributes.point.ent')).to.equal(false);
     });
 });

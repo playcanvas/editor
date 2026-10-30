@@ -7,10 +7,12 @@ dist
 test-results
 
 # Generated/vendored sources
+src/json/editor-schema.json
 src/realtime/share.uncompressed.js
 src/wasm
 static
 test/backend/download/fixtures
+test/backend/templates/fixtures
 
 # Owned by stylelint
 sass

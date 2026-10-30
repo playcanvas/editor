@@ -16,7 +16,11 @@ const holder = () => {
 };
 
 const build = () => {
-    const scene = entities(ent('s', null, ['i1-tr', 'i2-tr']), ...Object.values(instanceOf('i1', 10, TEMPLATE, 's')), ...Object.values(instanceOf('i2', 10, TEMPLATE, 's')));
+    const scene = entities(
+        ent('s', null, ['i1-tr', 'i2-tr']),
+        ...Object.values(instanceOf('i1', 10, TEMPLATE, 's')),
+        ...Object.values(instanceOf('i2', 10, TEMPLATE, 's'))
+    );
     return new EntityStore(
         [{ id: '1', entities: scene }],
         10,

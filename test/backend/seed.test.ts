@@ -5,7 +5,13 @@ import { describe, it } from 'mocha';
 
 type Entity = { components: Record<string, Record<string, any>> };
 type Scene = { id: string; project_id: number; entities: Record<string, Entity>; settings: Record<string, any> };
-type Asset = { id: number; path: number[]; revision?: number; file?: { filename: string } | null; data: Record<string, any> | null };
+type Asset = {
+    id: number;
+    path: number[];
+    revision?: number;
+    file?: { filename: string } | null;
+    data: Record<string, any> | null;
+};
 
 const json = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
 
@@ -33,7 +39,10 @@ describe('seeded project', () => {
 
     it('seeds every asset the scenes and assets point at', () => {
         const refs = [
-            ...Object.values(scenes).flatMap((s) => [s.settings.render.skybox, ...Object.values(s.entities).flatMap(entityRefs)]),
+            ...Object.values(scenes).flatMap((s) => [
+                s.settings.render.skybox,
+                ...Object.values(s.entities).flatMap(entityRefs)
+            ]),
             ...Object.values(assets).flatMap(assetRefs)
         ].filter((id) => id !== null && id !== undefined);
         expect(refs.filter((id) => !assets[String(id)])).to.deep.equal([]);
@@ -41,9 +50,9 @@ describe('seeded project', () => {
 
     it('ships the file of every seeded asset that has one', () => {
         const missing = Object.values(assets)
-        .filter((a) => a.file?.filename)
-        .map((a) => `static/project/files/assets/${a.id}/${a.revision ?? 1}/${a.file.filename}`)
-        .filter((path) => !existsSync(path));
+            .filter((a) => a.file?.filename)
+            .map((a) => `static/project/files/assets/${a.id}/${a.revision ?? 1}/${a.file.filename}`)
+            .filter((path) => !existsSync(path));
         expect(missing).to.deep.equal([]);
     });
 });

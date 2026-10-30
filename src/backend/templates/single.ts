@@ -24,7 +24,12 @@ import {
  * @param sides - Each side's entities.
  * @param store - The entity store.
  */
-export const filterEntities = (found: Found, single: SingleApply | undefined, sides: Record<Side, RootData>, store: EntityStore) => {
+export const filterEntities = (
+    found: Found,
+    single: SingleApply | undefined,
+    sides: Record<Side, RootData>,
+    store: EntityStore
+) => {
     if (!single) {
         return;
     }

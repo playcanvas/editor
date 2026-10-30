@@ -10,7 +10,10 @@ import { countIds, ctx, ent, entities, randomIds } from './helpers';
 const current = () =>
     entities(
         ent('tr', null, ['ta', 'tb'], { name: 'Root' }),
-        ent('ta', 'tr', [], { name: 'A', components: { light: { enabled: true }, script: { order: [], scripts: {} } } }),
+        ent('ta', 'tr', [], {
+            name: 'A',
+            components: { light: { enabled: true }, script: { order: [], scripts: {} } }
+        }),
         ent('tb', 'tr', [], { name: 'B' })
     );
 
@@ -19,7 +22,11 @@ afterEach(randomIds);
 describe('template update', () => {
     it('keeps the current ids of entities matched by name under matched parents', () => {
         countIds();
-        const updated = entities(ent('ur', null, ['ua', 'un'], { name: 'Root' }), ent('ua', 'ur', [], { name: 'A' }), ent('un', 'ur', [], { name: 'New' }));
+        const updated = entities(
+            ent('ur', null, ['ua', 'un'], { name: 'Root' }),
+            ent('ua', 'ur', [], { name: 'A' }),
+            ent('un', 'ur', [], { name: 'New' })
+        );
         const res = standIn(current(), updated, 10, ctx());
 
         // the new entity gets a fresh id and B, dropped without scripts, is gone; the stand-in
@@ -31,7 +38,10 @@ describe('template update', () => {
     });
 
     it('keeps components the update drops', () => {
-        const updated = entities(ent('ur', null, ['ua'], { name: 'Root' }), ent('ua', 'ur', [], { name: 'A', components: { render: { enabled: true } } }));
+        const updated = entities(
+            ent('ur', null, ['ua'], { name: 'Root' }),
+            ent('ua', 'ur', [], { name: 'A', components: { render: { enabled: true } } })
+        );
         const res = standIn(current(), updated, 10, ctx());
         const a = Object.values(res.scene.entities).find((e) => e.name === 'A');
         expect(Object.keys(a.components)).to.deep.equal(['render', 'light', 'script']);
@@ -51,6 +61,9 @@ describe('template update', () => {
     });
 
     it('refuses an update without a root', () => {
-        expect(() => standIn(current(), entities(ent('x', 'y')), 10, ctx())).to.throw(TemplateError, 'No root entity found');
+        expect(() => standIn(current(), entities(ent('x', 'y')), 10, ctx())).to.throw(
+            TemplateError,
+            'No root entity found'
+        );
     });
 });

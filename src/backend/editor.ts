@@ -14,7 +14,7 @@ type Storage = { state: StorageState; aside: boolean; changed: boolean };
 // what the toolbar alert says about where the Sandbox is kept, when it isn't simply saved
 const WARNINGS: Record<Exclude<StorageState, 'saved'>, string> = {
     memory: "This browser can't save the sandbox, so it resets when you close the last tab.",
-    full: 'This browser is out of space for the sandbox, so new changes aren\'t saved. Delete assets to free space.',
+    full: "This browser is out of space for the sandbox, so new changes aren't saved. Delete assets to free space.",
     failed: "The sandbox couldn't be saved in this browser, so recent changes may be lost when you close the last tab."
 };
 const ASIDE =

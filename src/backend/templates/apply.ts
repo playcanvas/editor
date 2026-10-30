@@ -148,7 +148,13 @@ export const respectOverrides = (c: Conflict, overrides: Overrides, children: bo
 };
 
 // another instance's changes from the source instance, its own overrides kept
-export const instanceChanges = (store: EntityStore, srcRoot: string, dstRoot: string, single: SingleApply | undefined, overrides: Overrides) => {
+export const instanceChanges = (
+    store: EntityStore,
+    srcRoot: string,
+    dstRoot: string,
+    single: SingleApply | undefined,
+    overrides: Overrides
+) => {
     const sides = { src: store.roots[srcRoot], dst: store.roots[dstRoot] };
 
     const found = findConflicts(sides, store, true);
@@ -186,7 +192,9 @@ export const instanceChanges = (store: EntityStore, srcRoot: string, dstRoot: st
         const h = overrides.paths[store.templateOf[c.id]] || NO_PATHS;
         const s = shortPath(c.path);
         const overridden = h.all[c.path] || h.short[c.path] || (s && h.all[s]);
-        return !overridden || ((isChildren(c) || isScriptOrder(c)) && !isReorder(c.src as unknown[], c.dst as unknown[]));
+        return (
+            !overridden || ((isChildren(c) || isScriptOrder(c)) && !isReorder(c.src as unknown[], c.dst as unknown[]))
+        );
     });
 
     // no conflicts if a smaller instance is applied after a bigger one it's nested in
@@ -303,7 +311,14 @@ export const syncOtherRoots = (store: EntityStore) => {
  * @param single - The override, if applying one.
  * @returns The changes per scene, and the template's.
  */
-export const propagate = (templateId: number, srcRoot: string, scenes: SceneDoc[], assets: TemplateDoc[], ctx: Ctx, single?: SingleApply) => {
+export const propagate = (
+    templateId: number,
+    srcRoot: string,
+    scenes: SceneDoc[],
+    assets: TemplateDoc[],
+    ctx: Ctx,
+    single?: SingleApply
+) => {
     const store = new EntityStore(scenes, templateId, assets, ctx).populate();
     const byScene: Record<string, Conflict[]> = {};
 

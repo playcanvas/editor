@@ -136,7 +136,15 @@ describe('local backend memory db', () => {
 
         // submitted server side, since a client would reject it before sending: the second
         // component adds a number to a string
-        const op = { v: 1, src: 'test', seq: 1, op: [{ p: ['count'], na: 1 }, { p: ['name'], na: 1 }] };
+        const op = {
+            v: 1,
+            src: 'test',
+            seq: 1,
+            op: [
+                { p: ['count'], na: 1 },
+                { p: ['name'], na: 1 }
+            ]
+        };
         // `submit` is public but missing from sharedb's types
         const { submit } = backend as unknown as { submit: (...args: unknown[]) => void };
         const err = await new Promise((resolve) => submit.call(backend, conn.agent, 'scenes', '1', op, {}, resolve));
@@ -202,13 +210,21 @@ describe('local backend memory db', () => {
     });
 
     it('applies a 4,000-component op to a 20,000-entity document in under a second', () => {
-        const entities = Object.fromEntries(Array.from({ length: 20000 }, (_, i) => [`e${i}`, { name: `e${i}`, children: [] }]));
+        const entities = Object.fromEntries(
+            Array.from({ length: 20000 }, (_, i) => [`e${i}`, { name: `e${i}`, children: [] }])
+        );
         const doc = { name: 'scene', entities };
-        const op = Array.from({ length: 4000 }, (_, i) => ({ p: ['entities', `n${i}`], oi: { name: `n${i}`, children: [] } }));
+        const op = Array.from({ length: 4000 }, (_, i) => ({
+            p: ['entities', `n${i}`],
+            oi: { name: `n${i}`, children: [] }
+        }));
 
         // what one template instance submits: every new entity under the same `entities`
         const t0 = performance.now();
-        const out = (ShareDB.types.defaultType as unknown as { apply: (d: unknown, o: unknown) => typeof doc }).apply(doc, op);
+        const out = (ShareDB.types.defaultType as unknown as { apply: (d: unknown, o: unknown) => typeof doc }).apply(
+            doc,
+            op
+        );
         const ms = performance.now() - t0;
 
         expect(Object.keys(out.entities).length).to.equal(24000);

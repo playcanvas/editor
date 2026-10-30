@@ -42,7 +42,8 @@ export const newId = () => gen();
 
 export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
-export const isMap = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const isMap = (v: unknown): v is Record<string, unknown> =>
+    typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Deep equality: `==` on primitives, own enumerable keys on objects, as hosted compares. */
 export const isEqual = (a: unknown, b: unknown) => {
@@ -71,7 +72,9 @@ export const isEqual = (a: unknown, b: unknown) => {
     const bm = b as Record<string, unknown>;
     return (
         ka.length === Object.keys(bm).length &&
-        ka.every((k) => Object.prototype.hasOwnProperty.call(bm, k) && isEqual((a as Record<string, unknown>)[k], bm[k]))
+        ka.every(
+            (k) => Object.prototype.hasOwnProperty.call(bm, k) && isEqual((a as Record<string, unknown>)[k], bm[k])
+        )
     );
 };
 
@@ -147,7 +150,11 @@ export const withId = (ent: Entity, id: string) => {
  * @param res - The result so far.
  * @returns The entities, as a list and by id.
  */
-export const descendants = (ent: Entity | undefined, byId: Entities, res = { map: {} as Entities, list: [] as Entity[] }) => {
+export const descendants = (
+    ent: Entity | undefined,
+    byId: Entities,
+    res = { map: {} as Entities, list: [] as Entity[] }
+) => {
     const id = ent && ent.resource_id;
     if (id && !res.map[id]) {
         res.map[id] = ent;
@@ -207,7 +214,8 @@ export const remapKeys = (h: IdMap, map: IdMap) => {
 
 export const sameList = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((v, i) => v === b[i]);
 
-export const isReorder = (a: unknown[], b: unknown[]) => a.length === b.length && sameList(a.slice().sort(), b.slice().sort());
+export const isReorder = (a: unknown[], b: unknown[]) =>
+    a.length === b.length && sameList(a.slice().sort(), b.slice().sort());
 
 // drops the indexes that are the list's tail
 const dropTail = (list: unknown[], inds: number[]) => {
@@ -262,7 +270,8 @@ export const byConflictId = (list: Conflict[]) => {
     return h;
 };
 
-export const findConflict = (list: Conflict[], id: string, path: string) => list.find((c) => c.id === id && c.path === path);
+export const findConflict = (list: Conflict[], id: string, path: string) =>
+    list.find((c) => c.id === id && c.path === path);
 
 export const isChildren = (c: Conflict) => c.path === 'children';
 
@@ -290,9 +299,19 @@ export const childrenConflict = (src: unknown[], dst: unknown[], id: string): Co
     id
 });
 
-export const parentConflict = (src: string, dst: string | null, id: string): Conflict => ({ path: 'parent', src, dst, id });
+export const parentConflict = (src: string, dst: string | null, id: string): Conflict => ({
+    path: 'parent',
+    src,
+    dst,
+    id
+});
 
-export const mapConflict = (id: string, src: IdMap, dst: IdMap): Conflict => ({ path: 'template_ent_ids', src, dst, id });
+export const mapConflict = (id: string, src: IdMap, dst: IdMap): Conflict => ({
+    path: 'template_ent_ids',
+    src,
+    dst,
+    id
+});
 
 export const markDeleted = (ent: Entity, templateId: string, found: Found) => {
     found.deletedTemplate[ent.resource_id] = templateId;
@@ -387,9 +406,11 @@ const groupArrays = (list: Conflict[]) => {
         c.path = arrayPath(c);
         c.dst = c.full.dst;
         const src = clone(c.dst) as unknown[];
-        group.filter((g) => !g.missingSrc).forEach((g) => {
-            src[g.index] = g.src;
-        });
+        group
+            .filter((g) => !g.missingSrc)
+            .forEach((g) => {
+                src[g.index] = g.src;
+            });
         c.src = dropTail(
             src,
             group.filter((g) => g.missingSrc).map((g) => g.index)

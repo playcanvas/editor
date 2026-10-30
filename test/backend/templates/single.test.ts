@@ -9,7 +9,13 @@ import { ent } from './helpers';
 
 const rootData = (list = [ent('r', null)]): RootData => ({ entities: list, byTemplate: {}, idByTemplate: {} });
 
-const found = (extra: Partial<Found>): Found => ({ conflicts: [], added: [], deleted: [], deletedTemplate: {}, ...extra });
+const found = (extra: Partial<Found>): Found => ({
+    conflicts: [],
+    added: [],
+    deleted: [],
+    deletedTemplate: {},
+    ...extra
+});
 
 const store = { templateOf: { moved: 't-moved' } } as unknown as EntityStore;
 
@@ -25,20 +31,38 @@ describe('template apply-override', () => {
         });
 
         it('keeps an added entity and what is under it, and no deletions', () => {
-            const f = found({ added: [ent('a', 'r', ['b']), ent('b', 'a'), ent('other', 'r')], deleted: [ent('d', null)] });
-            filterEntities(f, { override_type: 'override_add_entity', src_resource_id: 'a' }, { src: rootData(), dst: rootData() }, store);
+            const f = found({
+                added: [ent('a', 'r', ['b']), ent('b', 'a'), ent('other', 'r')],
+                deleted: [ent('d', null)]
+            });
+            filterEntities(
+                f,
+                { override_type: 'override_add_entity', src_resource_id: 'a' },
+                { src: rootData(), dst: rootData() },
+                store
+            );
             expect(ids(f.added)).to.deep.equal(['a', 'b']);
             expect(f.deleted).to.deep.equal([]);
         });
 
         it('deletes an entity with everything under it in dst, reparented or not', () => {
-            const dst = rootData([ent('d', 'r', ['kid', 'moved']), ent('kid', 'd'), ent('moved', 'd'), ent('other', 'r')]);
+            const dst = rootData([
+                ent('d', 'r', ['kid', 'moved']),
+                ent('kid', 'd'),
+                ent('moved', 'd'),
+                ent('other', 'r')
+            ]);
             const f = found({
                 added: [ent('a', null)],
                 deleted: [dst.entities[0], dst.entities[1], dst.entities[3]],
                 deletedTemplate: { d: 't-d', kid: 't-kid', other: 't-other' }
             });
-            filterEntities(f, { override_type: 'override_delete_entity', src_resource_id: 't-d' }, { src: rootData(), dst }, store);
+            filterEntities(
+                f,
+                { override_type: 'override_delete_entity', src_resource_id: 't-d' },
+                { src: rootData(), dst },
+                store
+            );
             expect(f.added).to.deep.equal([]);
             expect(ids(f.deleted)).to.deep.equal(['d', 'kid', 'moved']);
             expect(f.deletedTemplate.moved).to.equal('t-moved');
@@ -61,7 +85,9 @@ describe('template apply-override', () => {
                 { id: 'd', path: 'position', src: [1], dst: [0] },
                 { id: 'x', path: 'name', src: 'a', dst: 'b' }
             ];
-            expect(filterConflicts(list, { override_path: 'name', src_resource_id: 's' }, map, {})).to.deep.equal([list[0]]);
+            expect(filterConflicts(list, { override_path: 'name', src_resource_id: 's' }, map, {})).to.deep.equal([
+                list[0]
+            ]);
         });
 
         it('applies a template link with its map', () => {
@@ -70,7 +96,12 @@ describe('template apply-override', () => {
                 { id: 'd', path: 'template_ent_ids', src: {} },
                 { id: 'd', path: 'name', src: 'a' }
             ];
-            const res = filterConflicts(list, { override_type: 'x', override_path: 'template_id', src_resource_id: 's' }, map, {});
+            const res = filterConflicts(
+                list,
+                { override_type: 'x', override_path: 'template_id', src_resource_id: 's' },
+                map,
+                {}
+            );
             expect(res).to.deep.equal(list.slice(0, 2));
         });
 
@@ -81,7 +112,12 @@ describe('template apply-override', () => {
                 { id: 'new', path: 'children', src: ['d', 'n'], dst: ['n', 'm'] },
                 { id: 'd', path: 'name', src: 'a' }
             ];
-            const res = filterConflicts(list, { override_type: 'override_reparent_entity', src_resource_id: 's' }, map, {});
+            const res = filterConflicts(
+                list,
+                { override_type: 'override_reparent_entity', src_resource_id: 's' },
+                map,
+                {}
+            );
             expect(res.map((c) => [c.id, c.src])).to.deep.equal([
                 ['d', 'new'],
                 ['old', ['o']],
@@ -94,16 +130,17 @@ describe('template apply-override', () => {
                 { id: 'd', path: 'children', src: ['b', 'a'], dst: ['a', 'own', 'b'] },
                 { id: 'd', path: 'components.script.order', src: ['y', 'x'], dst: ['x', 'y'] }
             ];
-            expect(filterConflicts(list, { override_type: 'override_reorder_children', src_resource_id: 's' }, map, {})[0].src).to.deep.equal([
-                'b',
-                'own',
-                'a'
-            ]);
-            expect(filterConflicts(list, { override_type: 'override_reorder_scripts', src_resource_id: 's' }, map, {})[0].src).to.deep.equal([
-                'y',
-                'x'
-            ]);
-            expect(filterConflicts([], { override_type: 'override_reorder_children', src_resource_id: 's' }, map, {})).to.deep.equal([]);
+            expect(
+                filterConflicts(list, { override_type: 'override_reorder_children', src_resource_id: 's' }, map, {})[0]
+                    .src
+            ).to.deep.equal(['b', 'own', 'a']);
+            expect(
+                filterConflicts(list, { override_type: 'override_reorder_scripts', src_resource_id: 's' }, map, {})[0]
+                    .src
+            ).to.deep.equal(['y', 'x']);
+            expect(
+                filterConflicts([], { override_type: 'override_reorder_children', src_resource_id: 's' }, map, {})
+            ).to.deep.equal([]);
         });
 
         it('adds an entity with what is under it and inserts it into its parent', () => {
@@ -116,7 +153,12 @@ describe('template apply-override', () => {
                 { id: 'p', path: 'name', src: 'a' }
             ];
             const res = filterConflicts(list, { override_type: 'override_add_entity', src_resource_id: 's' }, map, {});
-            expect(res.map((c) => c.kind ?? `${c.id}.${c.path}`)).to.deep.equal(['add', 'add', 'd.children', 'p.children']);
+            expect(res.map((c) => c.kind ?? `${c.id}.${c.path}`)).to.deep.equal([
+                'add',
+                'add',
+                'd.children',
+                'p.children'
+            ]);
             expect(res[2].src).to.deep.equal(['kid']);
             expect(res[3].src).to.deep.equal(['d', 'x']);
         });
@@ -126,7 +168,12 @@ describe('template apply-override', () => {
                 { id: 'gone', kind: 'delete', dst: ent('gone', 'p') },
                 { id: 'p', path: 'children', src: [], dst: ['gone', 'x'] }
             ];
-            const res = filterConflicts(list, { override_type: 'override_delete_entity', src_resource_id: 't-gone' }, map, { gone: 't-gone' });
+            const res = filterConflicts(
+                list,
+                { override_type: 'override_delete_entity', src_resource_id: 't-gone' },
+                map,
+                { gone: 't-gone' }
+            );
             expect(res.map((c) => c.kind ?? c.path)).to.deep.equal(['delete', 'children']);
             expect(res[1].src).to.deep.equal(['x']);
         });
@@ -137,16 +184,36 @@ describe('template apply-override', () => {
                 { id: 'd', path: 'components.script.scripts.new', src: {}, missingDst: true },
                 { id: 'd', path: 'components.script.scripts.old', dst: {}, missingSrc: true }
             ];
-            const add = filterConflicts(list(), { override_type: 'override_add_script', override_path: 'components.script.scripts.new', src_resource_id: 's' }, map, {});
+            const add = filterConflicts(
+                list(),
+                {
+                    override_type: 'override_add_script',
+                    override_path: 'components.script.scripts.new',
+                    src_resource_id: 's'
+                },
+                map,
+                {}
+            );
             expect(add.map((c) => c.path)).to.deep.equal(['components.script.order', 'components.script.scripts.new']);
             expect(add[0].src).to.deep.equal(['a', 'new', 'old']);
 
-            const rm = filterConflicts(list(), { override_type: 'override_delete_script', override_path: 'components.script.scripts.old', src_resource_id: 's' }, map, {});
+            const rm = filterConflicts(
+                list(),
+                {
+                    override_type: 'override_delete_script',
+                    override_path: 'components.script.scripts.old',
+                    src_resource_id: 's'
+                },
+                map,
+                {}
+            );
             expect(rm[0].src).to.deep.equal(['a']);
         });
 
         it('applies nothing for an override type it doesn’t know', () => {
-            expect(filterConflicts([{ id: 'd', path: 'name' }], { override_type: 'nope', src_resource_id: 's' }, map, {})).to.deep.equal([]);
+            expect(
+                filterConflicts([{ id: 'd', path: 'name' }], { override_type: 'nope', src_resource_id: 's' }, map, {})
+            ).to.deep.equal([]);
         });
     });
 });

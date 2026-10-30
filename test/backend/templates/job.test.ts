@@ -16,7 +16,11 @@ const template = () => entities(ent('tr', null, ['ta']), ent('ta', 'tr'));
  * @returns The store, and what it was sent.
  */
 const fake = (edit: (s: Entities) => void = () => undefined) => {
-    const scene = entities(ent('s', null, ['i1-tr', 'i2-tr']), ...Object.values(instanceOf('i1', 10, template(), 's')), ...Object.values(instanceOf('i2', 10, template(), 's')));
+    const scene = entities(
+        ent('s', null, ['i1-tr', 'i2-tr']),
+        ...Object.values(instanceOf('i1', 10, template(), 's')),
+        ...Object.values(instanceOf('i2', 10, template(), 's'))
+    );
     edit(scene);
     const submits: { collection: string; id: string | undefined; ops: Op[] }[] = [];
     const replies: { name: string; data: Record<string, unknown> }[] = [];
@@ -73,7 +77,15 @@ describe('template jobs', () => {
             s['i1-ta'].name = 'A2';
             s['i1-ta'].position = [1, 1, 1];
         });
-        await applyTemplate(store, job({ task_type: 'propagate_single', resource_id: 'i1-ta', overrides: [{ path: 'position' }], path: 'position' }));
+        await applyTemplate(
+            store,
+            job({
+                task_type: 'propagate_single',
+                resource_id: 'i1-ta',
+                overrides: [{ path: 'position' }],
+                path: 'position'
+            })
+        );
         expect(submits[0].ops.map((op) => op.p.join('.'))).to.deep.equal(['entities.i2-ta.position']);
         expect(replies[0].data.single_apply).to.deep.equal({ override_path: 'position', src_resource_id: 'i1-ta' });
     });
@@ -94,7 +106,11 @@ describe('template jobs', () => {
         expect(data).to.deep.equal({
             status: 'error',
             message: 'Cannot apply nested instance of the same template',
-            caughtError: { name: 'NormalError', message: 'Cannot apply nested instance of the same template', known: true },
+            caughtError: {
+                name: 'NormalError',
+                message: 'Cannot apply nested instance of the same template',
+                known: true
+            },
             msgName: 'template.apply',
             ...job()
         });
@@ -106,13 +122,24 @@ describe('template jobs', () => {
             branch_id: 'b',
             project_id: 7,
             template_id: 10,
-            updated_template_data: { entities: entities(ent('ur', null, ['ua']), ent('ua', 'ur', [], { name: 'ta', position: [5, 5, 5] })) }
+            updated_template_data: {
+                entities: entities(ent('ur', null, ['ua']), ent('ua', 'ur', [], { name: 'ta', position: [5, 5, 5] }))
+            }
         });
         expect(submits.map((s) => [s.collection, s.id])).to.deep.equal([
             ['scenes', '1'],
             ['assets', '10']
         ]);
-        expect(submits[1].ops).to.deep.equal([{ p: ['data', 'entities', 'ta', 'position'], oi: [5, 5, 5], od: [0, 0, 0] }]);
-        expect(Object.keys(replies[0].data)).to.deep.equal(['status', 'msgName', 'branch_id', 'project_id', 'template_id', 'entity_id']);
+        expect(submits[1].ops).to.deep.equal([
+            { p: ['data', 'entities', 'ta', 'position'], oi: [5, 5, 5], od: [0, 0, 0] }
+        ]);
+        expect(Object.keys(replies[0].data)).to.deep.equal([
+            'status',
+            'msgName',
+            'branch_id',
+            'project_id',
+            'template_id',
+            'entity_id'
+        ]);
     });
 });

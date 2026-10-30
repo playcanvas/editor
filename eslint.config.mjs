@@ -51,6 +51,7 @@ export default [
             '.playwright-mcp/**',
             'src/realtime/share.uncompressed.js', // added when serving
             'src/wasm/**/*.js',
+            'static/export/**', // hosted's project export templates and runtime files, verbatim
             'static/js/**', // vendored verbatim from hosted's shells
             'static/module/**', // hosted's wasm modules and its fact and exrs builds, verbatim
             'test/backend/download/fixtures/**', // hosted's download output, verbatim

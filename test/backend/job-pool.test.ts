@@ -20,7 +20,9 @@ describe('local backend job pool', () => {
         const { port1, port2 } = new MessageChannel();
         let reply: () => void;
         port2.onmessage = ({ data: { id } }) => (reply = () => port2.postMessage({ id, result: 1 }));
-        const closed = new Promise((r) => (port2 as unknown as { once: (e: string, f: () => void) => void }).once('close', () => r('closed')));
+        const closed = new Promise((r) =>
+            (port2 as unknown as { once: (e: string, f: () => void) => void }).once('close', () => r('closed'))
+        );
         pool.add(port1, 0);
         const inFlight = pool.run('x', [1]);
         const fresh = worker(1);
@@ -42,7 +44,12 @@ describe('local backend job pool', () => {
         const b = worker(30);
         pool.add(a.port, 0);
         pool.add(b.port, 1);
-        const results = await Promise.all([pool.run('x', [1]), pool.run('x', [2]), pool.run('x', [3]), pool.run('x', [4])]);
+        const results = await Promise.all([
+            pool.run('x', [1]),
+            pool.run('x', [2]),
+            pool.run('x', [3]),
+            pool.run('x', [4])
+        ]);
         expect(results).to.deep.equal([2, 4, 6, 8]);
         expect(a.seen.length).to.equal(2);
         expect(b.seen.length).to.equal(2);
@@ -54,7 +61,13 @@ describe('local backend job pool', () => {
         const pool = createPool();
         const a = worker(5);
         pool.add(a.port, 0);
-        const [bad, good] = await Promise.all([pool.run('bad', [1]).then(() => 'ok', (e: Error) => e.message), pool.run('x', [5])]);
+        const [bad, good] = await Promise.all([
+            pool.run('bad', [1]).then(
+                () => 'ok',
+                (e: Error) => e.message
+            ),
+            pool.run('x', [5])
+        ]);
         expect(bad).to.equal('boom');
         expect(good).to.equal(10);
         a.close();
@@ -76,5 +89,4 @@ describe('local backend job pool', () => {
         old.close();
         fresh.close();
     });
-
 });

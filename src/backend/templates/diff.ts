@@ -1,5 +1,17 @@
 import { componentEntityFields, isScriptAttr, isWhole } from './schema';
-import type { AttrDecl, Conflict, Ctx, Entity, Found, IdMap, Overrides, RootData, ScriptAttrs, Side, Sides } from './types';
+import type {
+    AttrDecl,
+    Conflict,
+    Ctx,
+    Entity,
+    Found,
+    IdMap,
+    Overrides,
+    RootData,
+    ScriptAttrs,
+    Side,
+    Sides
+} from './types';
 import {
     addConflict,
     byKind,
@@ -31,7 +43,14 @@ const AT = { script: 5, attr: 7, prop: 8, arrayProp: 9 };
 const IGNORE_ALL: Record<string, 1> = { resource_id: 1 };
 
 // an instance root sits where its scene puts it, under its own name
-const IGNORE_ROOT: Record<string, 1> = { parent: 1, template_id: 1, template_ent_ids: 1, position: 1, rotation: 1, name: 1 };
+const IGNORE_ROOT: Record<string, 1> = {
+    parent: 1,
+    template_id: 1,
+    template_ent_ids: 1,
+    position: 1,
+    rotation: 1,
+    name: 1
+};
 
 /** What finding conflicts reads from the entity store. */
 export type Ids = { templateOf: IdMap; ctx: Ctx };
@@ -116,7 +135,9 @@ const visit = (f: Frame) => {
         f.known.add(key);
     };
     const recurse = (keys: string[]) =>
-        keys.forEach((k) => visit({ ...f, path: [...f.path, k], resolved: { a: step(a, k), b: step(b, k), pa: a, pb: b } }));
+        keys.forEach((k) =>
+            visit({ ...f, path: [...f.path, k], resolved: { a: step(a, k), b: step(b, k), pa: a, pb: b } })
+        );
 
     const { schema, attrs } = f.ctx;
     const full = ['entities', f.ent.resource_id, ...f.path];
@@ -216,7 +237,8 @@ const scriptAttrPaths = (ent: Entity, attrs: ScriptAttrs) => {
                 const v = values[attr];
                 const keys = isMap(v) && Object.keys(v);
                 const inds =
-                    (Array.isArray(v) && v.map((_, i) => `${i}`)) || (keys && keys.every((k) => /^\d+$/.test(k)) && keys);
+                    (Array.isArray(v) && v.map((_, i) => `${i}`)) ||
+                    (keys && keys.every((k) => /^\d+$/.test(k)) && keys);
                 for (const i of inds || [null]) {
                     names.forEach((n) => res.push(pref.concat(i === null ? [n] : [i, n])));
                 }
@@ -280,7 +302,9 @@ export const instantiate = (ents: Entity[], ctx: Ctx, templateId: number) => {
 };
 
 const ignore = (c: Conflict, rootId: string, keepNewNulls: boolean) =>
-    IGNORE_ALL[c.path] || (c.id === rootId && IGNORE_ROOT[c.path]) || ((!keepNewNulls || !c.newNulls) && isEqual(c.src, c.dst));
+    IGNORE_ALL[c.path] ||
+    (c.id === rootId && IGNORE_ROOT[c.path]) ||
+    ((!keepNewNulls || !c.newNulls) && isEqual(c.src, c.dst));
 
 /**
  * Readies conflicts for ops: references are remapped into dst's ids, added entities get their
@@ -294,7 +318,14 @@ const ignore = (c: Conflict, rootId: string, keepNewNulls: boolean) =>
  * @param keepNewNulls - Whether a conflict whose remap nulls a reference stays.
  * @returns The conflicts, adds first and deletes last.
  */
-export const prepare = (conflicts: Conflict[], added: Entity[], map: IdMap, rootId: string, ctx: Ctx, keepNewNulls: boolean) => {
+export const prepare = (
+    conflicts: Conflict[],
+    added: Entity[],
+    map: IdMap,
+    rootId: string,
+    ctx: Ctx,
+    keepNewNulls: boolean
+) => {
     conflicts.forEach((c) => {
         if (c.path === 'parent') {
             c.src = map[c.src as string];

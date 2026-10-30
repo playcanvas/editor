@@ -187,7 +187,8 @@ export const sceneCreate = async (body: unknown): Promise<RestReply> => {
         return { status: 400, body: { error: 'name: must have non-whitespace content and at most 1000 characters' } };
     }
 
-    const src = duplicateFrom && scenes.has(Number(duplicateFrom)) ? (peek('scenes', `${duplicateFrom}`)?.data as any) : null;
+    const src =
+        duplicateFrom && scenes.has(Number(duplicateFrom)) ? (peek('scenes', `${duplicateFrom}`)?.data as any) : null;
     if (duplicateFrom && !src) {
         return NOT_FOUND;
     }

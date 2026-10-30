@@ -9,8 +9,21 @@ export const schema = new Schema(JSON.parse(readFileSync('src/json/editor-schema
 export const ATTRS: ScriptAttrs = {
     mover: { speed: { type: 'number' }, target: { type: 'entity' }, targets: { type: 'entity', array: true } },
     cfg: {
-        point: { type: 'json', schema: [{ name: 'ent', type: 'entity' }, { name: 'n', type: 'number' }] },
-        list: { type: 'json', array: true, schema: [{ name: 'ent', type: 'entity' }, { name: 'n', type: 'number' }] }
+        point: {
+            type: 'json',
+            schema: [
+                { name: 'ent', type: 'entity' },
+                { name: 'n', type: 'number' }
+            ]
+        },
+        list: {
+            type: 'json',
+            array: true,
+            schema: [
+                { name: 'ent', type: 'entity' },
+                { name: 'n', type: 'number' }
+            ]
+        }
     }
 };
 
@@ -25,7 +38,12 @@ export const ctx = (attrs: ScriptAttrs = ATTRS): Ctx => ({ schema, attrs });
  * @param extra - Fields to set.
  * @returns The entity.
  */
-export const ent = (id: string, parent: string | null, children: string[] = [], extra: Partial<Entity> = {}): Entity => ({
+export const ent = (
+    id: string,
+    parent: string | null,
+    children: string[] = [],
+    extra: Partial<Entity> = {}
+): Entity => ({
     name: id,
     resource_id: id,
     parent,

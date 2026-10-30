@@ -33,7 +33,10 @@ describe('local backend mapLimit', () => {
                 throw new Error('two');
             }
             return v;
-        }).then(() => null, (e: Error) => e.message);
+        }).then(
+            () => null,
+            (e: Error) => e.message
+        );
         expect(err).to.equal('two');
     });
 

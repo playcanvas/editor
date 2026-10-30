@@ -468,7 +468,9 @@ export const assetState = () => ({
  * @returns Every asset's file fields, which storage compares by reference to find what changed.
  */
 export const assetFiles = () =>
-    [...assets].map(([id, { part, thumbs, variants }]) => [id, { part, thumbs, variants }] as [number, Record<string, unknown>]);
+    [...assets].map(
+        ([id, { part, thumbs, variants }]) => [id, { part, thumbs, variants }] as [number, Record<string, unknown>]
+    );
 
 /**
  * Rebuilds the store from a stored Sandbox whose documents the backend already holds, before any
@@ -882,7 +884,8 @@ const importTexture = async (id: number, opts: Record<string, unknown>) => {
                 doc.data.source_asset_id === id &&
                 doc.data.type === d.type &&
                 doc.data.name === name &&
-                (opts.searchRelatedAssets === undefined || `${opts.searchRelatedAssets}` === 'true' ||
+                (opts.searchRelatedAssets === undefined ||
+                    `${opts.searchRelatedAssets}` === 'true' ||
                     doc.data.path.join() === d.path.join())
         )?.[0];
         const nextMeta = {
@@ -1350,12 +1353,13 @@ export const assetReimport = async (id: number, body: unknown): Promise<RestRepl
         { p: ['taskInfo'], oi: null, od: src.doc.data.taskInfo }
     ]);
     const opts = JSON.parse((body as string) || '{}');
-    const error = type === 'scene'
-        ? await importScene(source, opts)
-        : await importTexture(source, opts).then(
-              () => null,
-              (err: unknown) => importError(source, err)
-          );
+    const error =
+        type === 'scene'
+            ? await importScene(source, opts)
+            : await importTexture(source, opts).then(
+                  () => null,
+                  (err: unknown) => importError(source, err)
+              );
     return error ? { status: 500, body: { error } } : { status: 200, body: render(id) };
 };
 
@@ -1897,8 +1901,9 @@ const compressBasis = async (id: number, opts: CompressData['options']) => {
         type: 'image/basis',
         bytes: out.bytes.slice().buffer
     };
-    const gz = await new Response(new Blob([stored.bytes]).stream().pipeThrough(new CompressionStream('gzip')))
-        .arrayBuffer();
+    const gz = await new Response(
+        new Blob([stored.bytes]).stream().pipeThrough(new CompressionStream('gzip'))
+    ).arrayBuffer();
     entry.variants = { ...entry.variants, basis: stored };
     await submit(id, [
         {
@@ -2231,7 +2236,11 @@ export const assetUpdate = async (id: number, form: Form): Promise<RestReply> =>
         }
     }
 
-    if (file && str(form, 'noConvert') !== 'true' && (d.type === 'scene' || d.type === 'texture' || d.type === 'textureatlas')) {
+    if (
+        file &&
+        str(form, 'noConvert') !== 'true' &&
+        (d.type === 'scene' || d.type === 'texture' || d.type === 'textureatlas')
+    ) {
         await submit(id, [
             { p: ['task'], oi: 'running', od: d.task },
             { p: ['taskInfo'], oi: null, od: d.taskInfo }

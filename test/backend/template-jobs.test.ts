@@ -132,7 +132,10 @@ describe('template jobs', () => {
                 doc.fetch(() => {
                     doc.submitOp(
                         [
-                            { p: ['entities', 'p-x'], oi: { resource_id: 'p-x', name: 'X', parent: 'i3-root', children: [] } },
+                            {
+                                p: ['entities', 'p-x'],
+                                oi: { resource_id: 'p-x', name: 'X', parent: 'i3-root', children: [] }
+                            },
                             { p: ['entities', 'i3-root', 'children', 0], li: 'p-x' }
                         ],
                         {},

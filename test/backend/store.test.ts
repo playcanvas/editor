@@ -59,7 +59,10 @@ describe('local backend store', () => {
         deepFreeze(snap.data);
 
         // what a job does with a peek: read, build ops, submit
-        const ops = Object.keys((snap.data as { entities: object }).entities).map((id) => ({ p: ['entities', id, 'tag'], oi: 1 }));
+        const ops = Object.keys((snap.data as { entities: object }).entities).map((id) => ({
+            p: ['entities', id, 'tag'],
+            oi: 1
+        }));
         await submitAt('scenes', '1', snap.v, ops);
 
         await new Promise((r) => setTimeout(r, 10));
@@ -76,7 +79,10 @@ describe('local backend store', () => {
 
     it('rejects a submit to a document that does not exist', async () => {
         await setup();
-        const err = await submitAt('scenes', 'missing', 0, [{ p: ['name'], oi: 'x' }]).then(() => null, (e: Error) => e);
+        const err = await submitAt('scenes', 'missing', 0, [{ p: ['name'], oi: 'x' }]).then(
+            () => null,
+            (e: Error) => e
+        );
         expect(err).to.be.instanceOf(Error);
     });
 });

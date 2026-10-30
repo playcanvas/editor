@@ -66,7 +66,11 @@ describe('template diff', () => {
             const src = side([ent('s', null, [], { name: 'n' }), ent('s2', null)], templateOf);
             src.idByTemplate.t = 's';
             src.byTemplate.t = src.entities[0];
-            const res = findConflicts({ src, dst: side([ent('d', null, [], { name: 'n' })], templateOf) }, { templateOf, ctx: ctx() }, true);
+            const res = findConflicts(
+                { src, dst: side([ent('d', null, [], { name: 'n' })], templateOf) },
+                { templateOf, ctx: ctx() },
+                true
+            );
             expect(res.conflicts.map((c) => c.path)).to.deep.equal(['resource_id']);
             expect(res.added.map((e) => e.resource_id)).to.deep.equal(['s2']);
         });
@@ -113,7 +117,10 @@ describe('template diff', () => {
             const attrs = (point: unknown, speed: number) => ({
                 script: { scripts: { cfg: { attributes: { point } }, mover: { attributes: { speed } } } }
             });
-            const res = pair({ components: attrs({ ent: 'a', n: 1 }, 1) }, { components: attrs({ ent: 'b', n: 1 }, 2) });
+            const res = pair(
+                { components: attrs({ ent: 'a', n: 1 }, 1) },
+                { components: attrs({ ent: 'b', n: 1 }, 2) }
+            );
             expect(res.map((c) => c.path)).to.deep.equal([
                 'components.script.scripts.cfg.attributes.point.ent',
                 'components.script.scripts.mover.attributes.speed'
@@ -156,12 +163,21 @@ describe('template diff', () => {
             const paths = ['parent', 'template_id', 'template_ent_ids', 'position', 'rotation', 'name', 'resource_id'];
             const list = paths.map((p): Conflict => ({ id: 'root', path: p, src: 1, dst: 2 }));
             expect(prepare(list, [], {}, 'root', ctx(), false)).to.deep.equal([]);
-            expect(prepare([{ id: 'other', path: 'name', src: 1, dst: 2 }], [], {}, 'root', ctx(), false)).to.have.length(1);
+            expect(
+                prepare([{ id: 'other', path: 'name', src: 1, dst: 2 }], [], {}, 'root', ctx(), false)
+            ).to.have.length(1);
         });
 
         it('adds an entity without children, inserting them one by one, before other changes', () => {
             const added = ent('n', 'a', ['c1', 'c2'], { components: { button: { imageEntity: 'a' } } });
-            const res = prepare([{ id: 'x', path: 'name', src: 'p', dst: 'q' }], [added], { a: 'A', c1: 'C1' }, 'root', ctx(), false);
+            const res = prepare(
+                [{ id: 'x', path: 'name', src: 'p', dst: 'q' }],
+                [added],
+                { a: 'A', c1: 'C1' },
+                'root',
+                ctx(),
+                false
+            );
             expect(res.map((c) => c.kind ?? c.path)).to.deep.equal(['add', 'name', 'children']);
             expect(added).to.deep.include({ parent: 'A', children: [] });
             expect(added.components.button.imageEntity).to.equal('A');
@@ -170,7 +186,14 @@ describe('template diff', () => {
 
         it('gives a nested instance map’s unknown keys fresh ids', () => {
             countIds();
-            const res = prepare([{ id: 'x', path: 'template_ent_ids', src: { a: 't', z: 'u' }, dst: {} }], [], { a: 'A' }, 'root', ctx(), false);
+            const res = prepare(
+                [{ id: 'x', path: 'template_ent_ids', src: { a: 't', z: 'u' }, dst: {} }],
+                [],
+                { a: 'A' },
+                'root',
+                ctx(),
+                false
+            );
             expect(res[0].src).to.deep.equal({ A: 't', 'id-1': 'u' });
         });
     });
@@ -190,8 +213,15 @@ describe('template diff', () => {
             });
             remapRefs(e, ctx(), { a: 'A', b: 'B', p: 'P', c: 'C' }, false);
             expect(e.components.render.rootBone).to.equal('A');
-            expect(e.components.script.scripts.mover.attributes).to.deep.equal({ target: 'A', targets: ['A', 'B'], speed: 1 });
-            expect(e.components.script.scripts.cfg.attributes).to.deep.equal({ point: { ent: 'B', n: 1 }, list: [{ ent: 'A' }, { ent: null }] });
+            expect(e.components.script.scripts.mover.attributes).to.deep.equal({
+                target: 'A',
+                targets: ['A', 'B'],
+                speed: 1
+            });
+            expect(e.components.script.scripts.cfg.attributes).to.deep.equal({
+                point: { ent: 'B', n: 1 },
+                list: [{ ent: 'A' }, { ent: null }]
+            });
             expect(e).to.deep.include({ parent: 'p', children: ['c'] });
 
             remapRefs(e, ctx(), { p: 'P', c: 'C' }, true);
@@ -201,8 +231,16 @@ describe('template diff', () => {
 
     it('instantiates entities under new ids, the root linked to its template', () => {
         countIds();
-        const inst = instantiate([ent('r', null, ['a']), ent('a', 'r', [], { components: { render: { rootBone: 'r' } } })], ctx(), 10);
-        expect(inst.root).to.deep.include({ resource_id: 'id-1', template_id: 10, template_ent_ids: { 'id-1': 'r', 'id-2': 'a' } });
+        const inst = instantiate(
+            [ent('r', null, ['a']), ent('a', 'r', [], { components: { render: { rootBone: 'r' } } })],
+            ctx(),
+            10
+        );
+        expect(inst.root).to.deep.include({
+            resource_id: 'id-1',
+            template_id: 10,
+            template_ent_ids: { 'id-1': 'r', 'id-2': 'a' }
+        });
         expect(inst.entities['id-2']).to.deep.include({ parent: 'id-1' });
         expect(inst.entities['id-2'].components.render.rootBone).to.equal('id-1');
     });
@@ -212,10 +250,32 @@ describe('template diff', () => {
         const templateOf = { tr: 'tr', ta: 'ta', tb: 'tb', i: 'tr', ia: 'ta', inew: 'fresh' };
         const tpl = side([ent('tr', null, ['ta', 'tb']), ent('ta', 'tr'), ent('tb', 'tr')], templateOf);
         const scripted = {
-            script: { order: ['mover'], scripts: { mover: { attributes: {} }, cfg: { attributes: { list: [{ n: 1, ent: null }] } } } }
+            script: {
+                order: ['mover'],
+                scripts: { mover: { attributes: {} }, cfg: { attributes: { list: [{ n: 1, ent: null }] } } }
+            }
         };
-        tpl.entities[1].components = { script: { order: ['mover'], scripts: { mover: { attributes: {} }, cfg: { attributes: { list: [{ n: 2, ent: null }] } } } } };
-        const inst = side([ent('i', null, ['ia', 'inew'], { name: 'moved' }), ent('ia', 'i', [], { components: { script: { ...scripted.script, scripts: { cfg: scripted.script.scripts.cfg, extra: { attributes: {} } } } } }), ent('inew', 'i')], templateOf);
+        tpl.entities[1].components = {
+            script: {
+                order: ['mover'],
+                scripts: { mover: { attributes: {} }, cfg: { attributes: { list: [{ n: 2, ent: null }] } } }
+            }
+        };
+        const inst = side(
+            [
+                ent('i', null, ['ia', 'inew'], { name: 'moved' }),
+                ent('ia', 'i', [], {
+                    components: {
+                        script: {
+                            ...scripted.script,
+                            scripts: { cfg: scripted.script.scripts.cfg, extra: { attributes: {} } }
+                        }
+                    }
+                }),
+                ent('inew', 'i')
+            ],
+            templateOf
+        );
         const res = overridesOf({ templateOf, ctx: ctx(), roots: { i: inst }, template: tpl }, 'i');
 
         expect(res.paths.tr.all).to.deep.include({ name: 1, children: 1 });

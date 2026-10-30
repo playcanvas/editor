@@ -641,7 +641,10 @@ const stage = async (zip: ArrayBuffer, data: object, options: SeedOptions = {}) 
         return FULL;
     }
 
-    return stageJob({ name: archive.project.name, description: archive.project.description, ...options, archive: zip }, data);
+    return stageJob(
+        { name: archive.project.name, description: archive.project.description, ...options, archive: zip },
+        data
+    );
 };
 
 /**
@@ -691,7 +694,11 @@ const projectFork = async (from: number, name?: string, description?: string, pr
     const job =
         from === BLANK_KIT_ID
             ? stageJob(
-                  { name: name?.trim() || PROJECT_NAME, description: description ?? PROJECT.description, private: priv },
+                  {
+                      name: name?.trim() || PROJECT_NAME,
+                      description: description ?? PROJECT.description,
+                      private: priv
+                  },
                   data
               )
             : await stage(await pack(), data, {
@@ -783,12 +790,15 @@ const seed = async (options?: SeedOptions) => {
 
     // the project image at each size, an archive's or the template's own, where a size it lacks shows
     // the largest it has
-    const template = archive || options?.empty ? [] : await Promise.all(
-        PROJECT_IMAGE_SIZES.map(async (size) => {
-            const res = await fetch(`${BASE_HREF}static/project/${imagePath(size)}`).catch(() => null);
-            return [size, res?.ok ? new Uint8Array(await res.arrayBuffer()) : undefined] as const;
-        })
-    );
+    const template =
+        archive || options?.empty
+            ? []
+            : await Promise.all(
+                  PROJECT_IMAGE_SIZES.map(async (size) => {
+                      const res = await fetch(`${BASE_HREF}static/project/${imagePath(size)}`).catch(() => null);
+                      return [size, res?.ok ? new Uint8Array(await res.arrayBuffer()) : undefined] as const;
+                  })
+              );
     const found: Partial<Record<string, Uint8Array>> =
         archive?.images ?? Object.fromEntries(template.filter(([, bytes]) => bytes));
     const images = Object.values(found);

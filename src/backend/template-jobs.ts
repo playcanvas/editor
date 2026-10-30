@@ -35,7 +35,14 @@ export type TemplateApplyData = {
 };
 
 // the backend's own submit, which the typings leave out
-type Submit = (agent: unknown, collection: string, id: string, op: unknown, options: null, cb: (err?: { message?: string }) => void) => void;
+type Submit = (
+    agent: unknown,
+    collection: string,
+    id: string,
+    op: unknown,
+    options: null,
+    cb: (err?: { message?: string }) => void
+) => void;
 
 const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
@@ -54,7 +61,11 @@ const docsOf = <T>(type: string) =>
  * @param send - Broadcasts a messenger message to every connected page.
  * @param context - The schema, the project and the asset documents.
  */
-export const initTemplateJobs = (connection: Conn, send: (name: string, data: unknown) => void, context: TemplateJobsContext) => {
+export const initTemplateJobs = (
+    connection: Conn,
+    send: (name: string, data: unknown) => void,
+    context: TemplateJobsContext
+) => {
     ctx = context;
     store = {
         schema: context.schema,
@@ -71,13 +82,20 @@ export const initTemplateJobs = (connection: Conn, send: (name: string, data: un
         submit: (collection, id, ops, v) =>
             new Promise<void>((resolve, reject) => {
                 const agent = connection.agent;
-                (agent.backend as unknown as { submit: Submit }).submit(agent, collection, id, clone({ v, op: ops }), null, (err) => {
-                    if (err) {
-                        reject(new Error(err.message || String(err)));
-                    } else {
-                        resolve();
+                (agent.backend as unknown as { submit: Submit }).submit(
+                    agent,
+                    collection,
+                    id,
+                    clone({ v, op: ops }),
+                    null,
+                    (err) => {
+                        if (err) {
+                            reject(new Error(err.message || String(err)));
+                        } else {
+                            resolve();
+                        }
                     }
-                });
+                );
             }),
         send
     };
