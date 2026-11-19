@@ -13,6 +13,8 @@ export const imagePath = (size: string) => `thumbnails/project/${size}.jpg`;
 // the asset thumbnail sizes hosted's export and import carry
 const THUMB_SIZES = ['small', 'medium', 'large', 'xlarge'];
 
+const SHAREDB_TYPE = 'http://sharejs.org/types/JSONv0';
+
 /**
  * Zips a project in the project export archive's layout, so hosted's project import reads it too.
  *
@@ -31,10 +33,20 @@ export const writeArchive = (
     images: Partial<Record<string, Uint8Array>> = {}
 ) => {
     const json = (data: unknown) => strToU8(JSON.stringify(data));
+
+    // hosted's import keeps each document's sharedb fields from the archive, as its export writes them
+    const now = Date.now();
+    const docs = (all: Record<string, unknown>) =>
+        Object.fromEntries(
+            Object.entries(all).map(([id, doc]) => [
+                id,
+                { ...(doc as object), _type: SHAREDB_TYPE, _v: 1, _m: { ctime: now, mtime: now } }
+            ])
+        );
     const zip: Zippable = {
         'archive.json': json({ project_id: project.id, created: new Date(), version: 3 }),
         'project.json': json(project),
-        'scenes.json': json(scenes),
+        'scenes.json': json(docs(scenes)),
 
         // hosted's import requires it in a version 3 archive; the local backend has no posts
         'devlog.json': json({})
@@ -65,11 +77,13 @@ export const writeArchive = (
 
     // a flag without its thumbnails would fail hosted's import
     zip['assets.json'] = json(
-        Object.fromEntries(
-            Object.entries(assets).map(([id, a]) => [
-                id,
-                a.has_thumbnail && !thumbed.has(id) ? { ...a, has_thumbnail: false } : a
-            ])
+        docs(
+            Object.fromEntries(
+                Object.entries(assets).map(([id, a]) => [
+                    id,
+                    a.has_thumbnail && !thumbed.has(id) ? { ...a, has_thumbnail: false } : a
+                ])
+            )
         )
     );
     for (const [size, bytes] of Object.entries(images)) {

@@ -14,6 +14,12 @@ const assets: Record<string, Asset> = json('static/project/assets.json');
 
 const bytes = (text: string) => new TextEncoder().encode(text).buffer as ArrayBuffer;
 
+// each document without its sharedb fields
+const unwrap = (docs: Record<string, object>) =>
+    Object.fromEntries(
+        Object.entries(docs).map(([id, { _type, _v, _m, ...doc }]: [string, Record<string, unknown>]) => [id, doc])
+    );
+
 describe('project archive', () => {
     // a fork is the project's export staged as an import, so what is written must read back whole
     it('reads back the project, scenes, assets and files it was written with', () => {
@@ -27,16 +33,31 @@ describe('project archive', () => {
         const archive = readArchive(writeArchive(project, scenes, assets, files));
 
         expect(archive.project).to.deep.equal(project);
-        expect(archive.scenes).to.deep.equal(scenes);
+        expect(unwrap(archive.scenes)).to.deep.equal(unwrap(scenes));
         // none were given thumbnails, so none keep the flag
-        expect(archive.assets).to.deep.equal(
-            Object.fromEntries(
-                Object.entries(assets).map(([id, a]) => [id, 'has_thumbnail' in a ? { ...a, has_thumbnail: false } : a])
+        expect(unwrap(archive.assets)).to.deep.equal(
+            unwrap(
+                Object.fromEntries(
+                    Object.entries(assets).map(([id, a]) => [
+                        id,
+                        'has_thumbnail' in a ? { ...a, has_thumbnail: false } : a
+                    ])
+                )
             )
         );
         for (const a of withFile) {
             const path = `files/assets/${a.id}/${a.revision ?? 1}/${a.file.filename}`;
             expect(new TextDecoder().decode(archive.files[path])).to.equal(`asset ${a.id}`);
+        }
+    });
+
+    // hosted's import copies these from the archive, and sharedb can't load a document without them
+    it('gives every scene and asset the sharedb fields hosted import keeps', () => {
+        const archive = readArchive(writeArchive({ id: 1 }, { 5: { name: 'Main' } }, { 7: { name: 'a' } }, []));
+
+        for (const doc of [archive.scenes[5], archive.assets[7]]) {
+            expect(doc).to.include({ _type: 'http://sharejs.org/types/JSONv0', _v: 1 });
+            expect(doc._m.ctime).to.be.a('number');
         }
     });
 
