@@ -10,9 +10,11 @@ export const PROJECT_IMAGE_SIZES = ['s', 'm', 'l', 'xl'] as const;
 
 export const imagePath = (size: string) => `thumbnails/project/${size}.jpg`;
 
+// the asset thumbnail sizes hosted's export and import carry
+const THUMB_SIZES = ['small', 'medium', 'large', 'xlarge'];
+
 /**
- * Zips a project in the project export archive's layout. The archive is unsigned, so only the
- * local backend imports it.
+ * Zips a project in the project export archive's layout, so hosted's project import reads it too.
  *
  * @param project - The archive's `project.json`.
  * @param scenes - Its `scenes.json`, by id.
@@ -33,9 +35,12 @@ export const writeArchive = (
         'archive.json': json({ project_id: project.id, created: new Date(), version: 3 }),
         'project.json': json(project),
         'scenes.json': json(scenes),
-        'assets.json': json(assets)
+
+        // hosted's import requires it in a version 3 archive; the local backend has no posts
+        'devlog.json': json({})
     };
-    for (const [id, { part }] of files) {
+    const thumbed = new Set<string>();
+    for (const [id, { part, thumbs }] of files) {
         const asset = assets[id];
         if (part && asset?.file?.filename) {
             // already compressed, mostly, so stored as is
@@ -44,7 +49,29 @@ export const writeArchive = (
                 { level: 0 }
             ];
         }
+
+        // hosted's import reads every size of an asset flagged `has_thumbnail`
+        const sizes = thumbs as Record<string, ArrayBuffer> | undefined;
+        if (asset && THUMB_SIZES.every((size) => sizes?.[size])) {
+            for (const size of THUMB_SIZES) {
+                zip[`thumbnails/assets/${id}/${asset.revision ?? 1}/${size}.jpg`] = [
+                    new Uint8Array(sizes[size]),
+                    { level: 0 }
+                ];
+            }
+            thumbed.add(String(id));
+        }
     }
+
+    // a flag without its thumbnails would fail hosted's import
+    zip['assets.json'] = json(
+        Object.fromEntries(
+            Object.entries(assets).map(([id, a]) => [
+                id,
+                a.has_thumbnail && !thumbed.has(id) ? { ...a, has_thumbnail: false } : a
+            ])
+        )
+    );
     for (const [size, bytes] of Object.entries(images)) {
         if (bytes) {
             zip[imagePath(size)] = [bytes, { level: 0 }];

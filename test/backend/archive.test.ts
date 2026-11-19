@@ -28,11 +28,62 @@ describe('project archive', () => {
 
         expect(archive.project).to.deep.equal(project);
         expect(archive.scenes).to.deep.equal(scenes);
-        expect(archive.assets).to.deep.equal(assets);
+        // none were given thumbnails, so none keep the flag
+        expect(archive.assets).to.deep.equal(
+            Object.fromEntries(
+                Object.entries(assets).map(([id, a]) => [id, 'has_thumbnail' in a ? { ...a, has_thumbnail: false } : a])
+            )
+        );
         for (const a of withFile) {
             const path = `files/assets/${a.id}/${a.revision ?? 1}/${a.file.filename}`;
             expect(new TextDecoder().decode(archive.files[path])).to.equal(`asset ${a.id}`);
         }
+    });
+
+    // hosted's import fails a version 3 archive without its devlog
+    it('carries the files hosted import requires of a version 3 archive', () => {
+        const archive = readArchive(writeArchive({ id: 1 }, {}, {}, []));
+
+        expect(Object.keys(archive.files)).to.include.members([
+            'archive.json',
+            'project.json',
+            'scenes.json',
+            'assets.json',
+            'devlog.json'
+        ]);
+        expect(JSON.parse(new TextDecoder().decode(archive.files['devlog.json']))).to.deep.equal({});
+    });
+
+    // hosted's import reads all four sizes of every asset flagged `has_thumbnail`
+    it('carries asset thumbnails where hosted import reads them, and clears the flag of any without', () => {
+        const jpeg = new Uint8Array([0xff, 0xd8, 0xff]).buffer;
+        const thumbs = { small: jpeg, medium: jpeg, large: jpeg, xlarge: jpeg };
+        const docs = {
+            1: { file: { filename: 'a.png' }, revision: 2, has_thumbnail: true },
+            2: { file: { filename: 'b.png' }, has_thumbnail: true },
+            3: { file: { filename: 'c.png' }, has_thumbnail: true }
+        };
+        const part = { filename: 'x', type: 'image/png', bytes: bytes('x') };
+
+        const archive = readArchive(
+            writeArchive({ id: 1 }, {}, docs, [
+                [1, { part, thumbs }],
+                [2, { part }],
+                [3, { part, thumbs: { small: jpeg } }]
+            ])
+        );
+
+        expect(Object.keys(archive.files).filter((name) => name.startsWith('thumbnails/assets/'))).to.have.members([
+            'thumbnails/assets/1/2/small.jpg',
+            'thumbnails/assets/1/2/medium.jpg',
+            'thumbnails/assets/1/2/large.jpg',
+            'thumbnails/assets/1/2/xlarge.jpg'
+        ]);
+        expect([
+            archive.assets[1].has_thumbnail,
+            archive.assets[2].has_thumbnail,
+            archive.assets[3].has_thumbnail
+        ]).to.deep.equal([true, false, false]);
     });
 
     it('stores only the files of assets that name one', () => {
