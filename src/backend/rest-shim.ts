@@ -198,14 +198,25 @@ export class ApiXhr extends XMLHttpRequest {
         if (!this.#api) {
             return super.getResponseHeader(name);
         }
-        return name.toLowerCase() === CONTENT_TYPE ? (this.#reply?.type ?? JSON_TYPE) : null;
+        const key = name.toLowerCase();
+
+        // the import upload reads each part's etag, as it does from s3
+        return key === CONTENT_TYPE
+            ? (this.#reply?.type ?? JSON_TYPE)
+            : key === 'etag'
+              ? (this.#reply?.etag ?? null)
+              : null;
     }
 
     /**
      * @returns The response headers.
      */
     override getAllResponseHeaders() {
-        return this.#api ? `${CONTENT_TYPE}: ${this.#reply?.type ?? JSON_TYPE}\r\n` : super.getAllResponseHeaders();
+        if (!this.#api) {
+            return super.getAllResponseHeaders();
+        }
+        const etag = this.#reply?.etag;
+        return `${CONTENT_TYPE}: ${this.#reply?.type ?? JSON_TYPE}\r\n${etag ? `etag: ${etag}\r\n` : ''}`;
     }
 
     /**
