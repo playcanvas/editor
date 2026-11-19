@@ -221,7 +221,7 @@ describe('services', () => {
         for (const file of [
             'src/common/backend.ts',
             'src/editor/index.ts',
-            'src/editor/blank.ts',
+            'src/projects/index.ts',
             'src/launch/index.ts',
             'src/code-editor/index.ts'
         ]) {
