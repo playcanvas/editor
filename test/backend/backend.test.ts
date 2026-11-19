@@ -216,6 +216,18 @@ describe('backend', () => {
     });
 });
 
+describe('local pages', () => {
+    // a renamed bundle otherwise leaves the projects page blank, as only a browser shows
+    it('load the projects page from the bundle vite builds for it', () => {
+        const outfile = readFileSync('vite.config.mjs', 'utf8').match(
+            /entryPoints: \['src\/projects\/index\.ts'\],\s*outfile: '([^']+)'/
+        )?.[1];
+
+        expect(outfile).to.be.a('string');
+        expect(readFileSync('static/editor-blank.html', 'utf8')).to.include(`__BASE_HREF__${outfile}`);
+    });
+});
+
 describe('services', () => {
     it('never reach the local backend: the page entries and the contract import nothing from it', () => {
         for (const file of [
