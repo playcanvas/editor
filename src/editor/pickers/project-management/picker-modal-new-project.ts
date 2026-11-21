@@ -356,9 +356,10 @@ editor.once('load', () => {
         const data = newKitData;
 
         // with `here` a new project opens in this tab once it's made, the loader staying while the tab leaves;
-        // otherwise, as for a fork, the confirmation offers it in its own tab
+        // otherwise, as for a fork, the confirmation offers it in its own tab. on a one-project backend
+        // the new project is only staged, and replacing the open one must be confirmed there
         const done = (id) => {
-            if (!forking && editor.call('picker:project:new:here')) {
+            if (!forking && backend().multipleProjects && editor.call('picker:project:new:here')) {
                 location.assign(editorUrl(id));
                 return;
             }
@@ -366,18 +367,6 @@ editor.once('load', () => {
             editor.call('picker:project:newProjectConfirmation', id);
             overlay.hidden = true; // close new project modal
         };
-
-        // creating replaces the only project, so nothing is created until the user confirms. the
-        // backend then reloads every page into the new project
-        if (!backend().multipleProjects) {
-            toggleLoader(false);
-            editor.call('picker:project:newProjectConfirmation', null, null, () => {
-                editor.call('projects:create', data, undefined, (err) => {
-                    editor.call('picker:project:buildAlert', mainView, err);
-                });
-            });
-            return;
-        }
 
         // an empty project has no job: it's ready once the messenger says it was created, which can
         // come before the create replies, so listen from the start
