@@ -6,8 +6,9 @@ import type { CowMemoryDB, Stored } from './memory-db';
  */
 export type StorageState = 'saved' | 'memory' | 'full' | 'failed';
 
-/** The fields a New Project gives the Seed it creates, or an imported archive the Seed is made from. */
-/** What a staged project seeds from: an archive, nothing (`empty`), else the blank template. */
+/**
+ * What a staged project seeds from: an archive, nothing (`empty`), else the blank template.
+ */
 export type SeedOptions = {
     name?: string;
     description?: string;
@@ -16,13 +17,19 @@ export type SeedOptions = {
     archive?: ArrayBuffer;
 };
 
-/** What the worker keeps beside the documents and files: its counters, timestamps and project. */
+/**
+ * What the worker keeps beside the documents and files: its counters, timestamps and project.
+ */
 export type AppState = Record<string, unknown>;
 
-/** Each asset's file fields (`part`, `thumbs`, `variants`), by asset id. */
+/**
+ * Each asset's file fields (`part`, `thumbs`, `variants`), by asset id.
+ */
 export type Files = Map<number, Record<string, unknown>>;
 
-/** A stored Sandbox, as read back on start. */
+/**
+ * A stored Sandbox, as read back on start.
+ */
 export type Loaded = { docs: [string, string, Stored][]; files: Files; app: AppState };
 
 type Meta = { format: number; seeded: boolean; changed: boolean; seed?: SeedOptions; app?: AppState };
@@ -169,9 +176,11 @@ const setAside = async () => {
     aside = true;
 };
 
+// the meta stays, holding the seed until the first flush stores what it made, so a seed that fails
+// or is cut off is tried again rather than lost
 const clear = (db: IDBDatabase) => {
-    const tx = db.transaction(STORES, 'readwrite');
-    STORES.forEach((store) => tx.objectStore(store).clear());
+    const tx = db.transaction(['docs', 'files'], 'readwrite');
+    ['docs', 'files'].forEach((store) => tx.objectStore(store).clear());
     return done(tx);
 };
 
@@ -531,7 +540,15 @@ export const replaceSandbox = async (seed: SeedOptions) => {
 
     // storage that never opened held nothing to lose, so the new Seed starts in memory regardless
     if (err && db) {
-        setState('failed');
+        // the open project keeps running, its storage gone, so it is stored again from scratch
+        const back = mem && (await open(NAME, VERSION).catch(() => null));
+        if (back) {
+            idb = back;
+            written.clear();
+            startSaving(mem, app, files, spill, true);
+        } else {
+            setState('failed');
+        }
         throw err;
     }
 };

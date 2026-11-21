@@ -106,4 +106,20 @@ describe('local persistence', () => {
         expect(data.docs.size).to.equal(2);
         expect(spilled).to.have.length(1);
     });
+
+    // replacing deletes the old Sandbox first, so a lost seed would leave the blank template instead
+    it('keeps a staged seed until a worker stores what it seeded', async () => {
+        const { data, indexedDB } = fake();
+        Object.assign(globalThis, { indexedDB });
+        const seed = { name: 'Imported' };
+        data.meta.set('sandbox', { format: 1, seeded: false, changed: false, seed });
+        data.docs.set('["scenes","9"]', SNAP);
+
+        // the first worker clears what an earlier seed left, then dies before it stores anything
+        expect(await openSandbox()).to.deep.equal({ seed });
+        expect(data.docs.size).to.equal(0);
+
+        // so the next one seeds the same project
+        expect(await openSandbox()).to.deep.equal({ seed });
+    });
 });
