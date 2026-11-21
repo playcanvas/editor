@@ -42,16 +42,32 @@ editor.once('load', () => {
     const exportButton = button({ kind: 'secondary', text: 'Export current project', hidden: true });
     footer.append(exportButton);
 
+    // the finished export downloads from a second click, since a popup opened once the job ends is blocked
+    let exported: string | null = null;
+    const resetExport = (text = 'Export current project') => {
+        exported = null;
+        exportButton.enabled = true;
+        exportButton.text = text;
+    };
     exportButton.on('click', () => {
+        if (exported) {
+            window.open(exported, '_blank');
+            resetExport();
+            return;
+        }
         exportButton.enabled = false;
         exportButton.text = 'Exporting...';
-        projectExport({ projectId })
-            .then((url) => window.open(url, '_blank'))
-            .catch((err: unknown) => console.error('project export failed', err))
-            .finally(() => {
+        projectExport({ projectId }).then(
+            (url) => {
+                exported = url;
                 exportButton.enabled = true;
-                exportButton.text = 'Export current project';
-            });
+                exportButton.text = 'Download export';
+            },
+            (err: unknown) => {
+                console.error('project export failed', err);
+                resetExport('Export failed, try again');
+            }
+        );
     });
 
     // continue button
@@ -68,11 +84,21 @@ editor.once('load', () => {
 
     // the project opens in its own tab while the click allows it. with one project, opening replaces
     // the current one, and the backend then moves every editor tab to it
-    openProjectButton.on('click', () => {
+    openProjectButton.on('click', async () => {
         overlay.hidden = true;
         openProject(projectId);
-        if (!backend().multipleProjects) {
-            editor.call('projects:openStaged', projectId);
+        if (backend().multipleProjects) {
+            return;
+        }
+
+        // a failed replace leaves the current project as it was, open in the tab just switched to
+        const res: Response | null = await editor.call('projects:openStaged', projectId).catch(() => null);
+        if (!res?.ok) {
+            confirmationMessage.text = "The new project couldn't be opened. Your current project is unchanged.";
+            openProjectButton.hidden = true;
+            exportButton.hidden = true;
+            continueButton.text = 'Close';
+            overlay.hidden = false;
         }
     });
 
@@ -128,6 +154,7 @@ editor.once('load', () => {
             confirmationMessage.text = replaceText();
         }
         exportButton.hidden = !replace || !backend().projectExport;
+        resetExport();
         // replacing is destructive, so it confirms as the other deletes do
         openProjectButton.text = replace ? 'Replace project' : 'Open project';
         openProjectButton.class[replace ? 'add' : 'remove']('danger');
