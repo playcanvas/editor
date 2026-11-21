@@ -220,7 +220,8 @@ driver.method('assets:font:process', async (id, options: { characters: string; i
     const invert = options.invert ?? !!asset.get('meta.invert');
 
     // the inspector's client-side path; it converts legacy fonts to referenced ones
-    const error = await editor.call('fonts:reprocess', asset.observer, characters, invert);
+    const pxrange = asset.get('meta.pxrange') ?? undefined;
+    const error = await editor.call('fonts:reprocess', asset.observer, characters, invert, pxrange);
     return error ? { error: String(error?.message ?? error) } : { data: summary(asset) };
 });
 
