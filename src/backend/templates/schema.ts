@@ -72,10 +72,14 @@ const mergeMethod = (schema: Schema, path: string[]) => {
     return isMap(n) ? n['x-merge-method'] : undefined;
 };
 
-/** Whether a scene path is compared as a whole. */
+/**
+ * Whether a scene path is compared as a whole.
+ */
 export const isWhole = (schema: Schema, path: string[]) => mergeMethod(schema, path) === 'stop_and_report_conflict';
 
-/** Whether a scene path is a script attribute's value. */
+/**
+ * Whether a scene path is a script attribute's value.
+ */
 export const isScriptAttr = (schema: Schema, path: string[]) =>
     mergeMethod(schema, path) === 'merge_entity_script_attributes';
 

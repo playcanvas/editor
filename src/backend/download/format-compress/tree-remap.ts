@@ -1,6 +1,8 @@
 export type Obj = Record<string, unknown>;
 
-/** What treeRemap calls per node; a missing method leaves the value untouched. */
+/**
+ * What treeRemap calls per node; a missing method leaves the value untouched.
+ */
 export type Handler = {
     handleTreeMap?: (h: { node: Obj; path: string[] }) => unknown;
     handleTreeKey?: (k: string) => string;

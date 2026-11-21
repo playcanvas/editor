@@ -2,7 +2,9 @@ import { API_PATH } from '../common/base-href';
 import { LOAD_SCRIPT_AFTER_ENGINE, LOAD_SCRIPT_BEFORE_ENGINE } from '../core/constants';
 import type { LaunchConfig } from '../editor-api';
 
-/** An asset as `GET /api/assets/:id` renders it, reduced to what launch reads. */
+/**
+ * An asset as `GET /api/assets/:id` renders it, reduced to what launch reads.
+ */
 export type LaunchAsset = {
     id: number;
     type: string;

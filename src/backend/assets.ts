@@ -266,7 +266,9 @@ type SceneEntity = {
     components?: { script?: { scripts?: Record<string, { attributes?: Record<string, unknown> }> } };
 };
 
-/** The `parse_result` the esm/classic script parsers hand to the `script-attributes` pipeline job. */
+/**
+ * The `parse_result` the esm/classic script parsers hand to the `script-attributes` pipeline job.
+ */
 export type ParseResult = { scripts: Record<string, ParsedScript>; loading: boolean };
 
 const assets = new Map<number, Entry>();
@@ -1574,7 +1576,9 @@ const remapTemplate = (entities: Record<string, TemplateEntity>, given: Record<s
     );
 };
 
-/** The `template-instance` pipeline message a page sends to add instances of templates to a scene. */
+/**
+ * The `template-instance` pipeline message a page sends to add instances of templates to a scene.
+ */
 export type TemplateInstanceData = {
     jobId: string;
     parentId: string;
@@ -1830,7 +1834,9 @@ export const assetThumbnails = async (id: number) => {
     await submit(id, [{ p: ['has_thumbnail'], oi: !!entry.thumbs, od: entry.doc.data.has_thumbnail }]);
 };
 
-/** The `compress` pipeline message data `assets:textures:compress` sends. */
+/**
+ * The `compress` pipeline message data `assets:textures:compress` sends.
+ */
 export type CompressData = {
     asset: number;
     source?: number;

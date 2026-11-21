@@ -52,7 +52,9 @@ const IGNORE_ROOT: Record<string, 1> = {
     name: 1
 };
 
-/** What finding conflicts reads from the entity store. */
+/**
+ * What finding conflicts reads from the entity store.
+ */
 export type Ids = { templateOf: IdMap; ctx: Ctx };
 
 type Frame = {

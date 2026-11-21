@@ -1,4 +1,6 @@
-/** Export static files, relative to `static/export/`. */
+/**
+ * Export static files, relative to `static/export/`.
+ */
 export const STATIC_FILES: readonly string[] = [
     'settings.js',
     'start.js',

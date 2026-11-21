@@ -37,7 +37,9 @@ export type BackendServices = {
         Picked<'users', 'userProjects' | 'userUsage'> &
         Picked<'apps', 'appStarterKits'>;
     projectCreation?: Picked<'projects', 'projectCreate'>;
-    /** Holds more than one project, so creating one leaves the open project as it was. */
+    /**
+     * Holds more than one project, so creating one leaves the open project as it was.
+     */
     multipleProjects?: true;
     projectManagement?: Picked<'projects', 'projectDelete'>;
     projectUnlock?: Picked<'projects', 'projectUnlock'>;

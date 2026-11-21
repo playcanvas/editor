@@ -8,18 +8,24 @@ import { clone, toOps } from './util';
 
 const REPLY = 'template.apply';
 
-/** The documents the template jobs read and change, and the messenger they report on. */
+/**
+ * The documents the template jobs read and change, and the messenger they report on.
+ */
 export type TemplateStore = {
     schema: Schema;
     scenes: () => Promise<SceneDoc[]>;
     templates: () => TemplateDoc[];
     scripts: () => ScriptDoc[];
-    /** Submits at `v`, the version the ops were made from, when given. */
+    /**
+     * Submits at `v`, the version the ops were made from, when given.
+     */
     submit: (collection: 'scenes' | 'assets', id: string | undefined, ops: Op[], v?: number) => Promise<void>;
     send: (name: string, data: unknown) => void;
 };
 
-/** A page's template apply, as the job gets it. Replies echo it back. */
+/**
+ * A page's template apply, as the job gets it. Replies echo it back.
+ */
 export type ApplyJob = {
     template_id: number;
     branch_id: string;
@@ -33,7 +39,9 @@ export type ApplyJob = {
     single_apply?: SingleApply;
 };
 
-/** A template update from a reimport. */
+/**
+ * A template update from a reimport.
+ */
 export type UpdateJob = {
     branch_id: string;
     project_id: number;

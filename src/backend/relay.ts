@@ -3,7 +3,9 @@ import type { RelayRequest, RelayResponse } from '../common/relay-protocol';
 type Port = { postMessage: (data: string) => void };
 type Client = { port: Port; user: number };
 
-/** In-memory implementation of the hosted relay room protocol. */
+/**
+ * In-memory implementation of the hosted relay room protocol.
+ */
 export class Relay {
     #project: number;
 

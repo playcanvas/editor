@@ -11,18 +11,26 @@ type Conn = ReturnType<ShareDB['connect']>;
 
 type AssetData = { type?: string; data?: unknown };
 
-/** What the template jobs need from the worker, passed in so node tests can build one. */
+/**
+ * What the template jobs need from the worker, passed in so node tests can build one.
+ */
 export type TemplateJobsContext = {
     schema: Schema;
     projectId: number;
     branchId: string;
-    /** Every asset document by id, live. */
+    /**
+     * Every asset document by id, live.
+     */
     assets: () => Iterable<[number, AssetData]>;
-    /** Every scene id. */
+    /**
+     * Every scene id.
+     */
     sceneIds: () => number[];
 };
 
-/** The `template-apply` and `template-apply-override` pipeline messages' data. */
+/**
+ * The `template-apply` and `template-apply-override` pipeline messages' data.
+ */
 export type TemplateApplyData = {
     jobId: string;
     entityId: string;

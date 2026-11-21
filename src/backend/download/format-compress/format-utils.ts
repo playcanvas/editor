@@ -18,7 +18,9 @@ const state = { guidCount: 0 };
 
 const keyCode = (i: number) => KEY_CHARS.charCodeAt(i);
 
-/** Resets the known guids and the guid key counter, as hosted does once per export. */
+/**
+ * Resets the known guids and the guid key counter, as hosted does once per export.
+ */
 export const sceneCompressInit = () => {
     knownGuids = {};
     state.guidCount = KEY_CHARS.length ** 2;

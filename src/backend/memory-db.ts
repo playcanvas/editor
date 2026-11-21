@@ -95,7 +95,9 @@ const opsVersion = (ShareDB.MemoryDB.prototype as unknown as { _getVersionSync: 
 export class CowMemoryDB extends ShareDB.MemoryDB {
     declare docs: Record<string, Record<string, Stored>>;
 
-    /** Called after each document is written or deleted. */
+    /**
+     * Called after each document is written or deleted.
+     */
     onWrite?: (collection: string, id: string) => void;
 
     _getVersionSync(collection: string, id: string) {

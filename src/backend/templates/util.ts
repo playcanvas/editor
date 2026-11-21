@@ -14,7 +14,9 @@ const DIGITS = /^\d+$/;
 
 const NULLABLE = new Set(['template_id', 'template_ent_ids']);
 
-/** A failure whose message reaches the page. */
+/**
+ * A failure whose message reaches the page.
+ */
 export class TemplateError extends Error {
     declare known: boolean;
 
@@ -45,7 +47,9 @@ export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 export const isMap = (v: unknown): v is Record<string, unknown> =>
     typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Deep equality: `==` on primitives, own enumerable keys on objects, as hosted compares. */
+/**
+ * Deep equality: `==` on primitives, own enumerable keys on objects, as hosted compares.
+ */
 export const isEqual = (a: unknown, b: unknown) => {
     if (a === b) {
         return true;

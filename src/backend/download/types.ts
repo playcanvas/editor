@@ -1,7 +1,11 @@
-/** File bytes, keyed by `/`-separated path. */
+/**
+ * File bytes, keyed by `/`-separated path.
+ */
 export type Files = Record<string, Uint8Array>;
 
-/** An asset's file block, or one of its variants. */
+/**
+ * An asset's file block, or one of its variants.
+ */
 export type AssetFile = {
     filename: string;
     size?: number;
@@ -11,7 +15,9 @@ export type AssetFile = {
     [key: string]: unknown;
 };
 
-/** The asset data fields the export reads. */
+/**
+ * The asset data fields the export reads.
+ */
 export type AssetData = {
     assets?: (number | string)[];
     jsonAsset?: number | string;
@@ -24,7 +30,9 @@ export type AssetData = {
     [key: string]: unknown;
 };
 
-/** The offline asset document, plus its `id`. */
+/**
+ * The offline asset document, plus its `id`.
+ */
 export type AssetDoc = {
     id: number;
     item_id: string;
@@ -43,14 +51,20 @@ export type AssetDoc = {
     [key: string]: unknown;
 };
 
-/** What the export reads: the project's docs and every byte it writes, so it needs no network. */
+/**
+ * What the export reads: the project's docs and every byte it writes, so it needs no network.
+ */
 export type ExportInput = {
     project: { id: number; name: string; settings: Record<string, unknown> };
 
-    /** The scenes to export, primary first. */
+    /**
+     * The scenes to export, primary first.
+     */
     scenes: { id: number; name: string; data: Record<string, unknown> }[];
 
-    /** Every asset document, folders included, keyed by id. */
+    /**
+     * Every asset document, folders included, keyed by id.
+     */
     assets: Record<string, AssetDoc>;
 
     /**
@@ -59,15 +73,21 @@ export type ExportInput = {
      */
     files: Files;
 
-    /** The export static files, keyed by `STATIC_FILES` path. */
+    /**
+     * The export static files, keyed by `STATIC_FILES` path.
+     */
     statics: Files;
 
-    /** The project thumbnails, keyed `<size>.jpg`, or null without a project image. */
+    /**
+     * The project thumbnails, keyed `<size>.jpg`, or null without a project image.
+     */
     thumbs: Files | null;
     options: { name: string; engineVersion: string; optimizeSceneFormat: boolean };
 };
 
-/** An export failure whose message is shown to the user, as hosted's. */
+/**
+ * An export failure whose message is shown to the user, as hosted's.
+ */
 export class ExportError extends Error {}
 
 /**

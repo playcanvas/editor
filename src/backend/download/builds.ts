@@ -56,7 +56,9 @@ const textSize = (d: Fields, k: string, max: number) => {
 // based on http://docs.aws.amazon.com/AmazonS3/latest/dev/UsingMetadata.html, as hosted names the archive
 const sanitize = (value: string) => value.replace(/[/\\?&^`><{}[\]#%'"~|]/g, '_');
 
-/** A download job, as hosted's `Job.render(true)`. */
+/**
+ * A download job, as hosted's `Job.render(true)`.
+ */
 export type Job = {
     id: number;
     scope: { type: 'user'; id: number };
@@ -67,7 +69,9 @@ export type Job = {
     data: Record<string, unknown>;
 };
 
-/** A download build, as hosted's `BuildJob.render()`. */
+/**
+ * A download build, as hosted's `BuildJob.render()`.
+ */
 export type Build = {
     id: number;
     project_id: number;
@@ -88,7 +92,9 @@ export type Build = {
     duration_ms: number | null;
 };
 
-/** What storage keeps of the builds: the stored builds, and their jobs. */
+/**
+ * What storage keeps of the builds: the stored builds, and their jobs.
+ */
 export type Saved = { builds: Build[]; jobs: Job[] };
 
 /**

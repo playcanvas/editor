@@ -50,7 +50,9 @@ export const REALTIME_URL = 'local:realtime';
 export const MESSENGER_URL = 'local:messenger';
 export const RELAY_URL = 'local:relay';
 
-/** The vendored schema catalog. */
+/**
+ * The vendored schema catalog.
+ */
 export const schema = new Schema(SCHEMA);
 
 export { SCHEMA };

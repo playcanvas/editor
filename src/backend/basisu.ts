@@ -18,7 +18,9 @@ type CreateBasisu = (opts: {
     printErr: (line: string) => void;
 }) => Promise<BasisuModule>;
 
-/** The compress options the hosted `texture-compress-basis` job reads. */
+/**
+ * The compress options the hosted `texture-compress-basis` job reads.
+ */
 export type BasisOptions = {
     alpha?: boolean;
     mipmaps?: boolean;

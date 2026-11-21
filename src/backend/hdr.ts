@@ -1,4 +1,6 @@
-/** A decoded float image: rgb triples, top to bottom, left to right. */
+/**
+ * A decoded float image: rgb triples, top to bottom, left to right.
+ */
 export type FloatImage = { width: number; height: number; data: Float32Array };
 
 const findDoubleNewline = (buf: Uint8Array) => {

@@ -15,7 +15,9 @@ type Conn = ReturnType<ShareDB['connect']>;
 
 type Entry = { doc: ReturnType<Conn['get']>; modified: string };
 
-/** What the store needs from the seeded project, passed in so node tests can build one. */
+/**
+ * What the store needs from the seeded project, passed in so node tests can build one.
+ */
 export type SceneContext = { schema: Schema; projectId: number; branchId: string; userId: number };
 
 const scenes = new Map<number, Entry>();

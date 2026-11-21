@@ -4,7 +4,9 @@ import type * as Syntax from './esm-syntax';
 import type { AssetDoc, Files } from './types';
 import { ExportError } from './types';
 
-/** An import map, as `validateImportMap` leaves it. */
+/**
+ * An import map, as `validateImportMap` leaves it.
+ */
 export type ImportMap = { imports?: Record<string, string> };
 
 // the slice of a typescript node the import walk reads
