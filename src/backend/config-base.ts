@@ -87,7 +87,6 @@ export const UNSUPPORTED_SERVICES: (keyof BackendServices)[] = [
     'diffs',
     'merges',
     'onboarding',
-    'maintenanceNotices',
     'pages'
 ];
 
