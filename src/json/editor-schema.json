@@ -1,5 +1,5 @@
 {
-  "_source": "4435f4fafcc23b4174e204a5ff496aed70bf3a48",
+  "_source": "09b862f90366a8e57b4725f120147bfb313d277d",
   "version": 1,
   "documents": {
     "asset": {
@@ -405,6 +405,13 @@
           "default": 0,
           "readOnly": true,
           "type": "number"
+        },
+        "schema_version": {
+          "readOnly": true,
+          "description": "The migration version the asset was upgraded to; absent on legacy assets.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "scope": {
           "type": "object",
@@ -5620,6 +5627,12 @@
         },
         "scene": {
           "type": "number"
+        },
+        "schema_version": {
+          "readOnly": true,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "version": {
           "type": "number"
@@ -16856,6 +16869,12 @@
         },
         "project": {
           "type": "number"
+        },
+        "schema_version": {
+          "readOnly": true,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
         }
       },
       "required": [
