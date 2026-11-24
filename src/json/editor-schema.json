@@ -1,4 +1,5 @@
 {
+  "_source": "4435f4fafcc23b4174e204a5ff496aed70bf3a48",
   "version": 1,
   "documents": {
     "asset": {
@@ -1793,7 +1794,7 @@
                       },
                       "toneMapping": {
                         "default": 0,
-                        "description": "The tonemapping transform to apply to the final color of the camera. Can be: `pc.TONEMAP_NONE`, `pc.TONEMAP_LINEAR`, `pc.TONEMAP_FILMIC`, `pc.TONEMAP_HEJL`, `pc.TONEMAP_ACES`, `pc.TONEMAP_ACES2`, `pc.TONEMAP_NEUTRAL`.",
+                        "description": "The tonemapping transform to apply to the final color of the camera. Can be: `pc.TONEMAP_NONE`, `pc.TONEMAP_LINEAR`, `pc.TONEMAP_FILMIC`, `pc.TONEMAP_HEJL`, `pc.TONEMAP_ACES`, `pc.TONEMAP_ACES2`, `pc.TONEMAP_NEUTRAL, `pc.TONEMAP_AGX`, `pc.TONEMAP_AGX_PUNCHY`.",
                         "type": "number"
                       },
                       "gammaCorrection": {
@@ -3864,6 +3865,11 @@
                         "description": "The spacing between each letter of the text.",
                         "type": "number"
                       },
+                      "letterSpacing": {
+                        "default": 0,
+                        "description": "Extra space between the letters of the text, as a fraction of the font size, like the CSS letter-spacing property. Negative values tighten the text. Added on top of spacing. Only for text elements.",
+                        "type": "number"
+                      },
                       "color": {
                         "default": [
                           1,
@@ -4123,6 +4129,7 @@
                       "wrapLines",
                       "justify",
                       "spacing",
+                      "letterSpacing",
                       "color",
                       "opacity",
                       "textureAsset",
@@ -8858,6 +8865,162 @@
           "default": false,
           "type": "boolean"
         },
+        "diffuseTransmission": {
+          "default": 0,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "diffuseTransmissionMap": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-editor-type": "asset"
+        },
+        "diffuseTransmissionMapChannel": {
+          "default": "g",
+          "type": "string"
+        },
+        "diffuseTransmissionMapUv": {
+          "default": 0,
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "type": "number"
+        },
+        "diffuseTransmissionMapTiling": {
+          "default": [
+            1,
+            1
+          ],
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "diffuseTransmissionMapOffset": {
+          "default": [
+            0,
+            0
+          ],
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "diffuseTransmissionMapRotation": {
+          "default": 0,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 360
+        },
+        "diffuseTransmissionVertexColor": {
+          "default": false,
+          "type": "boolean"
+        },
+        "diffuseTransmissionVertexColorChannel": {
+          "default": "g",
+          "type": "string"
+        },
+        "diffuseTransmissionColor": {
+          "default": [
+            1,
+            1,
+            1
+          ],
+          "minItems": 3,
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "x-editor-type": "rgb"
+        },
+        "diffuseTransmissionColorMap": {
+          "default": null,
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "x-editor-type": "asset"
+        },
+        "diffuseTransmissionColorMapChannel": {
+          "default": "rgb",
+          "type": "string"
+        },
+        "diffuseTransmissionColorMapUv": {
+          "default": 0,
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "type": "number"
+        },
+        "diffuseTransmissionColorMapTiling": {
+          "default": [
+            1,
+            1
+          ],
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "diffuseTransmissionColorMapOffset": {
+          "default": [
+            0,
+            0
+          ],
+          "minItems": 2,
+          "maxItems": 2,
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "diffuseTransmissionColorMapRotation": {
+          "default": 0,
+          "type": "number",
+          "minimum": 0,
+          "maximum": 360
+        },
+        "diffuseTransmissionColorVertexColor": {
+          "default": false,
+          "type": "boolean"
+        },
+        "diffuseTransmissionColorVertexColorChannel": {
+          "default": "rgb",
+          "type": "string"
+        },
         "emissive": {
           "default": [
             0,
@@ -9916,6 +10079,24 @@
         "sheenGlossVertexColor",
         "sheenGlossVertexColorChannel",
         "sheenGlossInvert",
+        "diffuseTransmission",
+        "diffuseTransmissionMap",
+        "diffuseTransmissionMapChannel",
+        "diffuseTransmissionMapUv",
+        "diffuseTransmissionMapTiling",
+        "diffuseTransmissionMapOffset",
+        "diffuseTransmissionMapRotation",
+        "diffuseTransmissionVertexColor",
+        "diffuseTransmissionVertexColorChannel",
+        "diffuseTransmissionColor",
+        "diffuseTransmissionColorMap",
+        "diffuseTransmissionColorMapChannel",
+        "diffuseTransmissionColorMapUv",
+        "diffuseTransmissionColorMapTiling",
+        "diffuseTransmissionColorMapOffset",
+        "diffuseTransmissionColorMapRotation",
+        "diffuseTransmissionColorVertexColor",
+        "diffuseTransmissionColorVertexColorChannel",
         "emissive",
         "emissiveMap",
         "emissiveMapChannel",
@@ -11266,7 +11447,7 @@
                       },
                       "toneMapping": {
                         "default": 0,
-                        "description": "The tonemapping transform to apply to the final color of the camera. Can be: `pc.TONEMAP_NONE`, `pc.TONEMAP_LINEAR`, `pc.TONEMAP_FILMIC`, `pc.TONEMAP_HEJL`, `pc.TONEMAP_ACES`, `pc.TONEMAP_ACES2`, `pc.TONEMAP_NEUTRAL`.",
+                        "description": "The tonemapping transform to apply to the final color of the camera. Can be: `pc.TONEMAP_NONE`, `pc.TONEMAP_LINEAR`, `pc.TONEMAP_FILMIC`, `pc.TONEMAP_HEJL`, `pc.TONEMAP_ACES`, `pc.TONEMAP_ACES2`, `pc.TONEMAP_NEUTRAL, `pc.TONEMAP_AGX`, `pc.TONEMAP_AGX_PUNCHY`.",
                         "type": "number"
                       },
                       "gammaCorrection": {
@@ -13337,6 +13518,11 @@
                         "description": "The spacing between each letter of the text.",
                         "type": "number"
                       },
+                      "letterSpacing": {
+                        "default": 0,
+                        "description": "Extra space between the letters of the text, as a fraction of the font size, like the CSS letter-spacing property. Negative values tighten the text. Added on top of spacing. Only for text elements.",
+                        "type": "number"
+                      },
                       "color": {
                         "default": [
                           1,
@@ -13596,6 +13782,7 @@
                       "wrapLines",
                       "justify",
                       "spacing",
+                      "letterSpacing",
                       "color",
                       "opacity",
                       "textureAsset",
@@ -15363,6 +15550,19 @@
         },
         "invert": {
           "type": "boolean"
+        },
+        "pxrange": {
+          "description": "The MSDF pixel range. Empty uses the font tools default.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
