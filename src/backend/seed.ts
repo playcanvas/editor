@@ -1,6 +1,7 @@
 import type { Schema } from '@/editor-api/schema';
 
 import ASSETS from '../../static/project/assets.json';
+import { migrateAsset, migrateScene } from '../common/migrate';
 
 import {
     BRANCH_ID,
@@ -32,22 +33,24 @@ const strip = (doc: Record<string, unknown>) =>
  * @returns The scene documents, by id.
  */
 export const createSeedScenes = (schema: Schema, scenes: typeof SCENES = SCENES) =>
-    Object.values(scenes).map(({ id, settings, ...scene }) => ({
-        id: Number(id),
-        data: {
-            ...strip(scene),
-            item_id: id,
-            branch_id: BRANCH_ID,
-            checkpoint_id: 0,
-            scene: Number(id),
-            project_id: PROJECT_ID,
-            settings: {
-                ...settings,
-                physics: { ...schema.scene.getDefaultPhysicsSettings(), ...settings.physics },
-                render: { ...schema.scene.getDefaultRenderSettings(), ...settings.render }
+    Object.values(scenes)
+        .map((scene) => migrateScene(scene).doc as (typeof scenes)[keyof typeof scenes])
+        .map(({ id, settings, ...scene }) => ({
+            id: Number(id),
+            data: {
+                ...strip(scene),
+                item_id: id,
+                branch_id: BRANCH_ID,
+                checkpoint_id: 0,
+                scene: Number(id),
+                project_id: PROJECT_ID,
+                settings: {
+                    ...settings,
+                    physics: { ...schema.scene.getDefaultPhysicsSettings(), ...settings.physics },
+                    render: { ...schema.scene.getDefaultRenderSettings(), ...settings.render }
+                }
             }
-        }
-    }));
+        }));
 
 /**
  * The project and user settings documents the editor expects to already exist: the project
@@ -109,7 +112,8 @@ export const createSeed = (schema: Schema, settings: Record<string, unknown> = P
  * @returns The assets to create in the in-page backend.
  */
 export const createSeedAssets = (assets: Record<string, Record<string, unknown>> = ASSETS): SeedAsset[] =>
-    Object.values(assets).map((asset) => {
+    Object.values(assets).map((raw) => {
+        const asset = migrateAsset(raw).doc;
         const id = Number(asset.id);
         const file = asset.file as { filename?: string } | null;
 

@@ -5,6 +5,8 @@ import StreamSocket from 'sharedb/lib/stream-socket';
 
 import { API_PATH, BASE_HREF } from '@/common/base-href';
 
+import { migrateProjectSettings } from '../common/migrate';
+
 import { PROJECT_IMAGE_SIZES, imagePath, readArchive, writeArchive } from './archive';
 import type { CompressData, Form, ParseResult, Part, TemplateInstanceData } from './assets';
 import {
@@ -815,7 +817,7 @@ const seed = async (options?: SeedOptions) => {
     // engineV2 stays true, see `PROJECT_SETTINGS`
     const settings = (archive || options?.empty) && {
         ...schema.settings.getDefaultProjectSettings(),
-        ...archive?.project.settings,
+        ...(archive && migrateProjectSettings(archive.project.settings).doc),
         engineV2: true
     };
 
