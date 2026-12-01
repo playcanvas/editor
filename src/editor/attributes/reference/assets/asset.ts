@@ -90,6 +90,21 @@ editor.once('load', () => {
             url: 'https://api.playcanvas.com/engine/classes/Asset.html#preload'
         },
         {
+            name: 'asset:folder:exclude',
+            title: 'exclude',
+            subTitle: '{Boolean}',
+            description:
+                'Exclude every asset inside this folder, including subfolders. Excluded assets are not available at runtime and not included in published builds. Shown as mixed when only some of them are excluded.'
+        },
+        {
+            name: 'asset:folder:preload',
+            title: 'preload',
+            subTitle: '{Boolean}',
+            description:
+                'Preload every asset inside this folder, including subfolders, during the preload phase of application set up. Shown as mixed when only some of them are preloaded.',
+            url: 'https://api.playcanvas.com/engine/classes/Asset.html#preload'
+        },
+        {
             name: 'asset:bundles',
             description:
                 'If the asset is included in any Asset Bundles then these are listed here. You can also add the asset to an Asset Bundle by using the dropdown.'
