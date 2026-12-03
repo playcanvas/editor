@@ -3,8 +3,6 @@
  */
 export type FolderFlag = 'exclude' | 'preload';
 
-export const FOLDER_FLAGS: readonly FolderFlag[] = ['exclude', 'preload'];
-
 type AssetLike = {
     get(path: string): unknown;
 };

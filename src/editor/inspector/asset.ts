@@ -3,8 +3,6 @@ import { Container, Button, Menu, BindingObserversToElement, Label } from '@play
 
 import { bytesToHuman, convertDatetime, escapeHtml, isHttpUrl } from '@/common/utils';
 import { LOAD_SCRIPT_AS_ASSET, LOAD_SCRIPT_BEFORE_ENGINE, LOAD_SCRIPT_AFTER_ENGINE } from '@/core/constants';
-import { collectFolderTargets, FOLDER_FLAGS } from '@/editor/assets/folder-flags';
-import type { FolderFlag } from '@/editor/assets/folder-flags';
 
 import { AnimationAssetInspector } from './assets/animation';
 import { AnimationAssetInspectorPreview } from './assets/animation-preview';
@@ -148,20 +146,6 @@ const ATTRIBUTES: Attribute[] = [
         path: 'preload',
         alias: 'preload',
         reference: 'asset:preload',
-        type: 'boolean'
-    },
-    // a folder's flags are never read at runtime, so a folder shows these instead: they read and
-    // write the flag on everything inside it, subfolders included
-    {
-        label: 'Exclude',
-        alias: 'folderExclude',
-        reference: 'asset:folder:exclude',
-        type: 'boolean'
-    },
-    {
-        label: 'Preload',
-        alias: 'folderPreload',
-        reference: 'asset:folder:preload',
         type: 'boolean'
     },
     {
@@ -341,14 +325,6 @@ class AssetInspector extends Container {
 
     private _renameError: Label | null = null;
 
-    // events on the assets inside the selected folders, rebound whenever their contents are re-read
-    private _folderContentEvents: EventHandle[] = [];
-
-    private _folderFlagsTimeout: ReturnType<typeof setTimeout> | null = null;
-
-    // set while the folder flag fields are written from the assets, so that is not taken as a click
-    private _refreshingFolderFlags = false;
-
     constructor(args: Record<string, unknown> = {}) {
         args.flex = true;
 
@@ -467,18 +443,6 @@ class AssetInspector extends Container {
         this._containerButtons.append(this._btnEditSprite);
 
         this._attributesInspector.getField('loadingOrder').on('click', this._onClickLoadingOrder.bind(this));
-
-        // a click on a folder's flag writes it to everything inside. a mixed field ticks on click
-        FOLDER_FLAGS.forEach((flag) => {
-            this._folderFlagField(flag).on('change', (value: boolean | null) => {
-                if (this._refreshingFolderFlags || !this._assets || value === null) {
-                    return;
-                }
-                editor.call('assets:folder:setFlag', this._assets, flag, value);
-                // put the field back in step even when nothing was written, e.g. without write access
-                this._refreshFolderFlags();
-            });
-        });
 
         // one way binding from observers to element for name field
         // because the other way is handled by calling assets:rename
@@ -698,84 +662,6 @@ class AssetInspector extends Container {
         field.parent.class[isMirror ? 'add' : 'remove']('pcui-disabled');
     }
 
-    _folderFlagField(flag: FolderFlag) {
-        return this._attributesInspector.getField(flag === 'exclude' ? 'folderExclude' : 'folderPreload');
-    }
-
-    _isFolderSelection() {
-        return !!this._assets?.length && this._assets.every((asset) => asset.get('type') === 'folder');
-    }
-
-    // only a selection of folders shows the folder flags, which follow the contents from then on
-    _linkFolderFlags() {
-        const folders = this._isFolderSelection();
-        FOLDER_FLAGS.forEach((flag) => {
-            this._folderFlagField(flag).parent.hidden = !folders;
-        });
-        if (!folders) {
-            return;
-        }
-
-        const schedule = this._scheduleFolderFlagsRefresh.bind(this);
-        this._assetEvents.push(editor.on('assets:add', schedule));
-        this._assetEvents.push(editor.on('assets:remove', schedule));
-        this._refreshFolderFlags();
-    }
-
-    // a bulk write sets many assets at once, so their events are folded into one re-read
-    _scheduleFolderFlagsRefresh() {
-        if (this._folderFlagsTimeout) {
-            return;
-        }
-        this._folderFlagsTimeout = setTimeout(() => {
-            this._folderFlagsTimeout = null;
-            this._refreshFolderFlags();
-        });
-    }
-
-    // shows each flag as ticked, unticked or mixed across the folders' contents, and disabled when
-    // nothing inside takes it. listens on everything inside, so moving an asset or subfolder out, or
-    // writing its flag from elsewhere, is picked up
-    _refreshFolderFlags() {
-        this._unbindFolderContentEvents();
-        if (!this._isFolderSelection()) {
-            return;
-        }
-
-        const schedule = this._scheduleFolderFlagsRefresh.bind(this);
-        FOLDER_FLAGS.forEach((flag) => {
-            const targets = editor.call('assets:folder:flagTargets', this._assets, flag) as Observer[];
-            const field = this._folderFlagField(flag);
-
-            this._refreshingFolderFlags = true;
-            try {
-                if (targets.length) {
-                    field.values = targets.map((asset) => !!asset.get(flag));
-                } else {
-                    field.value = false;
-                }
-            } finally {
-                this._refreshingFolderFlags = false;
-            }
-            field.enabled = targets.length > 0;
-            field.parent.class[targets.length ? 'remove' : 'add']('pcui-disabled');
-
-            targets.forEach((asset) => {
-                this._folderContentEvents.push(asset.on(`${flag}:set`, schedule));
-            });
-        });
-
-        // anything inside, subfolders too, can be moved out
-        collectFolderTargets(this._assets, editor.call('assets:list') as Observer[], () => true).forEach((asset) => {
-            this._folderContentEvents.push(asset.on('path:set', schedule));
-        });
-    }
-
-    _unbindFolderContentEvents() {
-        this._folderContentEvents.forEach((evt) => evt.unbind());
-        this._folderContentEvents.length = 0;
-    }
-
     _updateDownloadButton() {
         let disabled = false;
         let hidden = false;
@@ -972,9 +858,6 @@ class AssetInspector extends Container {
         this._toggleAssetField('loadingOrder');
         this._toggleAssetField('data.loadingType');
 
-        // a folder's Exclude / Preload act on its contents
-        this._linkFolderFlags();
-
         // Set source asset attribute link
         this._assetEvents.push(
             this._attributesInspector.getField('source_asset_id').on('click', this._onClickSourceAsset.bind(this))
@@ -1053,12 +936,6 @@ class AssetInspector extends Container {
 
         this._assetEvents.forEach((evt) => evt.unbind());
         this._assetEvents.length = 0;
-
-        this._unbindFolderContentEvents();
-        if (this._folderFlagsTimeout) {
-            clearTimeout(this._folderFlagsTimeout);
-            this._folderFlagsTimeout = null;
-        }
 
         this._assets = null;
 

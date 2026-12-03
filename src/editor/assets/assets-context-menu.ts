@@ -9,6 +9,8 @@ import type { AssetObserver } from '@/editor-api';
 import { formatShortcut } from '../../common/utils';
 
 import { isImportedMaterial } from './asset-flags';
+import { planFlagChanges } from './folder-flags';
+import type { FolderFlag } from './folder-flags';
 
 editor.once('load', () => {
     const services = backend();
@@ -682,6 +684,47 @@ editor.once('load', () => {
     });
     menu.append(menuItemOpenInViewer);
 
+    // folder contents: set Exclude / Preload on every asset inside, subfolders included. the folder
+    // itself stores nothing, so this is an action rather than a setting on the folder
+    const contentsFolders = (): Observer[] => {
+        if (!currentAsset || currentAsset.get('type') !== 'folder') {
+            return [];
+        }
+        // if the right-clicked folder is in the selection, act on every selected folder
+        if (editor.call('selector:type') === 'asset') {
+            const items: Observer[] = editor.call('selector:items');
+            if (items.includes(currentAsset)) {
+                return items.filter((item) => item.get('type') === 'folder');
+            }
+        }
+        return [currentAsset];
+    };
+
+    const contentsActions: { text: string; flag: FolderFlag; value: boolean }[] = [
+        { text: 'Exclude All', flag: 'exclude', value: true },
+        { text: 'Include All', flag: 'exclude', value: false },
+        { text: 'Preload All', flag: 'preload', value: true },
+        { text: "Don't Preload All", flag: 'preload', value: false }
+    ];
+
+    const menuItemContents = new MenuItem({
+        text: 'Contents',
+        icon: icons.folder
+    });
+    const contentsItems = contentsActions.map(({ text, flag, value }) => {
+        const item = new MenuItem({
+            text,
+            onSelect: () => {
+                editor.call('assets:folder:setFlag', contentsFolders(), flag, value);
+            }
+        });
+        menuItemContents.append(item);
+        return item;
+    });
+    if (editor.call('permissions:write')) {
+        menu.append(menuItemContents);
+    }
+
     Object.entries(conversionFormats).forEach(([type, format]) => {
         addNewMenuConvertItem(menuItemQuickConvert, type, format);
     });
@@ -972,6 +1015,16 @@ editor.once('load', () => {
             const hasOnlyModels = modelAssets.length > 0 && textureAssets.length === 0;
             const hasOnlyTextures = textureAssets.length > 0 && modelAssets.length === 0;
             menuItemOpenInViewer.hidden = !(hasOnlyModels || hasOnlyTextures);
+
+            // folder contents - an item is disabled when it would change nothing
+            const folders = contentsFolders();
+            menuItemContents.hidden = !folders.length;
+            if (folders.length) {
+                contentsActions.forEach(({ flag, value }, i) => {
+                    const targets: Observer[] = editor.call('assets:folder:flagTargets', folders, flag);
+                    contentsItems[i].enabled = planFlagChanges(targets, flag, value).length > 0;
+                });
+            }
         } else {
             // no asset
             menuItemReImport.hidden = true;
@@ -991,6 +1044,7 @@ editor.once('load', () => {
             menuItemCreateSlicedSprite.hidden = true;
             menuItemMoveToStore.hidden = true;
             menuItemOpenInViewer.hidden = true;
+            menuItemContents.hidden = true;
         }
     });
 

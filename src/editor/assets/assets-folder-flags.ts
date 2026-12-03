@@ -73,17 +73,16 @@ editor.once('load', () => {
         }
     };
 
-    // sets a flag on every asset inside the folders, subfolders included, as one undoable action.
-    // returns how many assets changed
-    editor.method('assets:folder:setFlag', (folders: Observer[], flag: FolderFlag, value: boolean): number => {
+    // sets a flag on every asset inside the folders, subfolders included, as one undoable action
+    editor.method('assets:folder:setFlag', (folders: Observer[], flag: FolderFlag, value: boolean) => {
         if (!editor.call('permissions:write')) {
-            return 0;
+            return;
         }
 
         const targets = editor.call('assets:folder:flagTargets', folders, flag) as Observer[];
         const changes = planFlagChanges(targets, flag, value);
         if (!changes.length) {
-            return 0;
+            return;
         }
 
         const redo = () =>
@@ -105,6 +104,5 @@ editor.once('load', () => {
         });
 
         redo();
-        return changes.length;
     });
 });
