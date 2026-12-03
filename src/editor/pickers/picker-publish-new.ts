@@ -404,7 +404,7 @@ editor.once('load', () => {
         ...(config.self.flags.hasSnapchatWebLensDownload
             ? [{ t: 'Snapchat Web Lens', v: DOWNLOAD_FORMAT_WEB_LENS }]
             : []),
-        ...(backend().staticDownloads ? [{ t: 'Static Website (Deprecated)', v: DOWNLOAD_FORMAT_STATIC }] : [])
+        ...(backend().staticDownloads ? [{ t: 'Static Website', v: DOWNLOAD_FORMAT_STATIC }] : [])
     ];
 
     fieldDownloadFormat = new SelectInput({
@@ -413,13 +413,6 @@ editor.once('load', () => {
         options: downloadFormatOptions
     });
     containerDownloadOptions.append(fieldDownloadFormat);
-
-    const labelStaticDeprecated = new Label({
-        text: 'Static Website downloads are deprecated. Use NPM + Vite Project instead.',
-        class: 'download-format-deprecated',
-        hidden: true
-    });
-    containerDownloadOptions.append(labelStaticDeprecated);
 
     fieldDownloadFormat.on('change', () => {
         refreshDownloadFormatOptions();
@@ -431,8 +424,6 @@ editor.once('load', () => {
         }
 
         refreshingDownloadFormatOptions = true;
-
-        labelStaticDeprecated.hidden = fieldDownloadFormat?.value !== DOWNLOAD_FORMAT_STATIC;
 
         // the download format only applies to downloads, so publishing keeps its build options
         const npmProject = mode === 'download' && fieldDownloadFormat?.value === DOWNLOAD_FORMAT_NPM;
