@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
-import { register } from 'module';
+import { register, registerHooks } from 'module';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { pathToFileURL } from 'url';
@@ -11,12 +11,11 @@ import ShareDB from 'sharedb';
 import type * as AssetsModule from '../../src/backend/assets';
 import type * as BasisuModule from '../../src/backend/basisu';
 
-// maps the `@/` alias and the json imports, named ones too, the bundler resolves, so the worker's
-// modules load in node
+const SRC = pathToFileURL(join(process.cwd(), 'src')).href;
+
+// loads the json imports, named ones too, the bundler resolves, so the worker's modules load in node
 const HOOKS = `
 import { readFileSync } from 'node:fs';
-const SRC = ${JSON.stringify(pathToFileURL(join(process.cwd(), 'src')).href)};
-export const resolve = (spec, ctx, next) => next(spec.startsWith('@/') ? SRC + spec.slice(1) : spec, ctx);
 export const load = (url, ctx, next) => {
     if (!url.endsWith('.json')) {
         return next(url, ctx);
@@ -70,6 +69,8 @@ describe('basisu', () => {
     const saved = { fetch: g.fetch, location: g.location, createImageBitmap: g.createImageBitmap };
 
     before(async () => {
+        // maps the `@/` alias in a sync hook, which runs ahead of other tests' sync hooks that add `.ts`
+        registerHooks({ resolve: (spec, ctx, next) => next(spec.startsWith('@/') ? SRC + spec.slice(1) : spec, ctx) });
         register(`data:text/javascript,${encodeURIComponent(HOOKS)}`);
         mkdirSync(join(dir, 'module'));
         writeFileSync(join(dir, 'module', 'basisu.mjs'), FAKE_BASISU);
