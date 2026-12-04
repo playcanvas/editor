@@ -22,6 +22,53 @@ type Doc = MigrationDocument;
 
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
+type Shape = { [k: string]: Shape | true };
+
+/**
+ * The keys a stored document has, nested, kept as the document itself can change while the
+ * migration runs.
+ *
+ * @param doc - The stored document.
+ * @returns Its shape.
+ */
+const shape = (doc: Record<string, unknown>): Shape =>
+    Object.fromEntries(Object.entries(doc).map(([k, v]) => [k, object(v) ? shape(v) : true]));
+
+/**
+ * The part of a document that is stored, without the defaults the editor fills in.
+ *
+ * @param doc - The document.
+ * @param stored - The shape of the stored document.
+ * @returns The stored part.
+ */
+const pick = (doc: Record<string, unknown>, stored: Shape): Doc =>
+    Object.fromEntries(
+        Object.keys(stored)
+            .filter((k) => Object.hasOwn(doc, k))
+            .map((k) => {
+                const s = stored[k];
+                return [k, s !== true && object(doc[k]) ? pick(doc[k], s) : doc[k]];
+            })
+    );
+
+/**
+ * Fills in the values a migrated document lacks, nested, as the editor layers its defaults.
+ *
+ * @param doc - The migrated document, changed in place.
+ * @param defaults - The document with the editor defaults.
+ * @returns The filled document.
+ */
+const fill = (doc: Record<string, unknown>, defaults: Record<string, unknown>) => {
+    for (const k of Object.keys(defaults)) {
+        if (!Object.hasOwn(doc, k)) {
+            doc[k] = defaults[k];
+        } else if (object(doc[k]) && object(defaults[k])) {
+            fill(doc[k], defaults[k]);
+        }
+    }
+    return doc;
+};
+
 /**
  * Whether `after` adds or changes a value of `before`. Removals don't count, as some
  * migrations drop fields locally on every load.
@@ -51,7 +98,8 @@ const drift = (before: unknown, editor: unknown, shared: unknown, path: string[]
     if (object(editor) && object(shared)) {
         const b = object(before) ? before : {};
         for (const k of new Set([...Object.keys(editor), ...Object.keys(shared)])) {
-            if (k === 'schema_version' && !path.length) {
+            // neither migration touches the root id, which changes while a new asset loads
+            if ((k === 'schema_version' || k === 'id') && !path.length) {
                 continue;
             }
 
@@ -113,7 +161,7 @@ export const trackMigration = (kind: string, observer: Observer, stored?: Doc) =
     const before = observer.json() as Doc;
 
     // the stored values are those in `before`, so only which keys are stored needs keeping
-    const storedKeys = stored && count < PARITY_MAX ? Object.keys(stored) : null;
+    const storedShape = object(stored) && count < PARITY_MAX ? shape(stored) : null;
     return () => {
         const after = observer.json();
         if (!reported.has(name) && wrote(before, after)) {
@@ -125,14 +173,16 @@ export const trackMigration = (kind: string, observer: Observer, stored?: Doc) =
             return;
         }
         let shared: Doc | null | undefined;
+        let touched = false;
         try {
-            const doc = storedKeys
-                ? Object.fromEntries(storedKeys.filter((k) => Object.hasOwn(before, k)).map((k) => [k, before[k]]))
-                : before;
-            const migrated = runShared(kind, doc);
+            const input = storedShape ? pick(before, storedShape) : before;
+            const migrated = runShared(kind, input);
+
+            // the version stamp alone is not a change
+            touched = !!migrated && wrote({ ...input, schema_version: migrated.schema_version }, migrated);
 
             // the backend migrates the stored document, so defaults are layered on after, as the editor does
-            shared = storedKeys && migrated ? { ...before, ...migrated } : migrated;
+            shared = storedShape && migrated ? fill(migrated, before) : migrated;
         } catch {
             shared = undefined;
         }
@@ -141,7 +191,7 @@ export const trackMigration = (kind: string, observer: Observer, stored?: Doc) =
         let outcome: string;
         if (shared === undefined) {
             outcome = `error.${name}`;
-        } else if (!shared || (!wrote(before, after) && !wrote(before, shared))) {
+        } else if (!shared || (!wrote(before, after) && !touched)) {
             return;
         } else {
             const path = drift(before, after, shared);

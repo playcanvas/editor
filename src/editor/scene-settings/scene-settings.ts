@@ -162,7 +162,7 @@ editor.once('load', () => {
         settings.sync.enabled = editor.call('permissions:write');
 
         // gamma correction migration
-        const tracked = trackMigration('settings.scene', settings);
+        const tracked = trackMigration('settings.scene', settings, editor.call('realtime:scene')?.data?.settings);
         const oldGammaCorrection = settings.get('render.gamma_correction');
         if (oldGammaCorrection !== GAMMA_NONE && oldGammaCorrection !== GAMMA_SRGB) {
             const gammaCorrection = GAMMA_SRGB;
