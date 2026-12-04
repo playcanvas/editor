@@ -329,7 +329,9 @@ export class TemplateThumbnailRenderer extends ThumbnailRenderer {
 
     private _watchMaterial(id: number) {
         const asset = editor.call('assets:get', id) as EditorAsset;
-        if (!asset) {
+
+        // a material shared by several meshes is watched once, so its handle can't be overwritten and leaked
+        if (!asset || this.materialWatches.has(id)) {
             return;
         }
         this.materialWatches.set(
@@ -435,7 +437,7 @@ export class TemplateThumbnailRenderer extends ThumbnailRenderer {
             this.requestFrameId = 0;
         }
 
-        this.scene.unbind('loaded', this.queueRender);
+        this.scene.unbind('loaded', this.handleQueueRender);
 
         this.unwatchDependencies();
 
