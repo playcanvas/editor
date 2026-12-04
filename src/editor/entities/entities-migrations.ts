@@ -33,7 +33,11 @@ editor.once('load', () => {
         // Defer migration to ensure document is ready
         setTimeout(() => {
             entity.history.enabled = false;
-            const tracked = trackMigration('entity', entity);
+            const tracked = trackMigration(
+                'entity',
+                entity,
+                editor.call('realtime:scene')?.data?.entities?.[entity.get('resource_id')]
+            );
 
             // tags
             if (!entity.has('tags')) {
