@@ -158,7 +158,9 @@ class ModelThumbnailRenderer extends ThumbnailRenderer {
 
     _watchMaterial(id: number) {
         const material = editor.call('assets:get', id);
-        if (material) {
+
+        // several mesh instances can map to one material; a second watch would overwrite and leak the first
+        if (material && !this._materialWatches[id]) {
             this._materialWatches[id] = editor.call('assets:material:watch', {
                 asset: material,
                 autoLoad: true,
