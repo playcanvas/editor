@@ -61,25 +61,27 @@ class History extends Events {
     /**
      * Undo last action
      *
+     * @returns A promise that resolves once the action has been undone.
      * @example
      * ```javascript
-     * editor.history.undo();
+     * await editor.history.undo();
      * ```
      */
-    undo() {
-        this._history.undo();
+    undo(): Promise<void> {
+        return this._history.undo();
     }
 
     /**
      * Redo last action
      *
+     * @returns A promise that resolves once the action has been redone.
      * @example
      * ```javascript
-     * editor.history.redo();
+     * await editor.history.redo();
      * ```
      */
-    redo() {
-        this._history.redo();
+    redo(): Promise<void> {
+        return this._history.redo();
     }
 
     /**
