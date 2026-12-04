@@ -24,18 +24,18 @@ driver.method('selection:clear', () => {
 });
 
 // history (undo/redo)
-driver.method('history:undo', () => {
+driver.method('history:undo', async () => {
     const undone = api.history.canUndo;
     if (undone) {
-        api.history.undo();
+        await api.history.undo();
     }
     log(undone ? 'Undo' : 'Undo (nothing to undo)');
     return { data: { undone, canUndo: api.history.canUndo, canRedo: api.history.canRedo } };
 });
-driver.method('history:redo', () => {
+driver.method('history:redo', async () => {
     const redone = api.history.canRedo;
     if (redone) {
-        api.history.redo();
+        await api.history.redo();
     }
     log(redone ? 'Redo' : 'Redo (nothing to redo)');
     return { data: { redone, canUndo: api.history.canUndo, canRedo: api.history.canRedo } };
