@@ -2,7 +2,7 @@ import { Observer } from '@playcanvas/observer';
 import { expect } from 'chai';
 import { afterEach, beforeEach, describe, it } from 'mocha';
 
-import { migrateProjectSettings } from '../../src/common/migrate';
+import { migrateProjectSettings, migrateScene } from '../../src/common/migrate';
 import { trackMigration } from '../../src/common/migration-metrics';
 
 describe('trackMigration', () => {
@@ -89,6 +89,15 @@ describe('trackMigration', () => {
             expect(parity()).to.deep.equal(['editor.migrate.parity.match.asset.json']);
         });
 
+        it('ignores the root id, which changes while a new asset loads', () => {
+            const doc = new Observer({ id: 1, type: 'text', data: {} });
+            const tracked = trackMigration('asset.text', doc);
+            doc.set('i18n', {});
+            doc.set('id', 2);
+            tracked();
+            expect(parity()).to.deep.equal(['editor.migrate.parity.match.asset.text']);
+        });
+
         describe('with the stored document', () => {
             // project settings the shared migration leaves alone, with an editor default for engineV2
             const settings = () => {
@@ -120,10 +129,37 @@ describe('trackMigration', () => {
         });
 
         it('skips documents neither migration touches', () => {
-            const doc = new Observer({ type: 'script', data: { loadingType: 0 }, i18n: {} });
-            const tracked = trackMigration('asset.script', doc);
+            const doc = new Observer({ type: 'html', data: {}, i18n: {} });
+            const tracked = trackMigration('asset.html', doc);
             tracked();
             expect(parity()).to.deep.equal([]);
+        });
+
+        describe('with a stored entity', () => {
+            // a light the shared migration leaves alone, as the editor holds it with its defaults
+            const light = () => {
+                const { entities } = migrateScene({ entities: { e: { name: 'e', components: { light: {} } } } }).doc;
+                const doc = entities.e as { components: { light: Record<string, unknown> } };
+                const { penumbraFalloff: _, ...stored } = doc.components.light;
+                return { doc, stored: { ...doc, components: { light: stored } } };
+            };
+
+            it('counts a match when the editor default is what the backend writes', () => {
+                const { doc, stored } = light();
+                const tracked = trackMigration('entity', new Observer(doc), stored);
+                tracked();
+                expect(parity()).to.deep.equal(['editor.migrate.parity.match.entity']);
+            });
+
+            it('counts a mismatch when the editor default differs', () => {
+                const { doc, stored } = light();
+                doc.components.light.penumbraFalloff = 2;
+                const tracked = trackMigration('entity', new Observer(doc), stored);
+                tracked();
+                expect(parity()).to.deep.equal([
+                    'editor.migrate.parity.mismatch.entity.components.light.penumbraFalloff'
+                ]);
+            });
         });
     });
 });
