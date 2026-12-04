@@ -19,6 +19,10 @@ const FLUSH_TIMEOUT = 1000;
 // the name changed across the Chrome 145 loopback/LAN split, so try each, first match wins.
 const LOCAL_ACCESS_PERMISSIONS = ['loopback-network', 'local-network', 'local-network-access'];
 
+// the server serves one editor per port, so editor tabs agree over this channel on which one holds it
+const CHANNEL = 'playcanvas-editor-mcp';
+const TAB = crypto.randomUUID();
+
 type Status = 'connecting' | 'connected' | 'disconnected';
 type Role = 'editor' | 'runtime';
 type MethodResult = { data?: any; error?: string; meta?: Record<string, any> };
@@ -66,6 +70,41 @@ class MCPConnection extends Events {
     private _blocked: string | null = null;
 
     private _fallback: ((name: string, args: any[]) => MethodResult | Promise<MethodResult> | null) | null = null;
+
+    private _channel = new BroadcastChannel(CHANNEL);
+
+    // when this tab's socket opened, so the newest claim wins
+    private _claimed = 0;
+
+    // another tab took the port; reclaim it once that tab goes away
+    private _yielded = false;
+
+    constructor() {
+        super();
+
+        this._channel.onmessage = ({ data }) => {
+            if (data.port !== this._port || data.tab === TAB) {
+                return;
+            }
+            if (data.type === 'claim' && this._status !== 'disconnected') {
+                // newest wins; the tab id breaks a tie so exactly one side yields
+                if (data.time > this._claimed || (data.time === this._claimed && data.tab > TAB)) {
+                    this.disconnect();
+                    this._yielded = true;
+                    log('Another editor tab took over the MCP connection');
+                }
+            } else if (data.type === 'release' && this._yielded) {
+                this.connect(this._port, this._role);
+            }
+        };
+
+        // reclaimed by a tab that yielded to this one
+        addEventListener('pagehide', () => {
+            if (this._status === 'connected') {
+                this._channel.postMessage({ type: 'release', port: this._port, tab: TAB });
+            }
+        });
+    }
 
     get status() {
         return this._status;
@@ -123,6 +162,7 @@ class MCPConnection extends Events {
         this._port = port;
         this._role = role;
         this._forceClosed = false;
+        this._yielded = false;
 
         this._setStatus('connecting');
         log(`Connecting to ws://${HOST}:${port}`);
@@ -156,6 +196,8 @@ class MCPConnection extends Events {
                     project: config?.project?.id ?? null
                 })
             );
+            this._claimed = Date.now();
+            this._channel.postMessage({ type: 'claim', port: this._port, time: this._claimed, tab: TAB });
             this._setStatus('connected');
             log('Connected');
         };
@@ -195,6 +237,8 @@ class MCPConnection extends Events {
 
     disconnect() {
         this._forceClosed = true;
+        this._yielded = false;
+        this._claimed = 0;
         this._methods.get('files:transfer:clear')?.();
         if (this._connectTimeout) {
             clearTimeout(this._connectTimeout);
