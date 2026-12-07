@@ -6,7 +6,15 @@ editor.on('load', async () => {
     // Register the service worker
     const { error, swc, worker } = await registerSW('/editor/scene/js/url-map.sw.js');
     if (error) {
-        console.error(error);
+        // esm scripts load through the sw, so explain the failure instead of letting their imports 401
+        editor.method('sw:initialize', () => {
+            if (editor.call('assets:list').some((asset: Observer) => editor.call('assets:isModule', asset))) {
+                console.error(
+                    `${error.replace(/\.$/, '')}. ESM scripts can't load without it. Allow site data for ${location.host} and disable extensions or privacy settings that block service workers, then reload.`
+                );
+            }
+            return Promise.resolve();
+        });
         return;
     }
 
