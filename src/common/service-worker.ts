@@ -21,7 +21,12 @@ export const registerSW = async (
     }
 
     // Register an es module type sw with origin scope
-    const registration = await swc.register(scriptURL, { scope, type: 'module' });
+    const registration = await swc.register(scriptURL, { scope, type: 'module' }).catch((err: Error) => err);
+    if (registration instanceof Error) {
+        return {
+            error: `Service worker registration failed: ${registration.message}`
+        };
+    }
 
     // Wait for the service worker to become active
     await swc.ready;
