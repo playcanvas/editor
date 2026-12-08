@@ -217,6 +217,7 @@ editor.once('load', () => {
 
         const ownerDropdown = new SelectInput({
             class: 'owner-dropdown',
+            type: 'number',
             options: possibleOwners.map((owner) => {
                 return { v: owner.id, t: owner.full_name };
             }),
