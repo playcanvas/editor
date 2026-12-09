@@ -1,7 +1,7 @@
 import type { EventHandle, Observer, ObserverList } from '@playcanvas/observer';
 import { Container, Button, Menu, BindingObserversToElement, Label } from '@playcanvas/pcui';
 
-import { bytesToHuman, convertDatetime, escapeHtml, isHttpUrl } from '@/common/utils';
+import { bytesToHuman, convertDatetime, encodeFileUrl, escapeHtml, isHttpUrl } from '@/common/utils';
 import { LOAD_SCRIPT_AS_ASSET, LOAD_SCRIPT_BEFORE_ENGINE, LOAD_SCRIPT_AFTER_ENGINE } from '@/core/constants';
 
 import { AnimationAssetInspector } from './assets/animation';
@@ -248,28 +248,23 @@ const isTextureAsset = (asset) => {
 
 // handle opening a list of assets
 editor.method('assets:open', (assets) => {
-    const hostname = window.location.hostname;
-    const encodeUrl = (url) => {
-        return encodeURIComponent(`https://${hostname}${url}`);
-    };
-
     const modelUrls = [];
     const textureUrls = [];
 
     assets.forEach((asset) => {
         if (isModelAsset(asset)) {
-            modelUrls.push(`load=${encodeUrl(asset.get('file.url'))}`);
+            modelUrls.push(`load=${encodeFileUrl(asset.get('file.url'))}`);
         } else if (isTextureAsset(asset)) {
             const isRGBM = !!asset.get('data.rgbm');
 
-            textureUrls.push(`load=${encodeUrl(asset.get('file.url'))}`);
+            textureUrls.push(`load=${encodeFileUrl(asset.get('file.url'))}`);
             if (isRGBM) {
                 textureUrls.push('type=rgbm');
             }
 
             const basisUrl = asset.get('file.variants.basis.url');
             if (basisUrl) {
-                textureUrls.push(`load=${encodeUrl(basisUrl)}`);
+                textureUrls.push(`load=${encodeFileUrl(basisUrl)}`);
                 if (isRGBM) {
                     textureUrls.push('type=rgbm');
                 }

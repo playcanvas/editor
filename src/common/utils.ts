@@ -367,6 +367,17 @@ export const isHttpUrl = (url: unknown) => {
 };
 
 /**
+ * Encodes a file url as an absolute, query-safe url for viewer and tool links.
+ * Relative urls resolve against the page; absolute ones are kept as they are.
+ * @param url - The file url, relative or absolute
+ * @param base - The url to resolve relative urls against
+ * @returns The encoded absolute url
+ */
+export const encodeFileUrl = (url: string, base = window.location.href) => {
+    return encodeURIComponent(new URL(url, base).href);
+};
+
+/**
  * Converts camel case to title case.
  * @param str - The string to convert
  * @returns The converted string

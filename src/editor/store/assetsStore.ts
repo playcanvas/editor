@@ -2,7 +2,7 @@ import type { Container } from '@playcanvas/pcui';
 import filenamify from 'filenamify/browser';
 
 import { service } from '@/common/supports';
-import { bytesToHuman } from '@/common/utils';
+import { bytesToHuman, encodeFileUrl } from '@/common/utils';
 import { config } from '@/editor/config';
 
 import { BaseStore, EMPTY_THUMBNAIL_IMAGE, STORE_ITEM_PAGE_SIZE } from './baseStore';
@@ -112,11 +112,6 @@ class AssetsStore extends BaseStore {
 
     _prepareViewerUrl(item: { id: string }, assets: { file?: { filename: string }; id: string; type: string }[]) {
         // model viewer with the first asset in the list
-        const hostname = window.location.hostname;
-        const encodeUrl = (url: string) => {
-            return encodeURIComponent(`https://${hostname}${url}`);
-        };
-
         const modelUrls = [];
         const textureUrls = [];
 
@@ -127,9 +122,9 @@ class AssetsStore extends BaseStore {
 
             const url = `${config.url.api}/store/assets/${asset.id}/file/${asset.file.filename}`;
             if (this._isModelAsset(asset) && modelUrls.length === 0) {
-                modelUrls.push(encodeUrl(url));
+                modelUrls.push(encodeFileUrl(url));
             } else if (this._isTextureAsset(asset)) {
-                textureUrls.push(encodeUrl(url));
+                textureUrls.push(encodeFileUrl(url));
             }
         }
 
