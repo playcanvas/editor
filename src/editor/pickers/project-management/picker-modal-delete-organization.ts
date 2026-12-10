@@ -50,7 +50,9 @@ editor.once('load', () => {
     inputElement.on('change', () => {
         validateInput();
     });
-    inputElement.dom.addEventListener('paste', (e) => e.preventDefault());
+    inputElement.input.addEventListener('input', () => {
+        validateInput();
+    });
 
     // delete button, which moves the organization's projects to the root user first
     const deletable = !!(backend().accountManagement && backend().projectTransfer);
@@ -90,7 +92,8 @@ editor.once('load', () => {
 
     // controller to detect whether input is valid and therefore delete button should be displayed or not
     const validateInput = () => {
-        deleteButton.enabled = deletable && organization.full_name === inputElement.value;
+        deleteButton.enabled =
+            deletable && organization.full_name.normalize('NFC') === inputElement.value.normalize('NFC');
     };
 
     // method to transfer all organization projects to current user on deleting org with projects
