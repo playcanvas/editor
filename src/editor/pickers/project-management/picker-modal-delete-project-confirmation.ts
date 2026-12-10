@@ -41,7 +41,9 @@ editor.once('load', () => {
     inputElement.on('change', () => {
         validateInput(inputElement.value);
     });
-    inputElement.dom.addEventListener('paste', (e) => e.preventDefault());
+    inputElement.input.addEventListener('input', () => {
+        validateInput(inputElement.value);
+    });
 
     const cancelButton = button({ kind: 'secondary', text: 'Cancel' });
     cancelButton.on('click', () => {
@@ -71,7 +73,7 @@ editor.once('load', () => {
 
     // determines whether the input matches the project title and therefore delete button can be enabled
     const validateInput = (userInput) => {
-        deleteButton.enabled = userInput === currentProject.name;
+        deleteButton.enabled = userInput.normalize('NFC') === currentProject.name.normalize('NFC');
     };
 
     // method to display panel
