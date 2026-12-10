@@ -16,6 +16,10 @@ const FIT_HEIGHT = 'pcui-select-input-fit-height';
 // the owner list's margin from its field
 const LIST_GAP = 4;
 
+// how often a fork's job is checked in case its job update is missed, and how long to wait for it
+const FORK_POLL_INTERVAL = 5000;
+const FORK_TIMEOUT = 5 * 60 * 1000;
+
 editor.once('load', () => {
     // GLOBAL VARIABLES
     // the form's values: a kit's, or the project being forked
@@ -387,6 +391,64 @@ editor.once('load', () => {
             });
         }
 
+        // a fork is ready once its job ends; its job update can also come before the create replies, or be
+        // missed while the messenger is down, so listen from the start, re-check on reconnect and poll
+        let job = null;
+        let settled = false;
+        let poll;
+        let timer;
+        let reconnect;
+        const settle = () => {
+            settled = true;
+            evt?.unbind();
+            reconnect?.unbind();
+            clearInterval(poll);
+            clearTimeout(timer);
+        };
+        const check = () => {
+            // the job's status sits on the job; the fork's id sits in its data
+            service('jobs')
+                .jobGet({ jobId: job })
+                .on('load', (status, res) => {
+                    if (settled || res.status === 'running') {
+                        return;
+                    }
+                    settle();
+                    if (res.status === 'error') {
+                        toggleLoader(false);
+                        editor.call(
+                            'picker:project:buildAlert',
+                            sidebar,
+                            res.messages?.[0] ?? 'Could not fork the project'
+                        );
+                    } else {
+                        done(res.data.forked_id);
+                    }
+                });
+        };
+        if (data.fork_from) {
+            evt = editor.on('messenger:job.update', (msg) => {
+                if (job === null) {
+                    heard.set(msg.job.id, msg);
+                } else if (msg.job.id === job) {
+                    check();
+                }
+            });
+            reconnect = editor.on('messenger:connected', () => job !== null && check());
+
+            // the fork may still finish, so point to the projects list rather than fail
+            timer = setTimeout(() => {
+                settle();
+                toggleLoader(false);
+                editor.emit('projects:changed');
+                editor.call(
+                    'picker:project:buildAlert',
+                    sidebar,
+                    'The fork is taking longer than expected. It will appear in your projects once it is ready.'
+                );
+            }, FORK_TIMEOUT);
+        }
+
         editor.call(
             'projects:create',
             data,
@@ -400,32 +462,17 @@ editor.once('load', () => {
                 }
 
                 // every other kit is a fork: wait for the fork job, then offer to open the project
-                const jobId = result.id;
-
-                evt = editor.on('messenger:job.update', (msg) => {
-                    if (!jobId || jobId === msg.job.id) {
-                        evt.unbind();
-
-                        // get job
-                        // the job's status sits on the job; the fork's id sits in its data
-                        service('jobs')
-                            .jobGet({ jobId: msg.job.id })
-                            .on('load', (status, job) => {
-                                if (job.status === 'error') {
-                                    toggleLoader(false);
-                                    editor.call('picker:project:buildAlert', sidebar, job.messages[0]);
-                                } else {
-                                    done(job.data.forked_id);
-                                }
-                            });
-                    }
-                });
+                if (settled) {
+                    return;
+                }
+                job = result.id;
+                if (heard.has(job)) {
+                    check();
+                }
+                poll = setInterval(check, FORK_POLL_INTERVAL);
             },
             (err) => {
-                // unsubscribe from messenger job.update
-                if (evt) {
-                    evt.unbind();
-                }
+                settle();
 
                 toggleLoader(false);
 
