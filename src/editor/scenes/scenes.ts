@@ -83,7 +83,8 @@ editor.once('load', () => {
     // Rename a scene. There is no REST call for it: the name lives on the scene's realtime doc,
     // which the backend copies to the scene list. The loaded scene is renamed through its open
     // doc, as the settings panel does, so every view of it follows `scene:name`; any other scene
-    // through a one-off fetch of its doc, dropped again once the op is acknowledged.
+    // through a one-off fetch of its doc, dropped again once the op is acknowledged unless the
+    // scene was opened in the meantime.
     editor.method(
         'scenes:rename',
         (uniqueId: number | string, name: string, callback?: () => void, errorCallback?: (error: unknown) => void) => {
@@ -119,7 +120,9 @@ editor.once('load', () => {
             const existing = connection.getExisting('scenes', String(uniqueId));
             const doc = existing ?? connection.get('scenes', String(uniqueId));
             const done = (err?: unknown) => {
-                if (!existing) {
+                // opening the scene mid-rename hands this same cached doc to the scene loader,
+                // which subscribes to it, so drop it only while nothing else has taken it up
+                if (!existing && !doc.subscribed && !doc.wantSubscribe && !doc.hasPending()) {
                     doc.destroy();
                 }
                 if (err) {
