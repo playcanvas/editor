@@ -1,5 +1,5 @@
 import { expect } from 'chai';
-import { describe, it } from 'mocha';
+import { after, before, describe, it } from 'mocha';
 
 import type { CowMemoryDB } from '../../src/backend/memory-db';
 import { openSandbox, startSaving, storage } from '../../src/backend/persist';
@@ -69,6 +69,11 @@ const fake = () => {
 };
 
 describe('local persistence', () => {
+    // each test plays a worker that would release the sandbox lock on dying, which one node process
+    // can't, so the lock is left out as on node 22
+    before(() => Object.defineProperty(navigator, 'locks', { value: undefined, configurable: true }));
+    after(() => delete (navigator as { locks?: unknown }).locks);
+
     it('stores the rest of a flush when a download zip does not fit, and keeps that build out', async () => {
         const { data, quota, indexedDB } = fake();
         Object.assign(globalThis, { indexedDB });
