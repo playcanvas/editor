@@ -29,6 +29,13 @@ export const startBuild = async (page: Page, kind: Kind) => {
     const scenes = page.waitForResponse(/\/api\/projects\/\d+\/scenes/);
     await page.locator(`.builds-toolbar > .${kind}`).click();
     await scenes;
+
+    // downloads default to npm + vite, a project to build rather than a site to serve
+    if (kind === 'download') {
+        const dropdown = page.locator('.picker-publish-new .download-format-dropdown');
+        await dropdown.locator('.pcui-select-input-value').click();
+        await dropdown.locator('[id="static"]').click();
+    }
     await page.locator(`.picker-publish-new > .form-footer > .${ACTION[kind]}.pcui-button:not(.pcui-disabled)`).click();
     await buildArtifact(page, kind).waitFor({ state: 'visible', timeout: JOB_TIMEOUT });
 };

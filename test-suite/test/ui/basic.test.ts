@@ -456,6 +456,10 @@ test.describe('publish/download', () => {
         const dropdown = form.locator('.download-format-dropdown');
         const options = form.locator('.options').filter({ has: page.getByText('Options', { exact: true }) });
         const sourcemaps = options.locator('.field').filter({ hasText: 'Generate Source Maps' }).locator('.pcui-boolean-input');
+
+        // the build options belong to the static format, and downloads default to npm + vite
+        await dropdown.locator('.pcui-select-input-value').click();
+        await dropdown.locator('[id="static"]').click();
         await setTick(sourcemaps, true);
 
         await dropdown.locator('.pcui-select-input-value').click();

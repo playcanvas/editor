@@ -40,8 +40,11 @@ test.describe('code-editor', () => {
         script = await makeScript(editorPage);
     });
 
-    test.afterEach(async ({ editorPage }) => {
+    test.afterEach(async ({ editorPage, codeEditorPage }) => {
         const ids = created.splice(0);
+
+        // an open code editor refetches a deleted script's file and logs its 401
+        await codeEditorPage.close();
         await editorPage.evaluate(async (list) => {
             const assets = window.editor.api.globals.assets;
             const targets = list.flatMap((id) => {
