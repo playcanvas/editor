@@ -34,4 +34,3 @@ jobs:
                   node-version: 26.x
             - run: npm ci
             - run: npm run lint
-
