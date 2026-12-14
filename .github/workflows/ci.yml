@@ -53,8 +53,8 @@ jobs:
             - run: npm test
             - run: npm run test:api
 
-    e2e:
-        name: Test / E2E (${{ matrix.browser }})
+    e2e-shard:
+        name: Test / E2E (${{ matrix.browser }}, ${{ matrix.shard }}/3)
         needs: build
         runs-on: ubuntu-latest
         # the browsers and their system libraries come with the image; keep its tag on the suite's playwright version
@@ -64,25 +64,57 @@ jobs:
             matrix:
                 # firefox and webkit join once the offline backend passes in them
                 browser: [chromium]
+                shard: [1, 2, 3]
         steps:
             - uses: actions/checkout@v7
-            - uses: ./.github/actions/setup
+
+            # a pass is recorded under everything but the docs, hashed before installs and builds
+            # touch the tree, so an unchanged tree skips its run
+            - id: key
+              run: echo "key=e2e-${{ matrix.browser }}-${{ matrix.shard }}-${{ hashFiles('**', '!**/*.md') }}" >> "$GITHUB_OUTPUT"
+            - id: passed
+              uses: actions/cache/restore@v6
+              with:
+                  path: .e2e-passed
+                  key: ${{ steps.key.outputs.key }}
+                  lookup-only: true
+            - if: steps.passed.outputs.cache-hit != 'true'
+              uses: ./.github/actions/setup
               with:
                   suite: true
-            - uses: actions/download-artifact@v7
+            - if: steps.passed.outputs.cache-hit != 'true'
+              uses: actions/download-artifact@v7
               with:
                   name: dist
                   path: dist
-            - run: npm test
+            - if: steps.passed.outputs.cache-hit != 'true'
+              run: npm test -- --shard=${{ matrix.shard }}/3
               working-directory: test-suite
               env:
                   PC_BACKEND: offline
                   PC_BROWSERS: ${{ matrix.browser }}
+            - if: steps.passed.outputs.cache-hit != 'true'
+              run: touch .e2e-passed
+            - if: steps.passed.outputs.cache-hit != 'true'
+              uses: actions/cache/save@v6
+              with:
+                  path: .e2e-passed
+                  key: ${{ steps.key.outputs.key }}
             - uses: actions/upload-artifact@v7
               if: failure()
               with:
-                  name: test-results-${{ matrix.browser }}
+                  name: test-results-${{ matrix.browser }}-${{ matrix.shard }}
                   path: |
                       test-suite/test-results
                       test-suite/playwright-report
                   retention-days: 5
+
+    # the one required e2e check, whatever the browsers and shards
+    e2e:
+        name: Test / E2E
+        needs: e2e-shard
+        if: always()
+        runs-on: ubuntu-latest
+        steps:
+            - if: needs.e2e-shard.result != 'success'
+              run: exit 1
