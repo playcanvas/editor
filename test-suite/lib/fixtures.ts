@@ -74,7 +74,7 @@ export const test = base.extend<EditorFixtures, WorkerFixtures>({
             const keeper = await editorContext.newPage();
             await keeper.goto(`${OFFLINE_ORIGIN}${OFFLINE_WORKER_URL}`);
             await keeper.evaluate(([url, name]) => {
-                (window as any).keep = new SharedWorker(url, { name }).port;
+                (window as Window & { keep?: MessagePort }).keep = new SharedWorker(url, { name }).port;
             }, [OFFLINE_WORKER_URL, OFFLINE_WORKER_NAME]);
 
             await page.goto(editorSceneUrl(OFFLINE_SCENE_ID, { disableBubbles: true }));

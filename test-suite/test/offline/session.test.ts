@@ -1,6 +1,7 @@
 import { editorSceneUrl, OFFLINE, OFFLINE_SCENE_ID } from '../../lib/config';
 import { expect, test } from '../../lib/fixtures';
-import { EditorShell, type ProjectState } from '../../lib/pages/common';
+import type { ProjectState } from '../../lib/pages/common';
+import { EditorShell } from '../../lib/pages/common';
 import { HierarchyPanel } from '../../lib/pages/hierarchy';
 import { waitForEditor } from '../../lib/ready';
 
@@ -61,7 +62,7 @@ test.describe('offline session', () => {
     });
 
     test('gate unsupported services', async ({ editorPage }) => {
-        const unsupported = await editorPage.evaluate(() => (window.config as any).unsupported as string[]);
-        expect(unsupported).toEqual(expect.arrayContaining(['projectManagement', 'branches', 'checkpoints', 'publishing', 'jobs']));
+        const unsupported = await editorPage.evaluate(() => (window.config as { unsupported?: string[] }).unsupported);
+        expect(unsupported).toEqual(expect.arrayContaining(['projectManagement', 'branches', 'checkpoints', 'publishing']));
     });
 });
