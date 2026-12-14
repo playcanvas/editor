@@ -79,9 +79,8 @@ retries and skips. Local and CI runs retain failure traces and screenshots. Vide
 For overlapping runs, give each a distinct `--output` directory and set separate
 `PLAYWRIGHT_HTML_OUTPUT_DIR` and `PLAYWRIGHT_JSON_OUTPUT_FILE` paths to prevent overwrites.
 
-[Test Suite / CI](../.github/workflows/test-suite-ci.yml) runs lint and types.
-[Test Suite / Run](../.github/workflows/test-suite-run.yml) builds the frontend, runs `npm test`
-and uploads reports for manual and PR-label runs.
+[Test Suite / CI](../.github/workflows/test-suite-ci.yml) runs lint, types and, on every pull request and
+push, the full suite against the offline backend, uploading reports when it fails.
 
 The monorepo's `suite:editor` label runs separately through SnapCI. It builds
 `suites/editor` from the published test image pinned to the Editor submodule SHA,

@@ -34,3 +34,39 @@ jobs:
                   node-version: 26.x
             - run: npm ci
             - run: npm run lint
+
+    test:
+        name: Test (offline)
+        # playwright can't install chromium on ubuntu 26.04 yet, which ubuntu-latest now resolves to
+        runs-on: ubuntu-24.04
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: 26.x
+                  cache: npm
+                  cache-dependency-path: |
+                      package-lock.json
+                      test-suite/package-lock.json
+            - run: |
+                  npm ci
+                  npm ci --prefix test-suite
+            - uses: actions/cache@v6
+              with:
+                  path: ~/.cache/ms-playwright
+                  key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('test-suite/package-lock.json') }}
+            - run: npx playwright install --with-deps chromium
+              working-directory: test-suite
+            - run: npm run build
+            - run: npm test
+              working-directory: test-suite
+              env:
+                  PC_BACKEND: offline
+            - uses: actions/upload-artifact@v7
+              if: failure()
+              with:
+                  name: test-results-offline
+                  path: |
+                      test-suite/test-results
+                      test-suite/playwright-report
+                  retention-days: 5

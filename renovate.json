@@ -16,7 +16,7 @@
             "rangeStrategy": "pin"
         },
         {
-            "matchFileNames": [".github/workflows/test-suite-run.yml"],
+            "matchFileNames": [".github/workflows/test-suite-ci.yml"],
             "matchDatasources": ["github-runners"],
             "matchPackageNames": ["ubuntu"],
             "allowedVersions": "<26"
