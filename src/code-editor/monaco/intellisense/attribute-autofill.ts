@@ -21,6 +21,12 @@ type ParseAttribute = {
 
 const OWNER = 'attribute-autofill';
 
+// a reload or close aborts the script fetches in flight, which isn't a failure worth reporting
+let unloading = false;
+addEventListener('pagehide', () => {
+    unloading = true;
+});
+
 const fetchTypes = async (url: string): Promise<string> => {
     const typesURL = url.replace(/(\.min|\.dbg|\.prf)?\.js$/, '.d.ts');
     const res = await fetch(typesURL);
@@ -212,6 +218,9 @@ const fetchModuleScripts = async (
                             return [path, content] as [string, string];
                         })
                         .catch((e) => {
+                            if (unloading) {
+                                return null;
+                            }
                             // eslint-disable-next-line @typescript-eslint/no-unused-expressions -- tagged template call sets sentry fingerprint for grouping
                             log.error`failed to fetch esm script ${path}: ${e}`;
                             return null;
@@ -518,6 +527,11 @@ editor.once('load', () => {
                 return;
             }
             const [scripts, deletedFiles] = await fetchModuleScripts(fileCache, [path]);
+
+            // closing the tab or deleting the asset disposes the model during the fetch
+            if (model.isDisposed()) {
+                return;
+            }
             scripts.push([path, value]);
             scripts.push(['/playcanvas.d.ts', types]);
 
