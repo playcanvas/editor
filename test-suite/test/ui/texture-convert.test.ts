@@ -1,11 +1,13 @@
 import type { BrowserContext, Page } from '@playwright/test';
 
 import { checkCookieAccept, deleteProject, importProject } from '../../lib/common';
-import { editorBlankUrl, editorUrl } from '../../lib/config';
+import { editorBlankUrl, editorUrl, OFFLINE } from '../../lib/config';
 import { JOB_TEST_TIMEOUT } from '../../lib/constants';
 import { expect, test } from '../../lib/fixtures';
 import { middleware } from '../../lib/middleware';
 import { waitForEditor } from '../../lib/ready';
+
+test.skip(OFFLINE, 'offline: its project comes from projectImport');
 
 type Asset = Exclude<ReturnType<typeof window.editor.api.globals.assets.get>, null>;
 

@@ -615,7 +615,8 @@ editor.once('load', () => {
     };
 
     const projectsNav = navItem('E139', 'Projects', () => setFilter('all'));
-    navItem('E129', 'Explore', () => window.open(`${config.url.home}/explore/featured`, '_blank'));
+    // public projects, linked like the docs
+    navItem('E129', 'Explore', () => window.open('https://playcanv.as/', '_blank'));
     navItem('E232', 'Docs', () => window.open('https://developer.playcanvas.com/', '_blank'));
 
     // recents and organizations scroll, so storage and the account row stay pinned at the bottom

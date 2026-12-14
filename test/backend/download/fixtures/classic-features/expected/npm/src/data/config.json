@@ -1,0 +1,269 @@
+{
+    "application_properties": {
+        "engineV2": true,
+        "antiAlias": true,
+        "batchGroups": [],
+        "fillMode": "FILL_WINDOW",
+        "resolutionMode": "AUTO",
+        "height": 720,
+        "width": 1280,
+        "use3dPhysics": false,
+        "enableWebGpu": true,
+        "enableGlslTranspilation": true,
+        "enableWebGl2": true,
+        "powerPreference": "high-performance",
+        "preserveDrawingBuffer": false,
+        "scripts": [
+            43,
+            44
+        ],
+        "transparentCanvas": false,
+        "useDevicePixelRatio": true,
+        "useModelV2": false,
+        "useKeyboard": true,
+        "useMouse": true,
+        "useGamepads": false,
+        "useTouch": true,
+        "vr": false,
+        "loadingScreenScript": "48",
+        "importMap": null,
+        "externalScripts": [],
+        "enableSharedArrayBuffer": false,
+        "layers": {
+            "0": {
+                "transparentSortMode": 3,
+                "opaqueSortMode": 2,
+                "name": "World"
+            },
+            "1": {
+                "transparentSortMode": 3,
+                "opaqueSortMode": 2,
+                "name": "Depth"
+            },
+            "2": {
+                "transparentSortMode": 3,
+                "opaqueSortMode": 0,
+                "name": "Skybox"
+            },
+            "3": {
+                "transparentSortMode": 3,
+                "opaqueSortMode": 0,
+                "name": "Immediate"
+            },
+            "4": {
+                "transparentSortMode": 1,
+                "opaqueSortMode": 1,
+                "name": "UI"
+            }
+        },
+        "layerOrder": [
+            {
+                "layer": 0,
+                "enabled": true,
+                "transparent": false
+            },
+            {
+                "layer": 1,
+                "enabled": true,
+                "transparent": false
+            },
+            {
+                "layer": 2,
+                "enabled": true,
+                "transparent": false
+            },
+            {
+                "layer": 0,
+                "enabled": true,
+                "transparent": true
+            },
+            {
+                "layer": 3,
+                "enabled": true,
+                "transparent": false
+            },
+            {
+                "layer": 3,
+                "enabled": true,
+                "transparent": true
+            },
+            {
+                "layer": 4,
+                "enabled": true,
+                "transparent": true
+            }
+        ],
+        "i18nAssets": [],
+        "useLegacyAmmoPhysics": false,
+        "useLegacyScripts": true,
+        "maxAssetRetries": 5,
+        "withCredentials": false,
+        "maxConcurrentRequests": 128,
+        "editor": {},
+        "serviceWorker": true,
+        "libraries": []
+    },
+    "scenes": [
+        {
+            "name": "Lit",
+            "url": "scenes/lit.json"
+        }
+    ],
+    "assets": {
+        "42": {
+            "name": "Lib.wasm",
+            "type": "wasm",
+            "file": {
+                "filename": "Lib.wasm",
+                "size": 8,
+                "hash": "c6006650182737e2b09bada7fc077481",
+                "url": "assets/Modules/Lib.wasm"
+            },
+            "data": {
+                "moduleName": "Lib",
+                "glueScriptId": 43,
+                "fallbackScriptId": 44,
+                "loadingType": 0
+            },
+            "preload": false,
+            "tags": [],
+            "i18n": {},
+            "id": "42"
+        },
+        "43": {
+            "name": "Lib.wasm.js",
+            "type": "script",
+            "file": {
+                "filename": "Lib.wasm.js",
+                "size": 55,
+                "hash": "42951a2e7348adf6d349519e5fcf3d66",
+                "url": "assets/Modules/Lib.wasm.js"
+            },
+            "data": {
+                "order": 100,
+                "scripts": {},
+                "lastParsedHash": "0",
+                "loadingType": 0
+            },
+            "preload": false,
+            "tags": [],
+            "i18n": {},
+            "id": "43"
+        },
+        "44": {
+            "name": "Lib.js",
+            "type": "script",
+            "file": {
+                "filename": "Lib.js",
+                "size": 71,
+                "hash": "b2a4bba7a714a2ed55596317e7ba63d8",
+                "url": "assets/Modules/Lib.js"
+            },
+            "data": {
+                "order": 100,
+                "scripts": {},
+                "lastParsedHash": "0",
+                "loadingType": 0
+            },
+            "preload": false,
+            "tags": [],
+            "i18n": {},
+            "id": "44"
+        },
+        "45": {
+            "name": "Pack",
+            "type": "bundle",
+            "file": {
+                "filename": "Pack.tar",
+                "variants": {
+                    "basis": {
+                        "filename": "Pack-basis.tar",
+                        "url": "assets/Bundles/Pack-basis.tar"
+                    }
+                },
+                "url": "assets/Bundles/Pack.tar"
+            },
+            "data": {
+                "assets": [
+                    46,
+                    47
+                ]
+            },
+            "preload": true,
+            "tags": [],
+            "i18n": {},
+            "id": "45"
+        },
+        "46": {
+            "name": "tile.png",
+            "type": "texture",
+            "file": {
+                "filename": "tile.png",
+                "size": 83,
+                "hash": "5535ba2f52b4022948ff6eb452deca93",
+                "variants": {
+                    "basis": {
+                        "filename": "tile.basis",
+                        "size": 189,
+                        "hash": "566c30611be68fa9f55be99c5de2f906",
+                        "sizeGzip": 137,
+                        "opt": 4,
+                        "quality": 128,
+                        "compressionMode": "etc",
+                        "noFlip": false,
+                        "url": "assets/Bundles/tile.basis"
+                    }
+                },
+                "url": "files/assets/46/1/tile.png"
+            },
+            "data": {
+                "addressu": "repeat",
+                "addressv": "repeat",
+                "minfilter": "linear_mip_linear",
+                "magfilter": "linear",
+                "anisotropy": 1,
+                "rgbm": false,
+                "srgb": true,
+                "mipmaps": true
+            },
+            "preload": true,
+            "tags": [],
+            "i18n": {},
+            "id": "46"
+        },
+        "47": {
+            "name": "level.json",
+            "type": "json",
+            "file": {
+                "filename": "level.json",
+                "size": 11,
+                "hash": "2d0cc87e2c8b758dbd35bc8541640e9e",
+                "url": "assets/Bundles/level.json"
+            },
+            "data": null,
+            "preload": false,
+            "tags": [],
+            "i18n": {},
+            "id": "47"
+        },
+        "48": {
+            "name": "loading.js",
+            "type": "script",
+            "file": {
+                "filename": "loading.js",
+                "size": 50,
+                "hash": "9c64590c2e2c997ba216fe9e75d6986d",
+                "url": "files/assets/48/1/loading.js"
+            },
+            "data": {
+                "order": 100,
+                "scripts": {},
+                "lastParsedHash": "0"
+            },
+            "preload": false,
+            "tags": [],
+            "i18n": {},
+            "id": "48"
+        }
+    }
+}

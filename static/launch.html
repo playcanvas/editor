@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <base href="__BASE_HREF__api/assets/files/" />
+    <title>Blank | Launch</title>
+
+    <meta name='robots' content='noindex' />
+    <meta name='viewport' content='width=device-width, initial-scale=1, maximum-scale=1, minimum-scale=1, user-scalable=no, viewport-fit=cover' />
+
+    <link href='__BASE_HREF__css/launch.css' rel='stylesheet' />
+    <link rel='icon' type='image/png' href='__BASE_HREF__static/img/favicon_launcher.png' />
+
+    <!-- Empty style tag used to add css -->
+    <style></style>
+</head>
+<body>
+    <!-- stands in for the server's injected config: sets config and routes the page's requests and sockets to the local backend,
+         then, once it has the project's assets, picks the hosted template the project gets and adds its import map, before engine
+         scripts, engine, after engine scripts, canvas bootstrap and launch bundle in that template's order. a classic script, so
+         no module load starts before the import map is in -->
+    <script src='__BASE_HREF__js/backend/launch.js'></script>
+</body>
+</html>

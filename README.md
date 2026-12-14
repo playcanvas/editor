@@ -1,6 +1,6 @@
 # PlayCanvas Editor
 
-[![Status](https://img.shields.io/github/actions/workflow/status/playcanvas/editor/.github%2Fworkflows%2Ftest-suite-run.yml?label=test%20suite)](https://github.com/playcanvas/editor/actions/workflows/test-suite-run.yml)
+[![Status](https://img.shields.io/github/actions/workflow/status/playcanvas/editor/.github%2Fworkflows%2Ftest-suite-ci.yml?branch=main&label=test%20suite)](https://github.com/playcanvas/editor/actions/workflows/test-suite-ci.yml?query=branch%3Amain)
 [![Github Release](https://img.shields.io/github/v/release/playcanvas/editor)](https://github.com/playcanvas/editor/releases)
 [![License](https://img.shields.io/github/license/playcanvas/editor)](https://github.com/playcanvas/editor/blob/main/LICENSE)
 [![Discord](https://img.shields.io/badge/Discord-5865F2?style=flat&logo=discord&logoColor=white&color=black)](https://discord.gg/RSaMRzg)
@@ -9,9 +9,9 @@
 
 | [User Manual](https://developer.playcanvas.com/user-manual/editor) | [API Reference](https://api.playcanvas.com/editor) | [Blog](https://blog.playcanvas.com) | [Forum](https://forum.playcanvas.com) |
 
-The PlayCanvas Editor is a visual editing environment for building WebGL/WebGPU/WebXR apps. It can be accessed at https://playcanvas.com.
+The PlayCanvas Editor is a visual editing environment for building WebGL, WebGPU and WebXR apps. It can be accessed at https://playcanvas.com. This repository is the Editor's frontend. It also runs on its own in your browser, with no account or server.
 
-![Editor](https://raw.githubusercontent.com/playcanvas/editor/refs/heads/main/images/editor.png)
+![Editor](images/editor.png)
 
 You can see more projects built using the Editor on the [PlayCanvas website](https://playcanvas.com/explore).
 
@@ -22,43 +22,64 @@ You can see more projects built using the Editor on the [PlayCanvas website](htt
 
 Coding agents: start from the [Editor guides index](https://developer.playcanvas.com/user-manual/editor/llms.txt) and the [Editor API index](https://api.playcanvas.com/editor/llms.txt), which link a Markdown version of every page.
 
-## Local Development
+## Quick start
 
-To initialize a local development environment for the Editor Frontend, ensure you have [Node.js](https://nodejs.org/) 18 or later installed. Follow these steps:
+You need [Node.js](https://nodejs.org/) 22.22 or later (see `.nvmrc`).
 
-1. Clone the repository:
+```sh
+git clone https://github.com/playcanvas/editor.git
+cd editor
+npm install
+npm run dev
+```
 
-    ```sh
-    git clone https://github.com/playcanvas/editor.git
-    cd editor
-    ```
+Open http://localhost:3487/editor/scene/1. The Editor loads a blank project that lives in your browser.
 
-2. Install dependencies:
+## Two ways to run your build
 
-    ```sh
-    npm install
-    ```
+| Feature                         | Local | Hosted |
+| ------------------------------- | :---: | :----: |
+| Scenes and entities             |   ✓   |   ✓    |
+| Asset import and Basis textures |   ✓   |   ✓    |
+| Templates                       |   ✓   |   ✓    |
+| Scripts and the code editor     |   ✓   |   ✓    |
+| Launch                          |   ✓   |   ✓    |
+| Project import and export       |   ✓   |   ✓    |
+| Account                         |   ✗   |   ✓    |
+| Your own, saved projects        |   ✗   |   ✓    |
+| Asset store                     |   ✗   |   ✓    |
+| Publishing and downloads        |   ✗   |   ✓    |
+| Version control                 |   ✗   |   ✓    |
+| Collaboration                   |   ✗   |   ✓    |
+| Project and team management     |   ✗   |   ✓    |
 
-3. Build the Editor frontend and start a local web server:
+Local mode opens at `localhost:3487/editor/scene/1` and resets when the last tab closes. Hosted opens your scene on playcanvas.com with your frontend (see below).
 
-    ```sh
-    npm run dev
-    ```
+Locally, the asset store offers only the Ammo, Basis and Draco modules.
 
-4. Open the Editor at [playcanvas.com](https://playcanvas.com) and append the query parameter `use_local_frontend` to load the development build:
+### Hosted, with your frontend
 
-    ```
-    https://playcanvas.com/editor/scene/<YOUR_SCENE_ID>?use_local_frontend
-    ```
+Open a scene on [playcanvas.com](https://playcanvas.com) and add the `use_local_frontend` query parameter:
 
-    This will load the Editor frontend from `http://localhost:3487` instead of the production build.
+```
+https://playcanvas.com/editor/scene/<YOUR_SCENE_ID>?use_local_frontend
+```
 
-> [!NOTE]
-> This query parameter is also supported in the code editor and launch page
+The page loads the frontend from `http://localhost:3487` instead of the production build. The code editor and launch page support the same parameter.
 
-## Library integration testing
+## Testing
 
-The Editor is built on the following open source libraries:
+### Unit tests
+
+`npm test` runs the Mocha tests in `test/`, covering the local backend, shared code, editor modules and scripting. `npm run test:api` builds the Editor API tests and runs them in Karma.
+
+### End-to-end tests
+
+The [Playwright](https://playwright.dev/) suite in `test-suite/` runs the Editor, code editor and launch page against a real backend. [test-suite/README.md](test-suite/README.md) covers setup, running single specs and writing tests.
+
+## Working on dependent libraries
+
+The Editor is built on these open source libraries:
 
 | Library                                                   | Details                                     |
 | --------------------------------------------------------- | ------------------------------------------- |
@@ -67,85 +88,11 @@ The Editor is built on the following open source libraries:
 | [PCUI](https://github.com/playcanvas/pcui)                | Front-end component library                 |
 | [PCUI-Graph](https://github.com/playcanvas/pcui-graph)    | PCUI plugin for rendering node-based graphs |
 
-To test the integration of these libraries, use [npm link](https://docs.npmjs.com/cli/v9/commands/npm-link). Follow these steps:
+To test a local copy of one with the Editor, use [npm link](https://docs.npmjs.com/cli/v9/commands/npm-link):
 
-1. Create a global link from source
-
-    ```sh
-    cd <library>
-    npm link
-    ```
-
-2. Create a link to the global link
-
-    ```sh
-    cd editor
-    npm link <library>
-    ```
-
-## Test Suite
-
-The test suite for the PlayCanvas Editor uses [Playwright](https://playwright.dev/) for end-to-end testing.
-
-![Playwright](./test-suite/images/playwright.png)
-
-### Tests
-
-Tests are split into two categories:
-
-- `test-suite/test/api` - tests for the Editor API behavior
-- `test-suite/test/ui` - tests for the Editor UI behavior
-
-### Running Tests
-
-To run the test suite ensure you have [Docker](https://www.docker.com/) installed. Follow these steps:
-
-1. Create a `.env` file based on the [template](.env.template)
-
-    ```env
-    PC_HOST=playcanvas.com
-    PC_LOGIN_HOST=login.playcanvas.com
-    PC_LAUNCH_HOST=launch.playcanvas.com
-    PC_LOCAL_FRONTEND=<true|false>
-    PC_COOKIE_NAME=pc_auth
-    PC_COOKIE_VALUE=<playcanvas-cookie>
-    ```
-
-> [!IMPORTANT]
-> The account used must be an existing account. Create one [here](https://login.playcanvas.com)
-
-2. Run the container with Docker compose
-
-    ```sh
-    docker compose up
-    ```
-
-3. Stop the container with Docker compose
-
-    ```sh
-    docker compose down --remove-orphans
-    ```
-
-> [!NOTE]
-> To build the image from source instead of pulling from the registry append the `--build` flag
-
-### Test Suite Local Development
-
-To create new tests, ensure you have [Node.js](https://nodejs.org/) 18 or later installed. Follow these steps:
-
-1. Install dependencies:
-
-    ```sh
-    cd test-suite
-    npx playwright install --with-deps
-    npm install
-    ```
-
-2. Create tests and put them into the respective folders. For dynamic recording of tests run this command:
-
-    ```sh
-    npm run codegen
-    ```
-
-> [!NOTE]
-> Run `npm run` for the full list of npm scripts
+```sh
+cd <library>
+npm link
+cd ../editor
+npm link <library>
+```

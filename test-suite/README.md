@@ -9,7 +9,7 @@ Use Node >= 22. From the repository root:
 
 ```sh
 npm ci
-npm run build                 # or npm run develop for a watched build
+npm run build                 # or npm run dev for a watched build
 cd test-suite
 npm ci
 npx playwright install chromium
@@ -24,6 +24,9 @@ Configure `.env`:
 - `PC_HEADER_NAME`, `PC_HEADER_VALUE`: access header, if required by the environment.
 - `PC_LOCAL_FRONTEND=true`: load local bundles. Playwright serves `dist/` on port 3487
   and can reuse an existing local server. Unset to test deployed bundles.
+
+- `PC_BACKEND=offline`: run against the offline backend instead (see below). Unset for the
+  online backends.
 
 ## Run
 
@@ -53,6 +56,21 @@ Tests delete their own projects during teardown. The separate clean config authe
 and deletes `e2e-` projects from other runs older than two hours, preserving projects with
 missing or unreadable creation dates.
 
+## Offline backend
+
+With `PC_BACKEND=offline`, `npm test` runs the same suite against the in-browser local backend
+(`src/backend/*`). Build from the root without `--mode online`; Playwright serves `dist/` on
+port 3487. No accounts, cookies or hosts are needed, so the other variables are ignored.
+
+- Each worker's browser context gets its own SharedWorker, seeded fresh from `static/project`,
+  so workers never share state. The worker project is the seed's blank scene
+  (`OFFLINE_SCENE_ID`), and a keeper page holds the SharedWorker open across editor reloads.
+- Specs that need a service the offline backend doesn't supply are skipped with an `offline:`
+  reason. The list of missing services is `UNSUPPORTED_SERVICES` in
+  `src/backend/config-base.ts`. Collaboration specs skip because there is one user, and the
+  blank project page has no offline shell.
+- `test/offline/` holds offline-only specs. `npm run test:clean` has nothing to do offline.
+
 ## Reports and CI
 
 Runs write `playwright-report/` and `test-results/results.json`, including durations,
@@ -61,12 +79,10 @@ retries and skips. Local and CI runs retain failure traces and screenshots. Vide
 For overlapping runs, give each a distinct `--output` directory and set separate
 `PLAYWRIGHT_HTML_OUTPUT_DIR` and `PLAYWRIGHT_JSON_OUTPUT_FILE` paths to prevent overwrites.
 
-[Test Suite / CI](../.github/workflows/test-suite-ci.yml) runs lint and types.
-[Test Suite / Run](../.github/workflows/test-suite-run.yml) builds the frontend, runs `npm test`
-and uploads reports for manual and PR-label runs.
+[Test Suite / CI](../.github/workflows/test-suite-ci.yml) runs lint and types on every pull request and push.
 
 The monorepo's `suite:editor` label runs separately through SnapCI. It builds
-`suites/editor` from the published test image pinned to the Editor submodule SHA,
+`suites/editor` from the Editor submodule at its pinned SHA,
 injects backend test configuration and runs `npm test` against DEV. A failed suite
 fails the SnapCI job. This path does not call the GitHub test workflow or use local
 frontend artifacts; suites are skipped in non-DEV environments.

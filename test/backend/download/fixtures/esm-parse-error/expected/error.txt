@@ -1,0 +1,1 @@
+Script Error. In script '/scripts/broken.mjs' 10:13. Expression expected.

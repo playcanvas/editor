@@ -571,6 +571,11 @@ editor.once('load', () => {
     editor.method('picker:project:open', (id: number, ownerId: number, option?: string, options: typeof view = {}) => {
         view = options;
         openId = id;
+
+        // switch now: callers such as picker-builds-publish flag their hide handlers only around this call
+        select(fallback(option));
+        sync();
+
         editor.call('projects:getOne', id, (res) => {
             currentProject = res;
             refreshUI();
@@ -586,8 +591,6 @@ editor.once('load', () => {
                 overlay.hidden = false;
             });
         });
-        select(fallback(option));
-        sync();
     });
 
     // switches the open picker to a section, or to the view's default when it doesn't show that one

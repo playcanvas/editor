@@ -511,6 +511,14 @@ editor.once('load', () => {
     });
     rightPanel.append(itemsContainer);
 
+    // empty-state shown when a store lists no items
+    const noItems = new Label({
+        class: 'no-store-items',
+        text: 'No assets found',
+        hidden: true
+    });
+    rightPanel.append(noItems);
+
     // one tooltip, moved to each rebuilt store upload button
     const publishTooltip = backend().storePublishing
         ? null
@@ -566,6 +574,7 @@ editor.once('load', () => {
         const timeoutId = setTimeout(() => {
             toggleProgress(true);
         }, 500);
+        noItems.hidden = true;
 
         let tags = null;
         let searchString = searchBar.value.trim();
@@ -576,7 +585,7 @@ editor.once('load', () => {
             tags = [searchString.substring(1)];
             searchString = '';
         }
-        let newItems;
+        let newItems = [];
         try {
             newItems = await store.load(selectedFilter, searchString, tags, sortDescending);
         } catch (err) {
@@ -601,6 +610,7 @@ editor.once('load', () => {
     // reloads the storeItems that are currently in view in the CMS main panel
     const refreshStore = (startItem = 0) => {
         itemsContainer.hidden = store.items.length === 0;
+        noItems.hidden = !itemsContainer.hidden;
         for (let i = startItem; i < store.items.length; i++) {
             if (store.items[i].enabled) {
                 buildStoreUI(itemsContainer, store.items[i]);

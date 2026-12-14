@@ -65,6 +65,32 @@ declare global {
     }
 }
 
+// the vendored schema catalog; declared rather than resolved so tsc never has to infer a type for
+// 600 KB of JSON
+declare module '@/json/editor-schema.json' {
+    const schema: Record<string, unknown>;
+    export default schema;
+}
+
+// sharedb's own in-process socket, used by the local backend worker to speak the realtime server's
+// wire protocol; @types/sharedb does not cover it
+declare module 'sharedb/lib/stream-socket' {
+    import type { Duplex } from 'stream';
+
+    export default class StreamSocket {
+        readyState: number;
+        /** the server half, handed to `backend.listen()` */
+        stream: Duplex;
+        onmessage: (e: { data: string }) => void;
+        onclose: (reason?: string) => void;
+        onerror: (err: unknown) => void;
+        onopen: () => void;
+        _open(): void;
+        send(data: string): void;
+        close(reason?: string): void;
+    }
+}
+
 // @playcanvas/font-tools ships as JSDoc-typed JS with no .d.ts — declare the subset we use
 declare module '@playcanvas/font-tools' {
     /** default glyph cell size in px, as passed to msdfgen */

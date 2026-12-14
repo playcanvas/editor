@@ -1,0 +1,117 @@
+{
+    "application_properties": {
+        "engineV2": true,
+        "antiAlias": true,
+        "batchGroups": [],
+        "fillMode": "FILL_WINDOW",
+        "resolutionMode": "AUTO",
+        "height": 720,
+        "width": 1280,
+        "use3dPhysics": false,
+        "enableWebGpu": false,
+        "enableGlslTranspilation": false,
+        "enableWebGl2": true,
+        "powerPreference": "high-performance",
+        "preserveDrawingBuffer": false,
+        "scripts": [],
+        "transparentCanvas": false,
+        "useDevicePixelRatio": true,
+        "useModelV2": false,
+        "useKeyboard": true,
+        "useMouse": true,
+        "useGamepads": false,
+        "useTouch": true,
+        "vr": false,
+        "loadingScreenScript": null,
+        "importMap": null,
+        "externalScripts": [],
+        "enableSharedArrayBuffer": false,
+        "layers": {
+            "0": {
+                "transparentSortMode": 3,
+                "opaqueSortMode": 2,
+                "name": "World"
+            },
+            "1": {
+                "transparentSortMode": 3,
+                "opaqueSortMode": 2,
+                "name": "Depth"
+            },
+            "2": {
+                "transparentSortMode": 3,
+                "opaqueSortMode": 0,
+                "name": "Skybox"
+            },
+            "3": {
+                "transparentSortMode": 3,
+                "opaqueSortMode": 0,
+                "name": "Immediate"
+            },
+            "4": {
+                "transparentSortMode": 1,
+                "opaqueSortMode": 1,
+                "name": "UI"
+            }
+        },
+        "layerOrder": [
+            {
+                "layer": 0,
+                "enabled": true,
+                "transparent": false
+            },
+            {
+                "layer": 1,
+                "enabled": true,
+                "transparent": false
+            },
+            {
+                "layer": 2,
+                "enabled": true,
+                "transparent": false
+            },
+            {
+                "layer": 0,
+                "enabled": true,
+                "transparent": true
+            },
+            {
+                "layer": 3,
+                "enabled": true,
+                "transparent": false
+            },
+            {
+                "layer": 3,
+                "enabled": true,
+                "transparent": true
+            },
+            {
+                "layer": 4,
+                "enabled": true,
+                "transparent": true
+            }
+        ],
+        "i18nAssets": [],
+        "useLegacyAmmoPhysics": false,
+        "useLegacyScripts": false,
+        "maxAssetRetries": 5,
+        "withCredentials": false,
+        "maxConcurrentRequests": 128,
+        "editor": {},
+        "libraries": []
+    },
+    "scenes": [
+        {
+            "name": "Many",
+            "url": "scenes/many.json"
+        },
+        {
+            "name": "Some",
+            "url": "scenes/some.json"
+        },
+        {
+            "name": "Few",
+            "url": "scenes/few.json"
+        }
+    ],
+    "assets": {}
+}

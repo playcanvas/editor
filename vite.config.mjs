@@ -16,6 +16,16 @@ const production = process.env.NODE_ENV === 'production';
 
 const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 
+// the path the build's files and local api are served under, e.g. /editor/_local/ on playcanvas.com, where
+// the local pages keep the hosted editor's urls
+const BASE_HREF = process.env.BASE_HREF || '/';
+if (!/^\/(.+\/)?$/.test(BASE_HREF)) {
+    throw new Error(`BASE_HREF must start and end with a slash: ${BASE_HREF}`);
+}
+
+// the shells' placeholder for BASE_HREF
+const BASE_PLACEHOLDER = '__BASE_HREF__';
+
 // must match the release the sentry client reports under (see src/common/sentry.ts)
 const SENTRY_RELEASE = `playcanvas-editor@${pkg.version}`;
 
@@ -37,18 +47,63 @@ const VIRTUAL_INPUT = 'virtual:empty';
 const VIRTUAL_RESOLVED = '\0virtual:empty';
 const NOOP_OUTPUT = '.noop.js';
 
+// destinations are relative to the output directory
 const STATIC_ASSETS = [
-    { src: 'node_modules/monaco-editor/min/vs', dest: 'dist/js/monaco-editor/min/vs' },
-    { src: 'node_modules/monaco-themes/themes', dest: 'dist/json/monaco-themes' },
-    { src: 'src/json/monaco-themes', dest: 'dist/json/monaco-themes' },
-    { src: 'static/json', dest: 'dist/static/json' },
-    { src: 'static/img', dest: 'dist/static/img' },
-    { src: 'static/fonts', dest: 'dist/static/fonts' },
-    { src: 'src/wasm/lodepng', dest: 'dist/wasm/lodepng' },
-    { src: 'src/wasm/codecs', dest: 'dist/wasm/codecs' },
-    { src: 'node_modules/@playcanvas/msdfgen-wasm/dist/msdfgen.wasm', dest: 'dist/js/msdfgen.wasm' },
-    { src: 'node_modules/@playcanvas/attribute-parser/dist/libs.d.ts', dest: 'dist/types/libs.d.ts' }
+    { src: 'node_modules/monaco-editor/min/vs', dest: 'js/monaco-editor/min/vs' },
+    { src: 'node_modules/monaco-themes/themes', dest: 'json/monaco-themes' },
+    { src: 'src/json/monaco-themes', dest: 'json/monaco-themes' },
+    { src: 'static/json', dest: 'static/json' },
+    { src: 'static/img', dest: 'static/img' },
+    { src: 'static/fonts', dest: 'static/fonts' },
+    { src: 'src/wasm/lodepng', dest: 'wasm/lodepng' },
+    { src: 'src/wasm/codecs', dest: 'wasm/codecs' },
+    { src: 'node_modules/@playcanvas/msdfgen-wasm/dist/msdfgen.wasm', dest: 'js/msdfgen.wasm' },
+    { src: 'node_modules/@playcanvas/attribute-parser/dist/libs.d.ts', dest: 'types/libs.d.ts' }
 ];
+
+const ENGINE_VERSION = pkg.devDependencies.playcanvas;
+const ENGINE_BUILD = 'node_modules/playcanvas/build';
+
+// the local shells, the launch page's canvas bootstrap and hosted's basis and draco
+// decoders, vendored from hosted, the seeded project's asset files, and the engine, named like
+// the cdn's so the engine settings panel shows its version
+const LOCAL_ASSETS = [
+    { src: 'static/index.html', dest: 'index.html' },
+    { src: 'static/editor-blank.html', dest: 'editor-blank.html' },
+    { src: 'static/code-editor.html', dest: 'code-editor.html' },
+    { src: 'static/launch.html', dest: 'launch.html' },
+    { src: 'static/js/pc-bootstrap.js', dest: 'js/pc-bootstrap.js' },
+    { src: 'static/module', dest: 'module' },
+    { src: 'static/project/files', dest: 'static/project/files' },
+    { src: 'static/project/thumbnails', dest: 'static/project/thumbnails' },
+
+    // the download export's files, fetched at their source paths (see `STATIC_FILES`)
+    { src: 'static/export', dest: 'static/export' },
+    { src: 'static/js/pc-bootstrap.js', dest: 'static/js/pc-bootstrap.js' },
+    { src: `${ENGINE_BUILD}/playcanvas.min.js`, dest: `js/engine/playcanvas-${ENGINE_VERSION}.min.js` },
+    { src: `${ENGINE_BUILD}/playcanvas.min.mjs`, dest: `js/engine/playcanvas-${ENGINE_VERSION}.min.mjs` },
+    { src: `${ENGINE_BUILD}/playcanvas.d.ts`, dest: `js/engine/playcanvas-${ENGINE_VERSION}.d.ts` }
+];
+
+const OUT_DIR = 'dist';
+
+// the pages whose offline shell loads a local backend bootstrap before the page bundle
+const LOCAL_PAGES = ['editor', 'editor-blank', 'launch', 'code-editor'];
+
+// which shell answers each hosted route, since local mode has no server to render them
+/** @type {[RegExp, string][]} */
+const LOCAL_SHELLS = [
+    [/^\/editor\/?$/, '/editor-blank.html'],
+    [/^\/editor\/code\//, '/code-editor.html'],
+    [/^\/editor\/(scene|project)\//, '/index.html'],
+    [new RegExp(`^${BASE_HREF}\\d+$`), '/launch.html']
+];
+
+// `assets-mapping.ts` registers the service worker at its hosted path under the base (see `SW_URL` in
+// src/common/base-href.ts) and claims the hosted editor's pages, or the root without a base
+const LOCAL_SW_ROUTE = `${BASE_HREF}editor/scene/js/url-map.sw.js`;
+const LOCAL_SW_FILE = `${BASE_HREF}js/backend/api.sw.js`;
+const LOCAL_SW_SCOPE = BASE_HREF === '/' ? '/' : '/editor';
 
 const STUBBED_NODE_MODULES = ['worker_threads', 'path', 'fs'];
 // the font-generate worker bundles msdfgen-wasm, whose node-only branches pull these in
@@ -95,13 +150,18 @@ const color = {
  * Infers file vs directory from whether src has a file extension.
  *
  * @param {{ src: string, dest: string }[]} assets - Assets to copy.
+ * @param {string} out - The output directory the destinations are relative to.
  */
-const copy = (assets) => {
-    for (const { src, dest } of assets) {
+const copy = (assets, out) => {
+    for (const { src, dest: rel } of assets) {
         if (!fs.existsSync(src)) {
             continue;
         }
-        if (path.extname(src)) {
+        const dest = path.join(out, rel);
+        if (src.endsWith('.html')) {
+            fs.mkdirSync(path.dirname(dest), { recursive: true });
+            fs.writeFileSync(dest, fs.readFileSync(src, 'utf8').replaceAll(BASE_PLACEHOLDER, BASE_HREF));
+        } else if (path.extname(src)) {
             fs.mkdirSync(path.dirname(dest), { recursive: true });
             fs.copyFileSync(src, dest);
         } else {
@@ -112,19 +172,21 @@ const copy = (assets) => {
 };
 
 const SASS_DIR = 'sass';
-const SASS_OUT_DIR = 'dist/css';
 
 /**
  * Compiles all top-level .scss files in SASS_DIR through sass-embedded + postcss/autoprefixer.
+ *
+ * @param {string} out - The output directory.
  */
-const compileSass = async () => {
+const compileSass = async (out) => {
+    const cssDir = `${out}/css`;
     const files = fs.readdirSync(SASS_DIR).filter((f) => f.endsWith('.scss'));
     const processor = postcss([autoprefixer]);
 
     await Promise.all(
         files.map(async (file) => {
             const src = `${SASS_DIR}/${file}`;
-            const dest = `${SASS_OUT_DIR}/${file.replace('.scss', '.css')}`;
+            const dest = `${cssDir}/${file.replace('.scss', '.css')}`;
 
             console.log(color.cyan(`${color.bold(src)} \u2192 ${color.bold(dest)}...`));
             const t0 = performance.now();
@@ -132,7 +194,7 @@ const compileSass = async () => {
             const compiled = await sass.compileAsync(src, { style: 'compressed', logger: sass.Logger.silent });
             const result = await processor.process(compiled.css, { from: undefined });
 
-            fs.mkdirSync(SASS_OUT_DIR, { recursive: true });
+            fs.mkdirSync(cssDir, { recursive: true });
             fs.writeFileSync(dest, result.css);
 
             console.log(color.green(`created ${color.bold(dest)} in ${color.bold(ts(performance.now() - t0))}`));
@@ -303,7 +365,8 @@ const shared = {
     target: production ? 'chrome63' : undefined,
     tsconfig: 'tsconfig.json',
     define: {
-        'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'development')
+        'process.env.NODE_ENV': JSON.stringify(process.env.NODE_ENV || 'development'),
+        'process.env.BASE_HREF': JSON.stringify(BASE_HREF)
     },
     logLevel: 'warning'
 };
@@ -313,7 +376,7 @@ const PAGE_TARGETS = [
     {
         ...shared,
         entryPoints: ['src/editor/index.ts'],
-        outfile: 'dist/js/editor.js',
+        outfile: 'js/editor.js',
         format: 'iife',
         plugins: pagePlugins,
         define: {
@@ -324,7 +387,7 @@ const PAGE_TARGETS = [
     {
         ...shared,
         entryPoints: ['src/projects/index.ts'],
-        outfile: 'dist/js/projects.js',
+        outfile: 'js/projects.js',
         format: 'iife',
         plugins: pagePlugins,
         define: {
@@ -335,7 +398,7 @@ const PAGE_TARGETS = [
     {
         ...shared,
         entryPoints: ['src/code-editor/index.ts'],
-        outfile: 'dist/js/code-editor.js',
+        outfile: 'js/code-editor.js',
         format: 'esm',
         plugins: pagePlugins,
         define: {
@@ -346,7 +409,7 @@ const PAGE_TARGETS = [
     {
         ...shared,
         entryPoints: ['src/launch/index.ts'],
-        outfile: 'dist/js/launch.js',
+        outfile: 'js/launch.js',
         format: 'iife',
         plugins: [...pagePlugins, globalExternalsPlugin({ playcanvas: 'window.pc' })]
     }
@@ -357,7 +420,7 @@ const PAGE_TARGETS = [
 const PLUGIN_TARGETS = fs.readdirSync('src/plugins').map((file) => ({
     ...shared,
     entryPoints: [`src/plugins/${file}`],
-    outfile: `dist/js/plugins/${file.replace(/\.ts$/, '.js')}`,
+    outfile: `js/plugins/${file.replace(/\.ts$/, '.js')}`,
     format: /** @type {const} */ ('iife'),
     plugins: [stubNodeBuiltins]
 }));
@@ -370,7 +433,7 @@ const WORKER_TARGETS = fs.readdirSync('src/workers').map((file) => {
     return {
         ...shared,
         entryPoints: [`src/workers/${file}`],
-        outfile: `dist/js/${file.replace(/\.ts$/, '.js')}`,
+        outfile: `js/${file.replace(/\.ts$/, '.js')}`,
         format: /** @type {const} */ ('esm'),
         plugins: [isFont ? stubWorkerNodeBuiltins : stubNodeBuiltins],
         define: isFont ? { ...shared.define, 'import.meta.url': 'self.location.href' } : shared.define
@@ -381,21 +444,20 @@ const WORKER_TARGETS = fs.readdirSync('src/workers').map((file) => {
 const SERVICE_WORKER_TARGETS = fs.readdirSync('src/sw').map((file) => ({
     ...shared,
     entryPoints: [`src/sw/${file}`],
-    outfile: `dist/js/${file.replace(/\.ts$/, '.js')}`,
+    outfile: `js/${file.replace(/\.ts$/, '.js')}`,
     format: /** @type {const} */ ('esm'),
     plugins: [stubNodeBuiltins]
 }));
 
 /** @type {BuildOptions[]} */
-const configs = [
-    ...PAGE_TARGETS,
+const SHARED_TARGETS = [
     ...PLUGIN_TARGETS,
     ...WORKER_TARGETS,
     ...SERVICE_WORKER_TARGETS,
     {
         ...shared,
         entryPoints: ['src/texture-convert/index.ts'],
-        outdir: 'dist/js/texture-convert',
+        outdir: 'js/texture-convert',
         format: 'esm',
         splitting: true,
         plugins: [stubNodeBuiltins]
@@ -403,12 +465,75 @@ const configs = [
 ];
 
 /**
+ * The offline backend: each page's bootstrap, which its shell loads before the page bundle to set
+ * `config` and route the page's requests and sockets to the local backend, plus the SharedWorker
+ * and service worker it runs on.
+ *
+ * @type {BuildOptions[]}
+ */
+const LOCAL_TARGETS = [
+    ...LOCAL_PAGES.map((page) => ({
+        ...shared,
+        entryPoints: [`src/backend/${page}.ts`],
+        outfile: `js/backend/${page}.js`,
+        format: /** @type {const} */ ('iife'),
+        plugins: pagePlugins
+    })),
+    {
+        ...shared,
+        // sharedb's server needs the node `stream` and `util` polyfills, same as the page bundles
+        entryPoints: ['src/backend/worker.ts'],
+        outfile: 'js/backend/worker.js',
+        format: /** @type {const} */ ('esm'),
+        plugins: [stubNodeBuiltins, polyfillNode()]
+    },
+    {
+        ...shared,
+        entryPoints: ['src/backend/job-worker.ts'],
+        outfile: 'js/backend/jobs.js',
+        format: /** @type {const} */ ('esm'),
+        plugins: [stubNodeBuiltins, polyfillNode()]
+    },
+    {
+        ...shared,
+        // the esm download's syntax check, which the backend imports only for an esm project, so the
+        // attribute parser it bundles stays out of the worker bundles
+        entryPoints: ['src/backend/download/esm-syntax.ts'],
+        outfile: 'js/backend/esm-syntax.mjs',
+        format: /** @type {const} */ ('esm'),
+        plugins: [stubNodeBuiltins]
+    },
+    {
+        ...shared,
+        entryPoints: ['src/backend/api.sw.ts'],
+        outfile: 'js/backend/api.sw.js',
+        format: /** @type {const} */ ('esm'),
+        plugins: [stubNodeBuiltins]
+    }
+];
+
+/**
+ * The esbuild configs for a build, with outputs placed in the output directory. The page bundles
+ * are the same in every build; the offline backend is added unless the build is online only.
+ *
+ * @param {boolean} local - Whether to build the offline backend and its shells.
+ * @returns {BuildOptions[]} The configs.
+ */
+const targetsFor = (local) =>
+    [...PAGE_TARGETS, ...(local ? LOCAL_TARGETS : []), ...SHARED_TARGETS].map((config) =>
+        config.outfile
+            ? { ...config, outfile: path.join(OUT_DIR, config.outfile) }
+            : { ...config, outdir: path.join(OUT_DIR, config.outdir) }
+    );
+
+/**
  * Provides a virtual empty module to satisfy Rollup's input requirement
  * while esbuild handles the real bundling.
  *
+ * @param {string} out - The output directory.
  * @returns {Plugin} The virtual empty module plugin.
  */
-const virtualEmptyPlugin = () => ({
+const virtualEmptyPlugin = (out) => ({
     name: 'virtual-empty',
     resolveId(id) {
         if (id === VIRTUAL_INPUT) {
@@ -422,7 +547,7 @@ const virtualEmptyPlugin = () => ({
     },
     // vite writes the empty chunk to disk despite write:false — clean it up
     closeBundle() {
-        fs.rmSync(`dist/${NOOP_OUTPUT}`, { force: true });
+        fs.rmSync(path.join(out, NOOP_OUTPUT), { force: true });
     }
 });
 
@@ -431,9 +556,12 @@ const virtualEmptyPlugin = () => ({
  * runs one-shot builds; in watch mode it starts esbuild's incremental
  * file watchers for fast rebuilds.
  *
+ * @param {boolean} local - Whether to build the offline backend and its shells.
  * @returns {Plugin} The esbuild bundle plugin.
  */
-const esbuildBundlePlugin = () => {
+const esbuildBundlePlugin = (local) => {
+    const out = OUT_DIR;
+    const targets = targetsFor(local);
     let isWatch = false;
     const contexts = [];
     /** @type {fs.FSWatcher | null} */
@@ -454,19 +582,24 @@ const esbuildBundlePlugin = () => {
                 return;
             }
 
-            copy(STATIC_ASSETS);
+            // a production package holds only this build's output
+            if (!isWatch) {
+                fs.rmSync(out, { recursive: true, force: true });
+            }
+
+            copy(local ? [...STATIC_ASSETS, ...LOCAL_ASSETS] : STATIC_ASSETS, out);
 
             const t0 = performance.now();
 
             // compile sass in parallel with esbuild contexts
-            const sassPromise = compileSass();
+            const sassPromise = compileSass(out);
 
             // each watch context gets a promise that resolves when its first build completes,
             // so we can print the summary after all initial builds are done
             const firstBuildDone = [];
 
             const results = await Promise.all(
-                configs.map(async (config) => {
+                targets.map(async (config) => {
                     const input = config.entryPoints[0];
                     const output = /** @type {string} */ (config.outfile || config.outdir);
                     const existing = config.plugins || [];
@@ -529,7 +662,7 @@ const esbuildBundlePlugin = () => {
                         return;
                     }
                     clearTimeout(debounce);
-                    debounce = setTimeout(() => compileSass(), 100);
+                    debounce = setTimeout(() => compileSass(out), 100);
                 });
             } else {
                 console.log(`\nBuild completed in ${ts(performance.now() - t0)}`);
@@ -551,8 +684,8 @@ const esbuildBundlePlugin = () => {
                         `<p>Redirecting to <a href="${redirectUrl}">${redirectUrl}</a>...</p>`,
                         '</body></html>'
                     ].join('\n');
-                    await fs.promises.writeFile(path.join('dist', 'index.html'), html);
-                    console.log(color.green(`created ${color.bold('dist/index.html')}`));
+                    await fs.promises.writeFile(path.join(out, 'index.html'), html);
+                    console.log(color.green(`created ${color.bold(path.join(out, 'index.html'))}`));
                 }
             }
         },
@@ -568,31 +701,87 @@ const esbuildBundlePlugin = () => {
     };
 };
 
+/**
+ * Routes the hosted url shapes to the local shells on the preview server, standing in for the
+ * backend's template rendering. Runs before vite's own spa fallback, and leaves `/api/*` and any
+ * request for a real file alone so they 404 rather than answering with html.
+ *
+ * @param {boolean} local - Whether the local pages are served.
+ * @returns {Plugin} The routing plugin.
+ */
+const localRoutingPlugin = (local) => ({
+    name: 'local-routing',
+    configurePreviewServer(server) {
+        if (!local) {
+            return;
+        }
+        server.middlewares.use((req, res, next) => {
+            const [pathname] = (req.url || '').split('?');
+
+            if (pathname === LOCAL_SW_ROUTE) {
+                req.url = LOCAL_SW_FILE;
+                res.setHeader('Service-Worker-Allowed', LOCAL_SW_SCOPE);
+                next();
+                return;
+            }
+
+            // vite's spa fallback would answer a navigation to /api/* with index.html, and the
+            // local rest shim expects anything that escapes it to fail, not to parse as json
+            if (pathname.startsWith('/api/') || pathname.startsWith(`${BASE_HREF}api/`)) {
+                res.statusCode = 404;
+                res.end();
+                return;
+            }
+
+            const wantsHtml = req.method === 'GET' && (req.headers.accept || '').includes('text/html');
+            if (!wantsHtml || path.extname(pathname)) {
+                next();
+                return;
+            }
+
+            const shell = LOCAL_SHELLS.find(([re]) => re.test(pathname));
+            if (shell) {
+                req.url = `${BASE_HREF}${shell[1].slice(1)}`;
+            }
+            next();
+        });
+    }
+});
+
 // vite orchestrates the build lifecycle; rollup is fed a no-op input
 // while esbuildBundlePlugin does the actual bundling via esbuild contexts
-export default defineConfig({
-    build: {
-        outDir: 'dist',
-        emptyOutDir: false,
-        write: false, // prevent rollup from writing output — esbuild handles it
-        rollupOptions: {
-            input: VIRTUAL_INPUT,
-            output: {
-                entryFileNames: NOOP_OUTPUT
-            },
-            onwarn(warning, defaultHandler) {
-                if (warning.code === 'EMPTY_BUNDLE') {
-                    return;
+// every build emits the page bundles and, unless `--mode online` (the hosted image), the offline
+// backend and shells that run them standalone
+export default defineConfig(({ mode }) => {
+    const local = mode !== 'online';
+    return {
+        // no spa fallback: a missing file 404s instead of answering with a shell, and
+        // `localRoutingPlugin` routes the page urls
+        appType: 'mpa',
+        base: BASE_HREF,
+        build: {
+            outDir: OUT_DIR,
+            emptyOutDir: false,
+            write: false, // prevent rollup from writing output — esbuild handles it
+            rollupOptions: {
+                input: VIRTUAL_INPUT,
+                output: {
+                    entryFileNames: NOOP_OUTPUT
+                },
+                onwarn(warning, defaultHandler) {
+                    if (warning.code === 'EMPTY_BUNDLE') {
+                        return;
+                    }
+                    defaultHandler(warning);
                 }
-                defaultHandler(warning);
             }
-        }
-    },
-    preview: {
-        host: '0.0.0.0',
-        port: 3487,
-        strictPort: true,
-        cors: true
-    },
-    plugins: [virtualEmptyPlugin(), esbuildBundlePlugin()]
+        },
+        preview: {
+            host: '0.0.0.0',
+            port: 3487,
+            strictPort: true,
+            cors: true
+        },
+        plugins: [virtualEmptyPlugin(OUT_DIR), esbuildBundlePlugin(local), localRoutingPlugin(local)]
+    };
 });

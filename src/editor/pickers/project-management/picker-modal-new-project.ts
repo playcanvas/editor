@@ -356,9 +356,10 @@ editor.once('load', () => {
         const data = newKitData;
 
         // with `here` a new project opens in this tab once it's made, the loader staying while the tab leaves;
-        // otherwise, as for a fork, the confirmation offers it in its own tab
+        // otherwise, as for a fork, the confirmation offers it in its own tab. on a one-project backend
+        // the new project is only staged, and replacing the open one must be confirmed there
         const done = (id) => {
-            if (!forking && editor.call('picker:project:new:here')) {
+            if (!forking && backend().multipleProjects && editor.call('picker:project:new:here')) {
                 location.assign(editorUrl(id));
                 return;
             }

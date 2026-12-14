@@ -48,6 +48,17 @@ const waitForJob = <T extends object>(jobs: Rest['jobs'], request: JobStart<T>, 
     return promise;
 };
 
+export const projectExport = (args: Parameters<Rest['projects']['projectExport']>[0]) => {
+    const { projectExport: service, jobs } = backend();
+    if (!service || !jobs) {
+        return Promise.reject(new Error(UNSUPPORTED));
+    }
+    const request = service.projectExport(args) as unknown as JobStart<object>;
+    return waitForJob(jobs, request, 'Project export failed').then(({ completedJob }) => {
+        return (completedJob.data as { url: string }).url;
+    });
+};
+
 export const checkpointCreate = (args: Parameters<Rest['checkpoints']['checkpointCreate']>[0]) => {
     const { checkpoints, jobs } = backend();
     if (!checkpoints || !jobs) {

@@ -1,11 +1,14 @@
 import type { Locator, Page } from '@playwright/test';
 
+import { OFFLINE } from '../../lib/config';
 import { JOB_TEST_TIMEOUT } from '../../lib/constants';
 import { expect, test } from '../../lib/fixtures';
 import { AssetsPanel } from '../../lib/pages/assets';
 import { EditorShell  } from '../../lib/pages/common';
 import type { ProjectState } from '../../lib/pages/common';
 import { uniqueName } from '../../lib/utils';
+
+test.skip(OFFLINE, 'offline: store requests never reach the network, and regex search returns nothing');
 
 // the store list comes from an external service and an import runs a backend job
 const STORE_TIMEOUT = 60_000;

@@ -1,10 +1,9 @@
 import { backend, UNSUPPORTED } from '@/common/backend';
 import { config } from '@/editor/config';
 
+import { findBuild } from './artifact';
 import { driver } from './driver';
 import { log } from './shared';
-
-const BUILD_PAGE_SIZE = 500;
 
 type Scene = { id: number | string };
 type Filters = { type?: string; status?: string; format?: string; branch?: string; actor?: string };
@@ -102,18 +101,8 @@ driver.method('builds:get', async (id) => {
     if (!builds) {
         return { error: UNSUPPORTED };
     }
-    let offset = 0;
-    while (true) {
-        const data = await builds.projectBuilds(BUILD_PAGE_SIZE, offset).promisify();
-        const build = data.result.find((item) => Number(item.id) === Number(id));
-        if (build) {
-            return { data: build };
-        }
-        offset += data.result.length;
-        if (!data.result.length || offset >= data.pagination.total) {
-            return { error: `Build not found in the designated project: ${id}.` };
-        }
-    }
+    const build = await findBuild(builds, id);
+    return build ? { data: build } : { error: `Build not found in the designated project: ${id}.` };
 });
 
 driver.method('builds:create', async (options) => {

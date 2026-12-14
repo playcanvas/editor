@@ -1,0 +1,532 @@
+{
+    "1": {
+        "branch_id": "116e73dd-bb78-4c6e-8538-644c1020d10e",
+        "scope": {
+            "type": "project",
+            "id": 1
+        },
+        "user_id": 1,
+        "source_asset_id": null,
+        "source": true,
+        "tags": [],
+        "name": "Skybox",
+        "revision": 1,
+        "preload": false,
+        "exclude": false,
+        "meta": null,
+        "data": null,
+        "type": "folder",
+        "file": null,
+        "path": [],
+        "task": null,
+        "i18n": {},
+        "_type": "http://sharejs.org/types/JSONv0",
+        "_v": 1,
+        "_m": {
+            "ctime": 1790724107744,
+            "mtime": 1790724107744
+        },
+        "_o": "655396acdec28c019e66ec28",
+        "checkpoint_id": "4efe8360-61f1-483c-a303-ffe23f8110a8",
+        "has_thumbnail": false,
+        "immutable_backup": null,
+        "license": null,
+        "same_as_backup": 0,
+        "taskInfo": null,
+        "id": "1"
+    },
+    "2": {
+        "branch_id": "116e73dd-bb78-4c6e-8538-644c1020d10e",
+        "scope": {
+            "type": "project",
+            "id": 1
+        },
+        "user_id": 12,
+        "source_asset_id": null,
+        "source": false,
+        "tags": [],
+        "name": "sky_negy.png",
+        "revision": 1,
+        "preload": true,
+        "exclude": false,
+        "meta": {
+            "compress": {
+                "alpha": false,
+                "normals": true,
+                "dxt": false,
+                "pvr": false,
+                "pvrBpp": 4,
+                "etc1": false,
+                "etc2": false,
+                "basis": false,
+                "quality": 128,
+                "compressionMode": "etc"
+            },
+            "format": "png",
+            "type": "4.0",
+            "width": 512,
+            "height": 512,
+            "alpha": true,
+            "depth": 8,
+            "srgb": true,
+            "interlaced": false
+        },
+        "data": {
+            "addressu": "repeat",
+            "addressv": "repeat",
+            "minfilter": "linear_mip_linear",
+            "magfilter": "linear",
+            "anisotropy": 1,
+            "rgbm": true,
+            "mipmaps": true,
+            "srgb": false
+        },
+        "type": "texture",
+        "file": {
+            "filename": "sky_negy.png",
+            "hash": "ff5cfefbc0d5d485bf9a0b9a31b25810",
+            "size": 152642,
+            "variants": {}
+        },
+        "path": [
+            1
+        ],
+        "task": null,
+        "i18n": {},
+        "has_thumbnail": true,
+        "_type": "http://sharejs.org/types/JSONv0",
+        "_v": 1,
+        "_m": {
+            "ctime": 1790724107744,
+            "mtime": 1790724107744
+        },
+        "_o": "6761a9460e7252432ad74174",
+        "immutable_backup": "7294cb35-7a7f-4096-aa72-2f0ab5cea819",
+        "same_as_backup": 1,
+        "checkpoint_id": "4efe8360-61f1-483c-a303-ffe23f8110a8",
+        "license": null,
+        "taskInfo": null,
+        "id": "2"
+    },
+    "3": {
+        "branch_id": "116e73dd-bb78-4c6e-8538-644c1020d10e",
+        "scope": {
+            "type": "project",
+            "id": 1
+        },
+        "user_id": 12,
+        "source_asset_id": null,
+        "source": false,
+        "tags": [],
+        "name": "sky_negz.png",
+        "revision": 1,
+        "preload": true,
+        "exclude": false,
+        "meta": {
+            "compress": {
+                "alpha": false,
+                "normals": false,
+                "dxt": false,
+                "pvr": false,
+                "pvrBpp": 4,
+                "etc1": false,
+                "etc2": false,
+                "basis": false,
+                "quality": 128,
+                "compressionMode": "etc"
+            },
+            "format": "png",
+            "type": "4.0",
+            "width": 512,
+            "height": 512,
+            "alpha": true,
+            "depth": 8,
+            "srgb": true,
+            "interlaced": false
+        },
+        "data": {
+            "addressu": "repeat",
+            "addressv": "repeat",
+            "minfilter": "linear_mip_linear",
+            "magfilter": "linear",
+            "anisotropy": 1,
+            "rgbm": true,
+            "mipmaps": true,
+            "srgb": false
+        },
+        "type": "texture",
+        "file": {
+            "filename": "sky_negz.png",
+            "hash": "2be10e522c5e12bc0b791b48181895b9",
+            "size": 147065,
+            "variants": {}
+        },
+        "path": [
+            1
+        ],
+        "task": null,
+        "i18n": {},
+        "has_thumbnail": true,
+        "_type": "http://sharejs.org/types/JSONv0",
+        "_v": 1,
+        "_m": {
+            "ctime": 1790724107744,
+            "mtime": 1790724107744
+        },
+        "_o": "6761a9460e7252f547d74178",
+        "immutable_backup": "1622c132-3eec-4b40-b5e3-88eae0f5b417",
+        "same_as_backup": 1,
+        "checkpoint_id": "4efe8360-61f1-483c-a303-ffe23f8110a8",
+        "license": null,
+        "taskInfo": null,
+        "id": "3"
+    },
+    "4": {
+        "branch_id": "116e73dd-bb78-4c6e-8538-644c1020d10e",
+        "scope": {
+            "type": "project",
+            "id": 1
+        },
+        "user_id": 12,
+        "source_asset_id": null,
+        "source": false,
+        "tags": [],
+        "name": "sky_posx.png",
+        "revision": 1,
+        "preload": true,
+        "exclude": false,
+        "meta": {
+            "compress": {
+                "alpha": false,
+                "normals": false,
+                "dxt": false,
+                "pvr": false,
+                "pvrBpp": 4,
+                "etc1": false,
+                "etc2": false,
+                "basis": false,
+                "quality": 128,
+                "compressionMode": "etc"
+            },
+            "format": "png",
+            "type": "4.0",
+            "width": 512,
+            "height": 512,
+            "alpha": true,
+            "depth": 8,
+            "srgb": true,
+            "interlaced": false
+        },
+        "data": {
+            "addressu": "repeat",
+            "addressv": "repeat",
+            "minfilter": "linear_mip_linear",
+            "magfilter": "linear",
+            "anisotropy": 1,
+            "rgbm": true,
+            "mipmaps": true,
+            "srgb": false
+        },
+        "type": "texture",
+        "file": {
+            "filename": "sky_posx.png",
+            "hash": "bb45a6c2eed8c3763777eaed6f44527f",
+            "size": 172680,
+            "variants": {}
+        },
+        "path": [
+            1
+        ],
+        "task": null,
+        "i18n": {},
+        "has_thumbnail": true,
+        "_type": "http://sharejs.org/types/JSONv0",
+        "_v": 1,
+        "_m": {
+            "ctime": 1790724107744,
+            "mtime": 1790724107744
+        },
+        "_o": "6761a9460e72522bb0d74175",
+        "immutable_backup": "c2581a35-3dd1-4970-88a8-58465574d776",
+        "same_as_backup": 1,
+        "checkpoint_id": "4efe8360-61f1-483c-a303-ffe23f8110a8",
+        "license": null,
+        "taskInfo": null,
+        "id": "4"
+    },
+    "5": {
+        "branch_id": "116e73dd-bb78-4c6e-8538-644c1020d10e",
+        "scope": {
+            "type": "project",
+            "id": 1
+        },
+        "user_id": 1,
+        "source_asset_id": null,
+        "source": false,
+        "tags": [],
+        "name": "sky",
+        "revision": 1,
+        "preload": true,
+        "exclude": false,
+        "meta": null,
+        "data": {
+            "name": "New Cubemap",
+            "textures": [
+                4,
+                8,
+                7,
+                2,
+                6,
+                3
+            ],
+            "minFilter": 5,
+            "magFilter": 1,
+            "anisotropy": 1,
+            "rgbm": true
+        },
+        "type": "cubemap",
+        "file": {
+            "filename": "sky.png",
+            "size": 147883,
+            "hash": "9a07d61f34e67a5e96fb6e579ce5c813"
+        },
+        "path": [
+            1
+        ],
+        "task": null,
+        "i18n": {},
+        "_type": "http://sharejs.org/types/JSONv0",
+        "_v": 1,
+        "_m": {
+            "ctime": 1790724107744,
+            "mtime": 1790724107744
+        },
+        "_o": "655396f74c4769443c70c84f",
+        "immutable_backup": "9c7787c1-6d39-497d-931c-86266851c5e6",
+        "same_as_backup": 1,
+        "checkpoint_id": "4efe8360-61f1-483c-a303-ffe23f8110a8",
+        "has_thumbnail": false,
+        "license": null,
+        "taskInfo": null,
+        "id": "5"
+    },
+    "6": {
+        "branch_id": "116e73dd-bb78-4c6e-8538-644c1020d10e",
+        "scope": {
+            "type": "project",
+            "id": 1
+        },
+        "user_id": 12,
+        "source_asset_id": null,
+        "source": false,
+        "tags": [],
+        "name": "sky_posz.png",
+        "revision": 1,
+        "preload": true,
+        "exclude": false,
+        "meta": {
+            "compress": {
+                "alpha": false,
+                "normals": false,
+                "dxt": false,
+                "pvr": false,
+                "pvrBpp": 4,
+                "etc1": false,
+                "etc2": false,
+                "basis": false,
+                "quality": 128,
+                "compressionMode": "etc"
+            },
+            "format": "png",
+            "type": "4.0",
+            "width": 512,
+            "height": 512,
+            "alpha": true,
+            "depth": 8,
+            "srgb": true,
+            "interlaced": false
+        },
+        "data": {
+            "addressu": "repeat",
+            "addressv": "repeat",
+            "minfilter": "linear_mip_linear",
+            "magfilter": "linear",
+            "anisotropy": 1,
+            "rgbm": true,
+            "mipmaps": true,
+            "srgb": false
+        },
+        "type": "texture",
+        "file": {
+            "filename": "sky_posz.png",
+            "hash": "53a9aab04b23a2e8f7be2d99115ca09d",
+            "size": 198593,
+            "variants": {}
+        },
+        "path": [
+            1
+        ],
+        "task": null,
+        "i18n": {},
+        "has_thumbnail": true,
+        "_type": "http://sharejs.org/types/JSONv0",
+        "_v": 1,
+        "_m": {
+            "ctime": 1790724107744,
+            "mtime": 1790724107744
+        },
+        "_o": "6761a9460e72522565d74177",
+        "immutable_backup": "9188efec-d702-46b2-b28c-35033403bf7a",
+        "same_as_backup": 1,
+        "checkpoint_id": "4efe8360-61f1-483c-a303-ffe23f8110a8",
+        "license": null,
+        "taskInfo": null,
+        "id": "6"
+    },
+    "7": {
+        "branch_id": "116e73dd-bb78-4c6e-8538-644c1020d10e",
+        "scope": {
+            "type": "project",
+            "id": 1
+        },
+        "user_id": 12,
+        "source_asset_id": null,
+        "source": false,
+        "tags": [],
+        "name": "sky_posy.png",
+        "revision": 1,
+        "preload": true,
+        "exclude": false,
+        "meta": {
+            "compress": {
+                "alpha": false,
+                "normals": true,
+                "dxt": false,
+                "pvr": false,
+                "pvrBpp": 4,
+                "etc1": false,
+                "etc2": false,
+                "basis": false,
+                "quality": 128,
+                "compressionMode": "etc"
+            },
+            "format": "png",
+            "type": "4.0",
+            "width": 512,
+            "height": 512,
+            "alpha": true,
+            "depth": 8,
+            "srgb": true,
+            "interlaced": false
+        },
+        "data": {
+            "addressu": "repeat",
+            "addressv": "repeat",
+            "minfilter": "linear_mip_linear",
+            "magfilter": "linear",
+            "anisotropy": 1,
+            "rgbm": true,
+            "mipmaps": true,
+            "srgb": false
+        },
+        "type": "texture",
+        "file": {
+            "filename": "sky_posy.png",
+            "hash": "f11af8966b2e0fe99e343108d777403d",
+            "size": 170046,
+            "variants": {}
+        },
+        "path": [
+            1
+        ],
+        "task": null,
+        "i18n": {},
+        "has_thumbnail": true,
+        "_type": "http://sharejs.org/types/JSONv0",
+        "_v": 1,
+        "_m": {
+            "ctime": 1790724107744,
+            "mtime": 1790724107744
+        },
+        "_o": "6761a9460e72523cb7d74176",
+        "immutable_backup": "ae3e1d7c-5df6-4e3c-8892-cf1b03fac3de",
+        "same_as_backup": 1,
+        "checkpoint_id": "4efe8360-61f1-483c-a303-ffe23f8110a8",
+        "license": null,
+        "taskInfo": null,
+        "id": "7"
+    },
+    "8": {
+        "branch_id": "116e73dd-bb78-4c6e-8538-644c1020d10e",
+        "scope": {
+            "type": "project",
+            "id": 1
+        },
+        "user_id": 12,
+        "source_asset_id": null,
+        "source": false,
+        "tags": [],
+        "name": "sky_negx.png",
+        "revision": 1,
+        "preload": true,
+        "exclude": false,
+        "meta": {
+            "compress": {
+                "alpha": false,
+                "normals": false,
+                "dxt": false,
+                "pvr": false,
+                "pvrBpp": 4,
+                "etc1": false,
+                "etc2": false,
+                "basis": false,
+                "quality": 128,
+                "compressionMode": "etc"
+            },
+            "format": "png",
+            "type": "4.0",
+            "width": 512,
+            "height": 512,
+            "alpha": true,
+            "depth": 8,
+            "srgb": true,
+            "interlaced": false
+        },
+        "data": {
+            "addressu": "repeat",
+            "addressv": "repeat",
+            "minfilter": "linear_mip_linear",
+            "magfilter": "linear",
+            "anisotropy": 1,
+            "rgbm": true,
+            "mipmaps": true,
+            "srgb": false
+        },
+        "type": "texture",
+        "file": {
+            "filename": "sky_negx.png",
+            "hash": "34f64e48aa3125598094e24eeb02d574",
+            "size": 155167,
+            "variants": {}
+        },
+        "path": [
+            1
+        ],
+        "task": null,
+        "i18n": {},
+        "has_thumbnail": true,
+        "_type": "http://sharejs.org/types/JSONv0",
+        "_v": 1,
+        "_m": {
+            "ctime": 1790724107744,
+            "mtime": 1790724107744
+        },
+        "_o": "6761a9460e7252f3dfd74173",
+        "immutable_backup": "1fc1f1dd-fae5-411b-ae15-86c1ede3a443",
+        "same_as_backup": 1,
+        "checkpoint_id": "4efe8360-61f1-483c-a303-ffe23f8110a8",
+        "license": null,
+        "taskInfo": null,
+        "id": "8"
+    }
+}

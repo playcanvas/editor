@@ -1,3 +1,4 @@
+import { OFFLINE } from '../../lib/config';
 import { expect, test } from '../../lib/fixtures';
 import { EditorShell } from '../../lib/pages/common';
 import { SettingsDialog } from '../../lib/pages/settings';
@@ -88,6 +89,7 @@ test.describe('settings', () => {
     });
 
     test('switch engine version', async ({ editorPage }) => {
+        test.skip(OFFLINE, 'offline: the engine is served from the build, so the version select is locked to it');
         const settings = new SettingsDialog(editorPage);
         await settings.open();
         const versions = await settings.engineVersions();

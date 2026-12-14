@@ -2,7 +2,7 @@ import { test as base, expect    } from '@playwright/test';
 import type { BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
 
 import { checkCookieAccept, createProject, deleteProject } from './common';
-import { AUTH_STATES, codeEditorUrl, editorBlankUrl, editorUrl, launchSceneUrl  } from './config';
+import { AUTH_STATES, codeEditorUrl, editorBlankUrl, editorSceneUrl, editorUrl, launchSceneUrl, OFFLINE, OFFLINE_ORIGIN, OFFLINE_SCENE_ID } from './config';
 import type { SearchParams } from './config';
 import { attachConsoleCapture, ConsoleErrors } from './console';
 import { JOB_TEST_TIMEOUT } from './constants';
@@ -34,6 +34,10 @@ export type EditorFixtures = {
 
 const CMS = '.picker-project-cms';
 
+// the offline backend's shared worker, as src/backend/worker-client.ts names it
+const OFFLINE_WORKER_URL = '/js/backend/worker.js';
+const OFFLINE_WORKER_NAME = 'local-backend';
+
 export const test = base.extend<EditorFixtures, WorkerFixtures>({
     // eslint-disable-next-line no-empty-pattern
     authState: [async ({}, use, workerInfo) => {
@@ -64,6 +68,24 @@ export const test = base.extend<EditorFixtures, WorkerFixtures>({
 
     project: [async ({ editorContext }, use) => {
         const page = await editorContext.newPage();
+        if (OFFLINE) {
+            // a reload closes the editor's only port, which would stop the shared worker and drop
+            // the session, so a second page holds one open for the worker's lifetime
+            const keeper = await editorContext.newPage();
+            await keeper.goto(`${OFFLINE_ORIGIN}${OFFLINE_WORKER_URL}`);
+            await keeper.evaluate(([url, name]) => {
+                (window as Window & { keep?: MessagePort }).keep = new SharedWorker(url, { name }).port;
+            }, [OFFLINE_WORKER_URL, OFFLINE_WORKER_NAME]);
+
+            await page.goto(editorSceneUrl(OFFLINE_SCENE_ID, { disableBubbles: true }));
+            await waitForEditor(page);
+            const { id, name } = await page.evaluate(() => ({ id: window.config.project.id, name: window.config.project.name }));
+
+            // nothing to delete: the session dies with the worker's context
+            await use({ id, name, sceneId: OFFLINE_SCENE_ID, page });
+            await page.close();
+            return;
+        }
         await page.goto(editorBlankUrl());
         await page.locator(CMS).waitFor();
         await checkCookieAccept(page);
@@ -97,7 +119,8 @@ export const test = base.extend<EditorFixtures, WorkerFixtures>({
         expect(errors.unexpected, 'unexpected console errors').toEqual([]);
     }, { auto: true }],
 
-    blankPage: async ({ page }, use) => {
+    blankPage: async ({ page }, use, testInfo) => {
+        testInfo.skip(OFFLINE, 'offline: no blank editor page');
         await page.goto(editorBlankUrl());
         await page.locator(CMS).waitFor();
         await checkCookieAccept(page);

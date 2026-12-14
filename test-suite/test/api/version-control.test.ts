@@ -1,13 +1,15 @@
 import type { BrowserContext, Page } from '@playwright/test';
 
 import { checkCookieAccept, createProject, deleteProject } from '../../lib/common';
-import { editorBlankUrl, editorUrl } from '../../lib/config';
+import { editorBlankUrl, editorUrl, OFFLINE } from '../../lib/config';
 import { JOB_TEST_TIMEOUT, JOB_TIMEOUT } from '../../lib/constants';
 import { expect, test } from '../../lib/fixtures';
 import { middleware } from '../../lib/middleware';
 import { armBranchDeleted, armReload, branchIds, createCheckpointApi, waitReload } from '../../lib/pages/version-control';
 import { waitForEditor } from '../../lib/ready';
 import { uniqueName } from '../../lib/utils';
+
+test.skip(OFFLINE, 'offline: no branches, checkpoints, diffs or merges');
 
 test.describe.configure({
     mode: 'serial'

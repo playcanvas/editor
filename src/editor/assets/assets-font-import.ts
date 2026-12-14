@@ -428,10 +428,26 @@ editor.once('load', () => {
         editor.emit('fonts:reprocessed', font, missing);
     };
 
+    // fonts being reprocessed; a second run would write a second set of references
+    const reprocessing = new Set<number>();
+
     editor.method('fonts:reprocess', (font: any, chars: string, invert: boolean, pxrange?: number) => {
-        return reprocess(font, chars, invert, pxrange).catch((err) => {
-            editor.call('status:error', `Font reprocess failed: ${err?.message ?? err}`);
-        });
+        const id = font.get('id');
+        if (reprocessing.has(id)) {
+            return Promise.resolve(new Error('font is already being processed'));
+        }
+        reprocessing.add(id);
+        return reprocess(font, chars, invert, pxrange).then(
+            () => {
+                reprocessing.delete(id);
+                return null;
+            },
+            (err) => {
+                reprocessing.delete(id);
+                editor.call('status:error', `Font reprocess failed: ${err?.message ?? err}`);
+                return err;
+            }
+        );
     });
 
     // unpack a raw font cloned from a legacy store item without duplicating its source asset

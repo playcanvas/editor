@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 
 import { checkCookieAccept, createProject, deleteProject } from '../../lib/common';
-import { editorBlankUrl } from '../../lib/config';
+import { editorBlankUrl, OFFLINE } from '../../lib/config';
 import { JOB_TEST_TIMEOUT, JOB_TIMEOUT } from '../../lib/constants';
 import { expect, test } from '../../lib/fixtures';
 import { middleware } from '../../lib/middleware';
@@ -26,6 +26,8 @@ const openFromHome = async (home: Page, name: string) => {
     await waitForEditor(editorTab);
     return editorTab;
 };
+
+test.skip(OFFLINE, 'offline: every describe creates its own project (no projectManagement)');
 
 test.describe('projects home', () => {
     const projectName = uniqueName('ui-home');
