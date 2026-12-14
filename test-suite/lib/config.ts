@@ -11,11 +11,14 @@ export const HEADER_NAME = process.env.PC_HEADER_NAME ?? '';
 export const HEADER_VALUE = process.env.PC_HEADER_VALUE ?? '';
 export const OFFLINE = process.env.PC_BACKEND === 'offline';
 
+// one project per browser; the monorepo image installs chromium alone, so others are opt in
+export const BROWSERS = (process.env.PC_BROWSERS ?? 'chromium').split(',') as ('chromium' | 'firefox' | 'webkit')[];
+
 // vite preview serves the offline shells and backend here
 export const OFFLINE_ORIGIN = 'http://localhost:3487';
 
 // the seed's blank scene, the offline stand-in for a new project's default scene
-export const OFFLINE_SCENE_ID = 2;
+export const OFFLINE_SCENE_ID = 1;
 
 // each context runs its own seeded backend, so workers stay apart without accounts
 export const OFFLINE_WORKERS = 2;
@@ -71,6 +74,7 @@ export const codeEditorUrl = (projectId: number, params: SearchParams = {}) => {
     return `${ORIGIN}/editor/code/${projectId}?${queryString(params)}`;
 };
 export const launchSceneUrl = (sceneId: number, params: SearchParams = {}) => {
-    const base = OFFLINE ? `${ORIGIN}/launch` : `https://${LAUNCH_HOST}`;
+    // offline serves launch pages from the root, as the launch host does
+    const base = OFFLINE ? ORIGIN : `https://${LAUNCH_HOST}`;
     return `${base}/${sceneId}?${queryString(params)}`;
 };

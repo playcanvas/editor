@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-import { AUTH_STATES, LOCAL_FRONTEND, OFFLINE, OFFLINE_ORIGIN, OFFLINE_WORKERS } from './lib/config';
+import { AUTH_STATES, BROWSERS, LOCAL_FRONTEND, OFFLINE, OFFLINE_ORIGIN, OFFLINE_WORKERS } from './lib/config';
 
 // stamp the run so every entity a worker creates is traceable and collision free
 process.env.E2E_RUN_ID ??= process.env.GITHUB_RUN_ID ?? Date.now().toString(36);
@@ -53,16 +53,16 @@ export default defineConfig({
                 }
             }
         },
-        {
-            name: 'suite',
+        ...BROWSERS.map(browserName => ({
+            name: browserName,
             use: {
-                browserName: 'chromium',
+                browserName,
                 storageState: AUTH_STATES[0],
                 launchOptions: {
-                    args: CHROME_ARGS
+                    args: browserName === 'chromium' ? CHROME_ARGS : []
                 }
             },
             dependencies: ['auth']
-        }
+        }))
     ]
 });
