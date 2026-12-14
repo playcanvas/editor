@@ -23,7 +23,7 @@ export const getCubemapLighting = (resources: unknown[]): CubemapLighting => {
     const result: CubemapLighting = { cubeMap: resources[0] ?? null };
     const prefiltered = resources.slice(1, 7);
 
-    if (prefiltered.length === 6 && prefiltered.every(t => t)) {
+    if (prefiltered.length === 6 && prefiltered.every((t) => t)) {
         result.prefilteredCubemaps = prefiltered;
     } else if (prefiltered[0]) {
         result.envAtlas = prefiltered[0];

@@ -6,7 +6,7 @@ import { getCubemapLighting } from '../../src/common/cubemap-lighting';
 describe('getCubemapLighting', () => {
     const cube = { name: 'cube' };
     const atlas = { name: 'atlas' };
-    const faces = [1, 2, 3, 4, 5, 6].map(i => ({ name: `face${i}` }));
+    const faces = [1, 2, 3, 4, 5, 6].map((i) => ({ name: `face${i}` }));
 
     it('uses the 2D texture at index 1 as the env atlas', () => {
         const result = getCubemapLighting([cube, atlas, null, null, null, null, null]);
@@ -31,6 +31,6 @@ describe('getCubemapLighting', () => {
 
     it('does not use the legacy property names', () => {
         const result = getCubemapLighting([cube, ...faces]);
-        expect(Object.keys(result).some(k => k.startsWith('prefilteredCubeMap'))).to.equal(false);
+        expect(Object.keys(result).some((k) => k.startsWith('prefilteredCubeMap'))).to.equal(false);
     });
 });

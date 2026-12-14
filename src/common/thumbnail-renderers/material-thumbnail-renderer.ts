@@ -288,7 +288,12 @@ class MaterialThumbnailRenderer extends ThumbnailRenderer {
             } else {
                 if (engineAsset.resource) {
                     migrated[name] = engineAsset.resource;
-                    if (name === 'cubeMap' && engineAsset.file && engineAsset.resources && engineAsset.resources.length === 7) {
+                    if (
+                        name === 'cubeMap' &&
+                        engineAsset.file &&
+                        engineAsset.resources &&
+                        engineAsset.resources.length === 7
+                    ) {
                         const { envAtlas, prefilteredCubemaps } = getCubemapLighting(engineAsset.resources);
                         if (envAtlas) {
                             migrated.envAtlas = envAtlas;
