@@ -37,8 +37,10 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v7
+            # the editor's newer node types would clash with the suite's in the editor-api type build
             - uses: ./.github/actions/setup
               with:
+                  editor: false
                   suite: true
             - run: npm run type:check --prefix test-suite
 
