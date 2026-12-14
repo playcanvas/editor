@@ -45,7 +45,7 @@ jobs:
             - run: npm run type:check --prefix test-suite
 
     unit:
-        name: Unit
+        name: Test / Unit
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v7
@@ -54,7 +54,7 @@ jobs:
             - run: npm run test:api
 
     e2e:
-        name: E2E (${{ matrix.browser }})
+        name: Test / E2E (${{ matrix.browser }})
         needs: build
         runs-on: ubuntu-latest
         # the browsers and their system libraries come with the image; keep its tag on the suite's playwright version
