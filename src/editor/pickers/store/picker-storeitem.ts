@@ -340,10 +340,8 @@ editor.once('load', () => {
     const loginToSketchfab = () => {
         editor.call('picker:messageBox', sketchfabAuthTitle, sketchfabAuthMessage, sketchfabAuthLogin, null, (ok) => {
             if (ok) {
-                // visit authorization page
-                const redirectUrl = `${config.store.sketchfab.redirectUrl}`;
-                const authUrl = `https://sketchfab.com/oauth2/authorize/?response_type=code&client_id=${config.store.sketchfab.clientId}&redirect_uri=${redirectUrl}`;
-                window.open(authUrl);
+                // the server starts the oauth flow and redirects to sketchfab
+                window.open(`${config.url.home}/store/sketchfab-oauth2-authorize`);
             }
         });
     };
