@@ -13,7 +13,7 @@ import {
 } from '@/backend/config-base';
 import { installProjectSync } from '@/backend/project';
 import { installRestShim } from '@/backend/rest-shim';
-import { installSocketShim } from '@/backend/socket';
+import { controlled, installSocketShim } from '@/backend/socket';
 import type { LaunchAsset } from '@/backend/wasm-modules';
 import { engineScripts, fileUrl, wasmModules } from '@/backend/wasm-modules';
 import { restRequest } from '@/backend/worker-client';
@@ -92,7 +92,11 @@ const assets = () =>
 const ready = Promise.all([
     restRequest('GET', `/api/projects/${PROJECT_ID}`),
     restRequest('GET', `/api/projects/${PROJECT_ID}/scenes`),
-    assets()
+    assets(),
+
+    // a popup opened from about:blank starts uncontrolled in firefox, and the `<script src>` loads
+    // below only reach the backend through the service worker
+    controlled()
 ])
     .then(([project, scenes, list]) => {
         if (project.status === 200) {

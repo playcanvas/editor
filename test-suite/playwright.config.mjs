@@ -57,6 +57,9 @@ export default defineConfig({
             name: browserName,
             use: {
                 browserName,
+
+                // headless firefox gets no webgl on linux, so ci runs it headed on a virtual display
+                headless: !(browserName === 'firefox' && process.platform === 'linux'),
                 storageState: AUTH_STATES[0],
                 launchOptions: {
                     args: browserName === 'chromium' ? CHROME_ARGS : []
