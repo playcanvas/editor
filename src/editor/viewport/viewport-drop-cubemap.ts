@@ -1,6 +1,7 @@
 import { MeshInstance } from 'playcanvas';
 import type { Entity } from 'playcanvas';
 
+import { getCubemapLighting } from '@/common/cubemap-lighting';
 import { config } from '@/editor/config';
 
 editor.once('load', () => {
@@ -16,15 +17,7 @@ editor.once('load', () => {
     let hoverCubemap = null;
     let hoverEntity;
     let hoverMeshInstance = null;
-    const hoverSkyboxFields = [
-        'cubeMap',
-        'prefilteredCubeMap128',
-        'prefilteredCubeMap64',
-        'prefilteredCubeMap32',
-        'prefilteredCubeMap16',
-        'prefilteredCubeMap8',
-        'prefilteredCubeMap4'
-    ];
+    const hoverSkyboxFields = ['cubeMap', 'envAtlas'];
 
     const onLeave = function () {
         if (hoverSkybox) {
@@ -59,9 +52,10 @@ editor.once('load', () => {
                     }
                 }
 
-                for (let i = 0; i < hoverSkyboxFields.length; i++) {
-                    hoverMaterial[hoverSkyboxFields[i]] = hoverCubemap.resources[i];
-                }
+                // the prefiltered lighting is an env atlas; legacy prefiltered cubemaps are not previewed
+                const lighting = getCubemapLighting(hoverCubemap.resources);
+                hoverMaterial.cubeMap = lighting.cubeMap;
+                hoverMaterial.envAtlas = lighting.envAtlas ?? null;
 
                 hoverMaterial.update();
 

@@ -1,19 +1,12 @@
 import type { EventHandle, Observer } from '@playcanvas/observer';
 import { Application, Color, Entity, GraphNode, JsonStandardMaterialParser, StandardMaterial } from 'playcanvas';
 
+import { getCubemapLighting } from '../cubemap-lighting';
+
 import { ThumbnailRenderer } from './thumbnail-renderer';
 
 // Legacy engine constant (removed from engine exports)
 const SPECULAR_PHONG = 1;
-
-const PREFILTERED_CUBEMAP_PROPERTIES = [
-    'prefilteredCubeMap128',
-    'prefilteredCubeMap64',
-    'prefilteredCubeMap32',
-    'prefilteredCubeMap16',
-    'prefilteredCubeMap8',
-    'prefilteredCubeMap4'
-];
 
 let material, materialParser, sphere, box, lightEntity, cameraOrigin, cameraEntity, previewRoot;
 let sceneInitialized = false;
@@ -295,9 +288,13 @@ class MaterialThumbnailRenderer extends ThumbnailRenderer {
             } else {
                 if (engineAsset.resource) {
                     migrated[name] = engineAsset.resource;
-                    if (engineAsset.file && engineAsset.resources && engineAsset.resources.length === 7) {
-                        for (let j = 0; j < 6; j++) {
-                            migrated[PREFILTERED_CUBEMAP_PROPERTIES[j]] = engineAsset.resources[i + 1];
+                    if (name === 'cubeMap' && engineAsset.file && engineAsset.resources && engineAsset.resources.length === 7) {
+                        const { envAtlas, prefilteredCubemaps } = getCubemapLighting(engineAsset.resources);
+                        if (envAtlas) {
+                            migrated.envAtlas = envAtlas;
+                        }
+                        if (prefilteredCubemaps) {
+                            migrated.prefilteredCubemaps = prefilteredCubemaps;
                         }
                     }
                 }
