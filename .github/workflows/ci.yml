@@ -96,6 +96,8 @@ jobs:
               env:
                   PC_BACKEND: offline
                   PC_BROWSERS: ${{ matrix.browser }}
+                  # firefox refuses to run as root under a home it does not own
+                  HOME: /root
             - if: steps.passed.outputs.cache-hit != 'true'
               run: touch .e2e-passed
             - if: steps.passed.outputs.cache-hit != 'true'
