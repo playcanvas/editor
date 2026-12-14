@@ -209,8 +209,16 @@ class Tooltip extends Container {
         events.push(target.on('hoverend', hoverend));
         events.push(container.on('hover', hover));
         events.push(container.on('hoverend', hoverend));
-        events.push(container.on('append', () => this._realign(align, horz, vert)));
-        events.push(container.on('remove', () => this._realign(align, horz, vert)));
+
+        // content changes only move a shown tooltip; realigning hidden ones forces a page
+        // layout per append, which freezes inspectors with many attributes (gh 2567)
+        const realign = () => {
+            if (this._shown === container) {
+                this._realign(align, horz, vert);
+            }
+        };
+        events.push(container.on('append', realign));
+        events.push(container.on('remove', realign));
 
         const arrow = document.createElement('div');
         arrow.classList.add('arrow', align);
