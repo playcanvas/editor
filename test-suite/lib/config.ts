@@ -11,6 +11,9 @@ export const HEADER_NAME = process.env.PC_HEADER_NAME ?? '';
 export const HEADER_VALUE = process.env.PC_HEADER_VALUE ?? '';
 export const OFFLINE = process.env.PC_BACKEND === 'offline';
 
+// one project per browser; the monorepo image installs chromium alone, so others are opt in
+export const BROWSERS = (process.env.PC_BROWSERS ?? 'chromium').split(',') as ('chromium' | 'firefox' | 'webkit')[];
+
 // vite preview serves the offline shells and backend here
 export const OFFLINE_ORIGIN = 'http://localhost:3487';
 

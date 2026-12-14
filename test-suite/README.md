@@ -27,6 +27,8 @@ Configure `.env`:
 
 - `PC_BACKEND=offline`: run against the offline backend instead (see below). Unset for the
   online backends.
+- `PC_BROWSERS`: comma separated browsers, one project each (default `chromium`). Others need
+  `npx playwright install <browser>`.
 
 ## Run
 
@@ -79,8 +81,8 @@ retries and skips. Local and CI runs retain failure traces and screenshots. Vide
 For overlapping runs, give each a distinct `--output` directory and set separate
 `PLAYWRIGHT_HTML_OUTPUT_DIR` and `PLAYWRIGHT_JSON_OUTPUT_FILE` paths to prevent overwrites.
 
-[Test Suite / CI](../.github/workflows/test-suite-ci.yml) runs lint, types and, on every pull request and
-push, the full suite against the offline backend, uploading reports when it fails.
+[CI](../.github/workflows/ci.yml) lints and type checks the suite, and runs it against the offline backend
+in each browser of its E2E matrix on every pull request and push, uploading reports when it fails.
 
 The monorepo's `suite:editor` label runs separately through SnapCI. It builds
 `suites/editor` from the Editor submodule at its pinned SHA,
