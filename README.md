@@ -77,12 +77,6 @@ The page loads the frontend from `http://localhost:3487` instead of the producti
 
 The [Playwright](https://playwright.dev/) suite in `test-suite/` runs the Editor, code editor and launch page against a real backend. [test-suite/README.md](test-suite/README.md) covers setup, running single specs and writing tests.
 
-To run the whole suite with [Docker](https://www.docker.com/):
-
-1. Copy [.env.template](.env.template) to `.env` and fill in the hosts and session cookie. The account must have the `testSuite` flag. Set `PC_HEADER_NAME` and `PC_HEADER_VALUE` if the environment needs an access header.
-2. Run `docker compose up`. Add `--build` to build the image from source instead of pulling it.
-3. Run `docker compose down --remove-orphans` when you're done.
-
 ## Working on dependent libraries
 
 The Editor is built on these open source libraries:

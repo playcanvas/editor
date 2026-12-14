@@ -83,7 +83,7 @@ For overlapping runs, give each a distinct `--output` directory and set separate
 push, the full suite against the offline backend, uploading reports when it fails.
 
 The monorepo's `suite:editor` label runs separately through SnapCI. It builds
-`suites/editor` from the published test image pinned to the Editor submodule SHA,
+`suites/editor` from the Editor submodule at its pinned SHA,
 injects backend test configuration and runs `npm test` against DEV. A failed suite
 fails the SnapCI job. This path does not call the GitHub test workflow or use local
 frontend artifacts; suites are skipped in non-DEV environments.
