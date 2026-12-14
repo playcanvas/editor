@@ -1,11 +1,13 @@
+// the name becomes a script url, so only built-in plugins may load
+const PLUGINS = new Set(['asset-texture-lod', 'entities-to-obj']);
+
 editor.once('load', () => {
-    const pluginNameCheck = /[\w-]/;
     const pluginsLoading = {};
     const plugins = {};
     const projectSettings = editor.call('settings:project');
 
     editor.method('plugins:load', (name: string, fn?: (err: Error | null) => void) => {
-        if (!name || !pluginNameCheck.test(name)) {
+        if (!PLUGINS.has(name)) {
             if (fn) {
                 fn(new Error('invalid plugin name'));
             }
