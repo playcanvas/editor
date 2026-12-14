@@ -1192,9 +1192,9 @@ const attach = (port: MessagePort) => {
         }
 
         // reply before opening, so the client has created its sharedb connection by the time the
-        // agent's own init message arrives
+        // agent's own init message arrives. the client reads a null id as a rejected token
         if (msg.startsWith('auth')) {
-            port.postMessage('auth{}');
+            port.postMessage(`auth${JSON.stringify({ id: USER_ID })}`);
         }
 
         if (!socket) {
