@@ -57,13 +57,15 @@ jobs:
         name: Test / E2E (${{ matrix.browser }}, ${{ matrix.shard }}/3)
         needs: build
         runs-on: ubuntu-latest
+        # a runner can stall pulling the image; fail the shard rather than wait out the 6 hour default
+        timeout-minutes: 20
         # the browsers and their system libraries come with the image; keep its tag on the suite's playwright version
         container: mcr.microsoft.com/playwright:v1.59.0-noble
         strategy:
             fail-fast: false
             matrix:
                 # firefox and webkit join once the offline backend passes in them
-                browser: [chromium]
+                browser: [chromium, firefox]
                 shard: [1, 2, 3]
         steps:
             - uses: actions/checkout@v7
@@ -88,11 +90,14 @@ jobs:
                   name: dist
                   path: dist
             - if: steps.passed.outputs.cache-hit != 'true'
-              run: npm test -- --shard=${{ matrix.shard }}/3
+              # firefox runs headed, so it needs a display
+              run: xvfb-run -a npm test -- --shard=${{ matrix.shard }}/3
               working-directory: test-suite
               env:
                   PC_BACKEND: offline
                   PC_BROWSERS: ${{ matrix.browser }}
+                  # firefox refuses to run as root under a home it does not own
+                  HOME: /root
             - if: steps.passed.outputs.cache-hit != 'true'
               run: touch .e2e-passed
             - if: steps.passed.outputs.cache-hit != 'true'
