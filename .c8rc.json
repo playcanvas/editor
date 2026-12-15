@@ -1,0 +1,17 @@
+{
+    "all": true,
+    "include": ["src/backend/**", "src/common/**", "src/editor-api/**"],
+    "exclude": [
+        "**/*.d.ts",
+        "src/common/pcui/**",
+        "src/common/thumbnail-renderers/**",
+        "src/common/viewport-area-lights-luts.ts"
+    ],
+    "reporter": ["text-summary", "json-summary"],
+    "report-dir": "coverage",
+    "check-coverage": true,
+    "lines": 65,
+    "statements": 65,
+    "functions": 65,
+    "branches": 83
+}

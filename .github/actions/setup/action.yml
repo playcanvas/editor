@@ -1,13 +1,5 @@
 name: Setup
-description: Node.js with the npm cache, and the Editor's dependencies
-
-inputs:
-    editor:
-        description: Install the Editor's dependencies
-        default: 'true'
-    suite:
-        description: Install the test suite's dependencies
-        default: 'false'
+description: Node.js with the npm cache, and the dependencies
 
 runs:
     using: composite
@@ -16,13 +8,7 @@ runs:
           with:
               node-version: 26.x
               cache: npm
-              cache-dependency-path: |
-                  package-lock.json
-                  test-suite/package-lock.json
+              cache-dependency-path: package-lock.json
               registry-url: 'https://registry.npmjs.org/'
-        - if: inputs.editor == 'true'
-          run: npm ci
-          shell: bash
-        - if: inputs.suite == 'true'
-          run: npm ci --prefix test-suite
+        - run: npm ci
           shell: bash

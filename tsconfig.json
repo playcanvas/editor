@@ -15,6 +15,9 @@
             "@/*": ["./src/*"]
         }
     },
+    "ts-node": {
+        "transpileOnly": true
+    },
     "include": ["src", "scripts", "test", "eslint.config.mjs", "vite.config.mjs", "types.d.ts"],
-    "exclude": ["src/wasm", "test/editor-api", "test/backend/download/fixtures"]
+    "exclude": ["src/wasm", "test/e2e", "test/unit/backend/download/fixtures"]
 }

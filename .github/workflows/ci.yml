@@ -26,23 +26,16 @@ jobs:
         steps:
             - uses: actions/checkout@v7
             - uses: ./.github/actions/setup
-              with:
-                  suite: true
             - run: npm run lint
             - run: npm run fmt
-            - run: npm run lint --prefix test-suite
 
     typecheck:
         name: Typecheck
         runs-on: ubuntu-latest
         steps:
             - uses: actions/checkout@v7
-            # the editor's newer node types would clash with the suite's in the editor-api type build
             - uses: ./.github/actions/setup
-              with:
-                  editor: false
-                  suite: true
-            - run: npm run type:check --prefix test-suite
+            - run: npm run typecheck:e2e
 
     unit:
         name: Test / Unit
@@ -50,8 +43,7 @@ jobs:
         steps:
             - uses: actions/checkout@v7
             - uses: ./.github/actions/setup
-            - run: npm test
-            - run: npm run test:api
+            - run: npm run test:coverage
 
     e2e-shard:
         name: Test / E2E (${{ matrix.browser }}, ${{ matrix.shard }}/3)
@@ -59,7 +51,7 @@ jobs:
         runs-on: ubuntu-latest
         # a runner can stall pulling the image; fail the shard rather than wait out the 6 hour default
         timeout-minutes: 20
-        # the browsers and their system libraries come with the image; keep its tag on the suite's playwright version
+        # the browsers and their system libraries come with the image; keep its tag on the @playwright/test version
         container: mcr.microsoft.com/playwright:v1.66.0-noble
         strategy:
             fail-fast: false
@@ -82,8 +74,6 @@ jobs:
                   lookup-only: true
             - if: steps.passed.outputs.cache-hit != 'true'
               uses: ./.github/actions/setup
-              with:
-                  suite: true
             - if: steps.passed.outputs.cache-hit != 'true'
               uses: actions/download-artifact@v8
               with:
@@ -91,8 +81,7 @@ jobs:
                   path: dist
             - if: steps.passed.outputs.cache-hit != 'true'
               # firefox runs headed, so it needs a display
-              run: xvfb-run -a npm test -- --shard=${{ matrix.shard }}/3
-              working-directory: test-suite
+              run: xvfb-run -a npm run test:e2e -- --shard=${{ matrix.shard }}/3
               env:
                   PC_BACKEND: offline
                   PC_BROWSERS: ${{ matrix.browser }}
@@ -110,8 +99,8 @@ jobs:
               with:
                   name: test-results-${{ matrix.browser }}-${{ matrix.shard }}
                   path: |
-                      test-suite/test-results
-                      test-suite/playwright-report
+                      test/e2e/test-results
+                      test/e2e/playwright-report
                   retention-days: 5
 
     # the one required e2e check, whatever the browsers and shards
