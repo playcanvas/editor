@@ -78,13 +78,17 @@ export class EditorShell {
      */
     async pickMenu(path: Locator[]) {
         // submenus open on css :hover alone, which headed firefox can drop between steps, and a
-        // hidden leaf never draws the pointer back to its parent, so the whole chain is retried
+        // hidden leaf never draws the pointer back to its parent, so the chain is retried until the
+        // leaf is clickable. the real click runs once: it closes the menu, and the work it starts
+        // can outlast a short timeout, so a retry would hunt for a menu that is already gone
+        const leaf = path[path.length - 1];
         await expect(async () => {
             for (const parent of path.slice(0, -1)) {
                 await parent.hover({ timeout: 1000 });
             }
-            await path[path.length - 1].click({ timeout: 1000 });
+            await leaf.click({ timeout: 1000, trial: true });
         }).toPass({ timeout: 15000 });
+        await leaf.click();
     }
 
     get confirm() {
