@@ -60,7 +60,7 @@ jobs:
         # a runner can stall pulling the image; fail the shard rather than wait out the 6 hour default
         timeout-minutes: 20
         # the browsers and their system libraries come with the image; keep its tag on the suite's playwright version
-        container: mcr.microsoft.com/playwright:v1.59.0-noble
+        container: mcr.microsoft.com/playwright:v1.66.0-noble
         strategy:
             fail-fast: false
             matrix:
