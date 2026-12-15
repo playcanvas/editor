@@ -44,8 +44,7 @@ export class Templates {
     // the Template entry is a submenu, so it has to be hovered before its leaf exists
     private async openMenu(entityName: string, item: string) {
         await this.hierarchy.openContextMenu(entityName);
-        await this.shell.menuItem('Template').first().hover();
-        await this.shell.menuItem(item).first().click();
+        await this.shell.pickMenu([this.shell.menuItem('Template').first(), this.shell.menuItem(item).first()]);
     }
 
     unlink(entityName: string) {

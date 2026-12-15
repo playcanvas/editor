@@ -166,16 +166,7 @@ export class Inspector {
 
     async addComponent(path: string[]) {
         await this.addComponentButton.click();
-        for (let i = 0; i < path.length; i++) {
-            const item = this.shell.menuItem(path[i]);
-
-            // submenus are only revealed while their parent item is hovered
-            if (i < path.length - 1) {
-                await item.hover();
-            } else {
-                await item.click();
-            }
-        }
+        await this.shell.pickMenu(path.map(name => this.shell.menuItem(name)));
     }
 
     /** The "..." menu beside ADD COMPONENT, which owns the paste and remove-all entries. */

@@ -67,10 +67,7 @@ export class HierarchyPanel {
     /** Opens the header add menu, hovers every path segment but the last, then clicks the last. */
     async add(...path: string[]) {
         await this.addButton().click();
-        for (const parent of path.slice(0, -1)) {
-            await this.menuLabel(parent).hover();
-        }
-        await this.menuLabel(path[path.length - 1]).click();
+        await this.shell.pickMenu(path.map(name => this.menuLabel(name)));
     }
 
     async openContextMenu(name: string) {
