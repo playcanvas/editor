@@ -156,36 +156,24 @@ npm run lint
 
 ### Running Tests
 
-Testing for the Editor Frontend is handled through the [playcanvas/editor-test](https://github.com/playcanvas/editor-test) repository. Tests are automatically triggered via GitHub Actions workflow when a pull request is labeled with `test`.
+Tests live in `test/`:
 
-The test workflow:
+- `test/unit/` holds Mocha unit tests, laid out like `src/`
+- `test/e2e/` holds the Playwright end-to-end suite
 
-1. Builds a Docker image of the Editor Frontend
-2. Runs comprehensive end-to-end tests against the PlayCanvas platform
-3. Tests are executed in a containerized environment with access to PlayCanvas services
+```bash
+npm test                 # unit tests
+npm run test:coverage    # unit tests with coverage minimums, as CI runs them
+npm run build && PC_BACKEND=offline npm run test:e2e   # e2e against the offline backend
+```
 
-To run tests on your PR:
-
-1. Ensure your PR is ready for testing
-2. A maintainer will add the `test` label to trigger the test suite
-3. Monitor the test results in the GitHub Actions tab
-
-### Test Environment
-
-Tests run with the following configuration:
-
-- Docker-based test environment
-- Integration with PlayCanvas platform services
-- Access to live PlayCanvas editor functionality
-- Automated UI and functional testing
+CI runs lint, typecheck, unit tests with coverage and the offline e2e suite (Chromium and Firefox) on every pull request. [test/e2e/README.md](../test/e2e/README.md) covers running against a real backend.
 
 ### Writing Tests
 
-If you need to add new test cases:
-
-- Tests should be added to the [playcanvas/editor-test](https://github.com/playcanvas/editor-test) repository
-- Follow the existing test patterns in that repository
-- Coordinate with maintainers for test additions
+- Unit tests cover logic with stable inputs and outputs: the local backend, shared helpers and the Editor API. Assert on return values, emitted ops and API state, not internal calls.
+- Editor API tests that need browser globals call `useDom()` from `test/unit/editor-api/api/dom.ts`.
+- Leave panels, pickers and the viewport to the e2e suite. [test/e2e/README.md](../test/e2e/README.md#writing-tests) describes its fixtures and page objects.
 
 ## Submitting Changes
 
