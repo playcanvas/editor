@@ -25,7 +25,9 @@ export default defineConfig({
     failOnFlakyTests: true,
     retries: 0,
     workers: OFFLINE ? OFFLINE_WORKERS : AUTH_STATES.length, // one account per online worker
-    reporter: [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/results.json' }]],
+    // outputs stay beside this config, not the package.json playwright defaults to
+    outputDir: './test-results',
+    reporter: [['list'], ['html', { open: 'never', outputFolder: './playwright-report' }], ['json', { outputFile: 'test-results/results.json' }]],
     webServer: OFFLINE || LOCAL_FRONTEND ? {
         command: 'npx vite preview',
         cwd: process.env.PC_FRONTEND_DIR ?? fileURLToPath(new URL('../..', import.meta.url)),

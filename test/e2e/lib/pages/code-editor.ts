@@ -64,10 +64,7 @@ export class CodeEditor {
 
     async openMenu(menu: string, ...path: string[]) {
         await this.page.locator('#ui-top .pcui-button').filter({ hasText: exact(menu) }).click();
-        for (const parent of path.slice(0, -1)) {
-            await this.shell.menuItem(parent).first().hover();
-        }
-        await this.shell.menuItem(path[path.length - 1]).first().click();
+        await this.shell.pickMenu(path.map(name => this.shell.menuItem(name).first()));
     }
 
     async contextMenu(name: string, item: string) {

@@ -45,7 +45,8 @@ test.describe('animstategraph', () => {
         expect(asset.name).toMatch(/^New Anim State Graph( \(\d+\))?$/);
         await expect(assets.gridItem(asset.name)).toHaveClass(/type-animstategraph/);
 
-        await assets.select(asset.name);
+        // the new graph selects itself once its create request answers; a click could toggle it off
+        await expect.poll(() => assets.selectedIds()).toEqual([asset.id]);
         const root = editorPage.locator(INSPECTOR);
         await expect(root.locator(OPEN_BUTTON)).toBeVisible();
 

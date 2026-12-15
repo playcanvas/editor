@@ -1,3 +1,4 @@
+import { expect } from '@playwright/test';
 import type { Locator, Page, Request, ViewportSize } from '@playwright/test';
 
 import { arm   } from '../arm';
@@ -70,6 +71,20 @@ export class EditorShell {
     menuItem(text: string | RegExp) {
         const re = typeof text === 'string' ? new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) : text;
         return this.page.locator('.pcui-menu:not(.pcui-hidden) .pcui-menu-item:not(.pcui-hidden) > .pcui-menu-item-content > .pcui-label:not(.pcui-menu-item-shortcut)').filter({ hasText: re });
+    }
+
+    /**
+     * Hovers every submenu entry in the path but the last, then clicks the last.
+     */
+    async pickMenu(path: Locator[]) {
+        // submenus open on css :hover alone, which headed firefox can drop between steps, and a
+        // hidden leaf never draws the pointer back to its parent, so the whole chain is retried
+        await expect(async () => {
+            for (const parent of path.slice(0, -1)) {
+                await parent.hover({ timeout: 1000 });
+            }
+            await path[path.length - 1].click({ timeout: 1000 });
+        }).toPass({ timeout: 15000 });
     }
 
     get confirm() {

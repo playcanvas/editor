@@ -148,7 +148,9 @@ test.describe('scripting', () => {
         await assets.waitForTask(asset.id, JOB_TIMEOUT);
         await setText(editorPage, asset.id, classic(name));
 
-        await assets.select(filename);
+        // the new script selects itself once its create request answers, which can land after
+        // any check a click would make, and a click then toggles it off again
+        await expect.poll(() => assets.selectedIds()).toEqual([asset.id]);
         const inspector = assetScripts(editorPage);
         await expect(inspector).toBeVisible();
         await inspector.locator('.pcui-panel-header .pcui-button', { hasText: 'PARSE' }).click();
