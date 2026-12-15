@@ -85,7 +85,7 @@ jobs:
               with:
                   suite: true
             - if: steps.passed.outputs.cache-hit != 'true'
-              uses: actions/download-artifact@v7
+              uses: actions/download-artifact@v8
               with:
                   name: dist
                   path: dist
