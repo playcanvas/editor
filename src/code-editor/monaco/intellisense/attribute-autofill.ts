@@ -21,9 +21,10 @@ type ParseAttribute = {
 
 const OWNER = 'attribute-autofill';
 
-// a reload or close aborts the script fetches in flight, which isn't a failure worth reporting
+// a reload or close aborts the fetches in flight, which isn't a failure worth reporting. firefox
+// aborts them before pagehide, so this has to be beforeunload, which the code editor never cancels
 let unloading = false;
-addEventListener('pagehide', () => {
+addEventListener('beforeunload', () => {
     unloading = true;
 });
 
@@ -435,7 +436,15 @@ editor.once('load', () => {
     const workerClient = new WorkerClient(`${config.url.frontend}js/esm-script.worker.js`);
     workerClient.once('init', async () => {
         // get Playcanvas Types
-        const types = await fetchTypes(config.url.engine);
+        const types = await fetchTypes(config.url.engine).catch((e) => {
+            if (!unloading) {
+                throw e;
+            }
+            return null;
+        });
+        if (types === null) {
+            return;
+        }
 
         // file cache
         const fileCache = new Map();
