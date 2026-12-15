@@ -1,0 +1,9 @@
+services:
+  editor-test:
+    build:
+      context: ../..
+      dockerfile: test/e2e/Dockerfile
+    image: playcanvas/editor-test:latest
+    container_name: editor-test
+    env_file:
+      - .env

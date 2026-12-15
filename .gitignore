@@ -9,23 +9,22 @@ dist
 .npmrc
 /.vscode
 /.cursor
-test/editor-api/dist
 /test-results
+/coverage
 
-# test-suite
-/test-suite/.env
-/test-suite/.env.*
-!/test-suite/.env.template
-/test-suite/.auth
-/test-suite/node_modules
-/test-suite/cache
-/test-suite/out
-/test-suite/test/fixtures/projects/basic
-/test-suite/test-results
-/test-suite/playwright-report
-/test-suite/blob-report
-/test-suite/playwright/.cache
-/test-suite/.editor-api-types
+# e2e
+/test/e2e/.env
+/test/e2e/.env.*
+!/test/e2e/.env.template
+/test/e2e/.auth
+/test/e2e/cache
+/test/e2e/out
+/test/e2e/specs/fixtures/projects/basic
+/test/e2e/test-results
+/test/e2e/playwright-report
+/test/e2e/blob-report
+/test/e2e/playwright/.cache
+/test/e2e/.editor-api-types
 
 # playwright mcp scratch output (snapshots, console logs, screenshots)
 /.playwright-mcp

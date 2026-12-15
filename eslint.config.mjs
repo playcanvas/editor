@@ -54,9 +54,11 @@ export default [
             'static/export/**', // hosted's project export templates and runtime files, verbatim
             'static/js/**', // vendored verbatim from hosted's shells
             'static/module/**', // hosted's wasm modules and its fact and exrs builds, verbatim
-            'test/backend/download/fixtures/**', // hosted's download output, verbatim
-            'test/editor-api',
-            'test-suite'
+            'test/unit/backend/download/fixtures/**', // hosted's download output, verbatim
+            'test/e2e/specs/fixtures/files/**', // vendored test assets, verbatim
+            'test/e2e/.editor-api-types/**',
+            'test/e2e/playwright-report/**',
+            'test/e2e/test-results/**'
         ]
     }
 ];

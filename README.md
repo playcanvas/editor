@@ -71,11 +71,13 @@ The page loads the frontend from `http://localhost:3487` instead of the producti
 
 ### Unit tests
 
-`npm test` runs the Mocha tests in `test/`, covering the local backend, shared code, editor modules and scripting. `npm run test:api` builds the Editor API tests and runs them in Karma.
+`npm test` runs the Mocha tests in `test/unit/`, which mirrors `src/`. Editor API tests run under a [happy-dom](https://github.com/capricorn86/happy-dom) global scope (`useDom()` in `test/unit/editor-api/api/dom.ts`). `npm run test:coverage` reports coverage and enforces minimums for `src/backend`, `src/common` and `src/editor-api`.
+
+Unit tests cover logic with stable inputs and outputs: the local backend, shared helpers and the Editor API. Assert on return values, emitted ops and API state rather than internal calls, and leave panels, pickers and the viewport to the end-to-end suite.
 
 ### End-to-end tests
 
-The [Playwright](https://playwright.dev/) suite in `test-suite/` runs the Editor, code editor and launch page against a real backend. [test-suite/README.md](test-suite/README.md) covers setup, running single specs and writing tests.
+The [Playwright](https://playwright.dev/) suite in `test/e2e/` runs the Editor, code editor and launch page against a real or offline backend. [test/e2e/README.md](test/e2e/README.md) covers setup, running single specs and writing tests.
 
 ## Working on dependent libraries
 

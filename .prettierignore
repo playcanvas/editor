@@ -5,18 +5,18 @@ package-lock.json
 # Build/cache output
 dist
 test-results
+coverage
 
 # Generated/vendored sources
 src/json/editor-schema.json
 src/realtime/share.uncompressed.js
 src/wasm
 static
-test/backend/download/fixtures
-test/backend/templates/fixtures
+test/unit/backend/download/fixtures
+test/unit/backend/templates/fixtures
 
 # Owned by stylelint
 sass
 
-# Separate tooling/package
-test/editor-api
-test-suite
+# Not prettier-formatted yet
+test/e2e
