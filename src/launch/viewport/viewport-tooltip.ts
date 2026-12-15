@@ -32,7 +32,7 @@ editor.once('load', () => {
     // display device type popup
     const app = editor.call('viewport:app');
     const nameMap = {
-        [pc.DEVICETYPE_WEBGPU]: `WebGPU${editor.projectEngineV2 ? '' : ' (beta)'}`,
+        [pc.DEVICETYPE_WEBGPU]: 'WebGPU',
         [pc.DEVICETYPE_WEBGL2]: 'WebGL 2.0',
         [pc.DEVICETYPE_WEBGL1]: 'WebGL 1.0',
         [pc.DEVICETYPE_NULL]: 'Null'
@@ -60,7 +60,7 @@ editor.once('load', () => {
             device.isWebGL1 = !device.webgl2;
         }
 
-        const projectDeviceType = getDeviceType(enableWebGpu, enableWebGl2, !editor.projectEngineV2);
+        const projectDeviceType = getDeviceType(enableWebGpu, enableWebGl2, false);
         const paramDeviceType = Object.keys(nameMap).includes(deviceType) ? deviceType : pc.DEVICETYPE_NULL;
         const currentDeviceType = paramDeviceType === pc.DEVICETYPE_NULL ? projectDeviceType : paramDeviceType;
         const actualDeviceType = getDeviceType(device.isWebGPU, device.isWebGL2, device.isWebGL1);
