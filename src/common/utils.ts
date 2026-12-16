@@ -228,7 +228,11 @@ export const bytesToHuman = (bytes: number): string => {
     }
     const k = 1000;
     const sizes = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    let i = Math.min(Math.max(Math.floor(Math.log(bytes) / Math.log(k)), 0), sizes.length - 1);
+    // 999.5 and up rounds to 1000 at three digits, so show it in the next unit
+    if (i < sizes.length - 1 && +(bytes / Math.pow(k, i)).toPrecision(3) >= k) {
+        i++;
+    }
     return `${(bytes / Math.pow(k, i)).toPrecision(3)} ${sizes[i]}`;
 };
 
