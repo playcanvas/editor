@@ -56,10 +56,6 @@ editor.once('load', () => {
         settings.sync.enabled = editor.call('permissions:write');
         const tracked = trackMigration('settings.project', settings, config.project.settings);
 
-        if (!Object.prototype.hasOwnProperty.call(config.project.settings, 'engineV2')) {
-            settings.set('engineV2', false, undefined, undefined, true);
-        }
-
         if (Object.prototype.hasOwnProperty.call(config.project.settings, 'useLegacyScripts')) {
             if (settings.get('useLegacyScripts')) {
                 settings.set('useLegacyScripts', false);

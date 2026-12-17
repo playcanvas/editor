@@ -99,10 +99,10 @@ describe('trackMigration', () => {
         });
 
         describe('with the stored document', () => {
-            // project settings the shared migration leaves alone, with an editor default for engineV2
+            // project settings the shared migration leaves alone, with an editor default for useKeyboard
             const settings = () => {
-                const { schema_version: _, ...doc } = migrateProjectSettings({ engineV2: true }).doc;
-                const { engineV2: __, ...stored } = doc;
+                const { schema_version: _, ...doc } = migrateProjectSettings({ useKeyboard: false }).doc;
+                const { useKeyboard: __, ...stored } = doc;
                 return { doc, stored };
             };
 
@@ -112,8 +112,8 @@ describe('trackMigration', () => {
                 const tracked = trackMigration('settings.project', observer, stored);
 
                 // the editor syncs what its migration writes back into the stored settings
-                observer.set('engineV2', false);
-                stored.engineV2 = false;
+                observer.set('useKeyboard', true);
+                stored.useKeyboard = true;
                 tracked();
                 expect(parity()).to.deep.equal(['editor.migrate.parity.match.settings.project']);
             });
@@ -122,9 +122,9 @@ describe('trackMigration', () => {
                 const { doc } = settings();
                 const observer = new Observer(doc);
                 const tracked = trackMigration('settings.project', observer);
-                observer.set('engineV2', false);
+                observer.set('useKeyboard', true);
                 tracked();
-                expect(parity()).to.deep.equal(['editor.migrate.parity.mismatch.settings.project.engineV2']);
+                expect(parity()).to.deep.equal(['editor.migrate.parity.mismatch.settings.project.useKeyboard']);
             });
         });
 
