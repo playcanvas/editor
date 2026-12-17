@@ -60,7 +60,6 @@ editor.once('load', () => {
         deviceOptions: {
             webgpu?: boolean;
             webgl2?: boolean;
-            webgl1?: boolean;
             [key: string]: boolean | undefined;
         } = {},
         popup?: boolean
@@ -73,8 +72,6 @@ editor.once('load', () => {
             query.push('device=webgpu');
         } else if (deviceOptions.webgl2) {
             query.push('device=webgl2');
-        } else if (deviceOptions.webgl1) {
-            query.push('device=webgl1');
         }
 
         if (launchOptions.debug) {
@@ -220,11 +217,11 @@ editor.once('load', () => {
         return option;
     };
 
-    const launchWithWebGpu = createButton('webgpu', `Launch with WebGPU${editor.projectEngineV2 ? '' : ' (beta)'}`);
+    const launchWithWebGpu = createButton('webgpu', 'Launch with WebGPU');
 
     const tooltipPreferWebGpu = TooltipHandle.attach({
         target: launchWithWebGpu.parent.dom,
-        text: `Launch the scene using WebGPU${editor.projectEngineV2 ? '' : ' (beta)'}.`,
+        text: 'Launch the scene using WebGPU.',
         align: 'right',
         root: root
     });
@@ -238,16 +235,6 @@ editor.once('load', () => {
         root: root
     });
     tooltipPreferWebGl2.class.add('launch-tooltip');
-
-    const launchWithWebGL1 = createButton('webgl1', 'Launch with WebGL 1.0');
-    const tooltipPreferWebGl1 = TooltipHandle.attach({
-        target: launchWithWebGL1.parent.dom,
-        text: 'Launch the scene using WebGL 1.0.',
-        align: 'right',
-        root: root
-    });
-    tooltipPreferWebGl1.class.add('launch-tooltip');
-    launchWithWebGL1.parent.hidden = editor.projectEngineV2;
 
     const optionProfiler = createOption('profiler', 'Profiler');
     const tooltipProfiler = TooltipHandle.attach({
@@ -456,7 +443,6 @@ editor.once('load', () => {
         const { enableWebGpu, enableWebGl2 } = editor.call('settings:project').json();
         launchWithWebGpu.parent.hidden = enableWebGpu;
         launchWithWebGL2.parent.hidden = !enableWebGpu && enableWebGl2;
-        launchWithWebGL1.parent.hidden = editor.projectEngineV2 || (!enableWebGpu && !enableWebGl2);
     });
 
     // collapse button text to icon-only when the viewport is too narrow

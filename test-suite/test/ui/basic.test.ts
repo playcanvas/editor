@@ -242,7 +242,7 @@ test.describe('navigation', () => {
     let projectId: number;
     let sceneId: number;
     let engineVersions: typeof window.config.engineVersions;
-    let webgpuLabel: string;
+    const webgpuLabel = 'Enable WebGPU';
 
     test.beforeAll(async ({ browser, authState }) => {
         test.setTimeout(JOB_TEST_TIMEOUT);
@@ -254,15 +254,11 @@ test.describe('navigation', () => {
         await checkCookieAccept(setup);
         projectId = await createProject(setup, projectName);
 
-        // the launcher matrix needs the scene, the engine versions and the
-        // rendering label, which carries a "(beta)" suffix on engine v1 projects
+        // the launcher matrix needs the scene and the engine versions
         await setup.goto(editorUrl(projectId, { disableBubbles: true }));
         await waitForEditor(setup);
         sceneId = parseInt(await setup.evaluate(() => window.config.scene.id), 10);
         engineVersions = await setup.evaluate(() => window.config.engineVersions);
-        webgpuLabel = await setup.evaluate(() => {
-            return `Enable WebGPU${(window.config.project.settings as { engineV2?: boolean })?.engineV2 ? '' : ' (beta)'}`;
-        });
     });
 
     test.afterAll(async () => {
