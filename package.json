@@ -1,6 +1,6 @@
 {
     "name": "@playcanvas/editor",
-    "version": "2.36.15",
+    "version": "2.36.16",
     "description": "The PlayCanvas Editor Frontend",
     "keywords": [
         "editor",
