@@ -66,6 +66,9 @@ let scale: ScaleGizmo | null = null;
 
 let write = false;
 
+// snap can change before the gizmos exist, so keep it to apply on creation
+const snap = { state: false, increment: 1 };
+
 const cursor = [0, 0];
 
 const loaded = new Defer<void>();
@@ -331,6 +334,8 @@ editor.on('scene:load', () => {
         });
     }
 
+    applySnap();
+
     loaded.resolve();
 });
 editor.on('scene:unload', () => {
@@ -361,13 +366,22 @@ editor.on('gizmo:coordSystem', (space: 'local' | 'world') => {
     scale.coordSpace = space;
 });
 
+const applySnap = () => {
+    if (!translate || !rotate || !scale) {
+        return;
+    }
+    translate.snap = snap.state;
+    translate.snapIncrement = snap.increment;
+    rotate.snap = snap.state;
+    rotate.snapIncrement = snap.increment * GIZMO_ANGLE_MULT;
+    scale.snap = snap.state;
+    scale.snapIncrement = snap.increment;
+};
+
 editor.on('gizmo:snap', (state: boolean, increment: number) => {
-    translate.snap = state;
-    translate.snapIncrement = increment;
-    rotate.snap = state;
-    rotate.snapIncrement = increment * GIZMO_ANGLE_MULT;
-    scale.snap = state;
-    scale.snapIncrement = increment;
+    snap.state = state;
+    snap.increment = increment;
+    applySnap();
 });
 
 editor.on('gizmo:carry', () => {
