@@ -135,7 +135,6 @@ const ATTRIBUTES: (Attribute | Divider)[] = [
         type: 'layers'
     },
     {
-        alias: 'divider:0',
         type: 'divider'
     },
     {
@@ -190,10 +189,6 @@ class CameraComponentInspector extends ComponentInspector {
         ['clearColorBuffer', 'projection'].forEach((field) => {
             this._field(field).on('change', this._toggleFields.bind(this));
         });
-
-        this._attributesInspector.getField('divider:0').hidden = !editor.projectEngineV2;
-        this._field('toneMapping').parent.hidden = !editor.projectEngineV2;
-        this._field('gammaCorrection').parent.hidden = !editor.projectEngineV2;
     }
 
     _toggleFields() {

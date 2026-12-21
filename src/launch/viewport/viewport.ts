@@ -6,6 +6,7 @@ import { LAYERID_DEPTH } from 'playcanvas';
 import { useGlslTranspilation } from '@/common/project-settings';
 import { ReferencedFontHandler } from '@/common/referenced-font-handler';
 import { createLog } from '@/common/sentry';
+import { createScriptHandler } from '@/launch/assets/script-handler';
 import { config } from '@/launch/config';
 
 const log = createLog('<PATH>');
@@ -246,7 +247,7 @@ editor.once('load', () => {
             pc.TextHandler,
             pc.JsonHandler,
             pc.AudioHandler,
-            pc.ScriptHandler,
+            createScriptHandler(pc.ScriptHandler),
             pc.SceneHandler,
             pc.CubemapHandler,
             pc.HtmlHandler,

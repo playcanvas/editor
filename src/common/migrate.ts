@@ -407,9 +407,6 @@ const legacyScene = (s: Doc, notes: string[]) => {
  * @param notes - Collects what changed that a user should hear about.
  */
 const legacyProjectSettings = (s: Doc, notes: string[]) => {
-    if (!has(s, 'engineV2')) {
-        s.engineV2 = false;
-    }
     if (s.useLegacyScripts) {
         notes.push('the useLegacyScripts project setting has been removed');
     }
