@@ -459,6 +459,21 @@ editor.once('load', () => {
 
         createCss();
 
+        const canvasSizer = {
+            get _fillMode() {
+                return app._fillMode;
+            },
+            resizeCanvas(width: number, height: number) {
+                if (this._fillMode === pc.FILLMODE_NONE) {
+                    // NONE expects CSS pixels. The bootstrap supplies drawing buffer dimensions.
+                    const settings = config.project.settings;
+                    app.resizeCanvas(settings.width, settings.height);
+                } else {
+                    app.resizeCanvas(width, height);
+                }
+            }
+        };
+
         const refreshResolutionProperties = function () {
             app.setCanvasResolution(
                 config.project.settings.resolutionMode,
@@ -470,7 +485,7 @@ editor.once('load', () => {
                 config.project.settings.width,
                 config.project.settings.height
             );
-            pcBootstrap.resizeCanvas(app, canvas);
+            pcBootstrap.resizeCanvas(canvasSizer, canvas);
         };
 
         projectSettings.on('width:set', (value) => {
@@ -677,9 +692,9 @@ editor.once('load', () => {
             }
         });
 
-        pcBootstrap.reflow(app, canvas);
+        pcBootstrap.reflow(canvasSizer, canvas);
         pcBootstrap.reflowHandler = function () {
-            pcBootstrap.reflow(app, canvas);
+            pcBootstrap.reflow(canvasSizer, canvas);
         };
 
         window.addEventListener('resize', pcBootstrap.reflowHandler, false);
