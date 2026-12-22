@@ -58,6 +58,46 @@ test.describe('runtime', () => {
         await waitForFrame(launch);
     });
 
+    test('keep the canvas size on resize at DPR 2 without window fill', async ({ context, editorPage, project, openLaunch }) => {
+        await context.addInitScript(() => {
+            Object.defineProperty(window, 'devicePixelRatio', { value: 2 });
+        });
+
+        const original = await editorPage.evaluate(() => {
+            const settings = window.editor.call('settings:project') as Observer;
+            const values = { width: 320, height: 180, fillMode: 'NONE', resolutionMode: 'AUTO', useDevicePixelRatio: true };
+            const previous = Object.fromEntries(Object.keys(values).map(path => [path, settings.get(path)]));
+            for (const [path, value] of Object.entries(values)) {
+                settings.set(path, value);
+            }
+            return previous;
+        });
+
+        try {
+            const launch = await openLaunch(project.sceneId);
+            await launch.evaluate(() => {
+                window.dispatchEvent(new Event('resize'));
+                window.dispatchEvent(new Event('resize'));
+            });
+
+            const canvas = launch.locator('#application-canvas');
+            const size = await canvas.evaluate((element: HTMLCanvasElement) => ({
+                cssWidth: element.clientWidth,
+                cssHeight: element.clientHeight,
+                bufferWidth: element.width,
+                bufferHeight: element.height
+            }));
+            expect(size).toEqual({ cssWidth: 320, cssHeight: 180, bufferWidth: 640, bufferHeight: 360 });
+        } finally {
+            await editorPage.evaluate((previous) => {
+                const settings = window.editor.call('settings:project') as Observer;
+                for (const [path, value] of Object.entries(previous)) {
+                    settings.set(path, value);
+                }
+            }, original);
+        }
+    });
+
     for (const name of DEVICES) {
         test(`create device (device: ${name})`, async ({ project, openLaunch }) => {
             const launch = await openLaunch(project.sceneId, { device: name });
