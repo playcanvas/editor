@@ -9,7 +9,6 @@ editor.once('load', () => {
     editor.once('launcher:device:ready', () => {
         app.loader.removeHandler('scene');
         app.loader.removeHandler('hierarchy');
-        app.loader.removeHandler('scenesettings');
 
         const loadSceneByItemId = function (
             itemId: number,
@@ -113,54 +112,5 @@ editor.once('load', () => {
             }
         };
         app.loader.addHandler('hierarchy', new SharedHierarchyHandler(app, new pc.HierarchyHandler(app)));
-
-        const SharedSceneSettingsHandler = function (app: pc.AppBase, handler: pc.SceneSettingsHandler) {
-            this._app = app;
-            this._handler = handler;
-        };
-
-        SharedSceneSettingsHandler.prototype = {
-            load: function (
-                url: string | { load: string; original: string },
-                callback: (err: Error | null, scene?: unknown) => void
-            ) {
-                if (typeof url === 'string') {
-                    url = {
-                        load: url,
-                        original: url
-                    };
-                }
-
-                const id = parseInt(url.original.replace(`${config.url.launch}api/`, '').replace('.json', ''), 10);
-                if (typeof id === 'number') {
-                    loadSceneByItemId(id, (err: unknown, scene?: { uniqueId: number }) => {
-                        if (err) {
-                            return callback(err as Error);
-                        }
-
-                        editor.call(
-                            'loadScene',
-                            scene!.uniqueId,
-                            (err: Error | null, scene: unknown) => {
-                                callback(err, scene);
-                            },
-                            true
-                        );
-                    });
-                } else {
-                    // callback("Invalid URL: can't extract scene id.")
-                    this._handler.load(url, callback);
-                }
-            },
-
-            open: function (url: string, data: unknown) {
-                return this._handler.open(url, data);
-            },
-
-            patch: function (asset: unknown, assets: unknown) {
-                return this._handler.patch(asset, assets);
-            }
-        };
-        app.loader.addHandler('scenesettings', new SharedSceneSettingsHandler(app, new pc.SceneSettingsHandler(app)));
     });
 });
