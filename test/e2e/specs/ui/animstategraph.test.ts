@@ -60,6 +60,34 @@ test.describe('animstategraph', () => {
         expect(await assets.selectedIds()).toEqual([]);
     });
 
+    test('Default State follows START without rewriting imported state flags', async ({ editorPage }) => {
+        const assets = new AssetsPanel(editorPage);
+        const data = await editorPage.evaluate(() => {
+            const graph = window.editor.call('schema:animstategraph:getDefaultData') as {
+                states: Record<number, Record<string, unknown>>;
+                layers: { states: number[] }[];
+            };
+            // An imported graph can mark another state as default even though START points to 3.
+            graph.states[3].name = 'Walk';
+            graph.states[4] = { ...graph.states[3], id: 4, name: 'Run', posY: 180, nodeType: 1 };
+            graph.states[3].nodeType = 0;
+            graph.layers[0].states.push(4);
+            return graph;
+        });
+        const asset = await assets.create('createAnimStateGraph', { name: uniqueName('graph'), data });
+        const before = await assets.field(asset.id, 'data');
+        await assets.select(asset.name);
+        const root = editorPage.locator(INSPECTOR);
+        await openGraph(editorPage, root);
+        const field = root.getByText('Default State', { exact: true }).locator('..').locator('.pcui-select-input');
+        await expect.poll(() => field.evaluate(element => Reflect.get(Reflect.get(element, 'ui'), 'value'))).toBe('3');
+        await expect(editorPage.locator(GRAPH).getByText('Walk', { exact: true })).toBeVisible();
+        expect(await assets.field(asset.id, 'data')).toEqual(before);
+        await editorPage.locator(CLOSE_BUTTON).click();
+        await expect(editorPage.locator(GRAPH)).toBeHidden();
+        expect(await assets.field(asset.id, 'data')).toEqual(before);
+    });
+
     test('add state', async ({ editorPage }) => {
         const assets = new AssetsPanel(editorPage);
         const asset = await assets.create('createAnimStateGraph', { name: uniqueName('graph') });

@@ -472,6 +472,16 @@ const SHARED_TARGETS = [
  * @type {BuildOptions[]}
  */
 const LOCAL_TARGETS = [
+    {
+        ...shared,
+        entryPoints: ['src/timeline-runtime/playcanvas/binding.ts'],
+        outfile: 'js/timeline-group.mjs',
+        format: 'iife',
+        globalName: 'TimelineCore',
+        sourcemap: false,
+        minify: false,
+        footer: { js: fs.readFileSync('src/timeline-runtime/playcanvas/timeline-group.mjs', 'utf8') }
+    },
     ...LOCAL_PAGES.map((page) => ({
         ...shared,
         entryPoints: [`src/backend/${page}.ts`],

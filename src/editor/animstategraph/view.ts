@@ -321,7 +321,7 @@ class AnimStateGraphView {
             if (!state) {
                 return;
             }
-            if (!state.posX || !state.posY) {
+            if (!Number.isFinite(state.posX) || !Number.isFinite(state.posY)) {
                 state.posX = missingPosCounter * 250 + 50;
                 state.posY = 50;
                 this._assets[0].set(`data.states.${stateKey}`, state);
@@ -361,17 +361,13 @@ class AnimStateGraphView {
                     endStateKey = stateKey;
                     break;
                 default:
-                    if (!state.nodeType) {
-                        state.nodeType = ANIM_SCHEMA.NODE.STATE;
-                        this._assets[0].set(`data.states.${stateKey}.nodeType`, state.nodeType);
-                    }
-                    if (state.defaultState) {
-                        state.defaultState = undefined;
-                        this._assets[0].set(`data.states.${stateKey}.defaultState`, false);
-                    }
+                    // START determines the default in the view. Rendering must not
+                    // toggle flags on the shared asset or reset live Anim components.
+                    state.nodeType = ANIM_SCHEMA.NODE.STATE;
+                    state.defaultState = false;
                     break;
             }
-            if (!state.id) {
+            if (state.id === null || state.id === undefined) {
                 state.id = stateKey;
                 this._assets[0].set(`data.states.${stateKey}.id`, state.id);
             }
@@ -469,8 +465,6 @@ class AnimStateGraphView {
             if (transition.from === startStateKey) {
                 graphData.nodes[transition.to].defaultState = true;
                 graphData.nodes[transition.to].nodeType = ANIM_SCHEMA.NODE.DEFAULT_STATE;
-                this._assets[0].set(`data.states.${transition.to}.defaultState`, true);
-                this._assets[0].set(`data.states.${transition.to}.nodeType`, ANIM_SCHEMA.NODE.DEFAULT_STATE);
             }
             graphData.edges[transitionKey] = Object.assign({}, transition);
         });

@@ -1,0 +1,11 @@
+{
+    "extends": "../../tsconfig.json",
+    "compilerOptions": { "strict": true, "resolveJsonModule": true, "types": ["node"] },
+    "include": [
+        "timeline.test.ts",
+        "../../src/editor/timeline/adapter.ts",
+        "../../src/editor/timeline/preview.ts",
+        "../../src/editor/timeline/strip.ts",
+        "../../src/timeline-runtime/core/*.ts"
+    ]
+}

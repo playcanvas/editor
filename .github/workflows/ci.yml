@@ -43,6 +43,7 @@ jobs:
         steps:
             - uses: actions/checkout@v7
             - uses: ./.github/actions/setup
+            - run: npm run test:timeline
             - run: npm run test:coverage
 
     e2e-shard:

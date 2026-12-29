@@ -40,7 +40,8 @@ export const TIPS = {
     launch: false,
     mainMenu: true,
     soundComponent: true,
-    store: true
+    store: true,
+    timeline: false
 };
 
 export const ENGINE_VERSION = devDependencies.playcanvas;

@@ -24,7 +24,9 @@ describe('fixed-field reset contract', () => {
         expect(cubemap).not.to.include("this._asset.unset('data.rgbm')");
         expect(model).to.include("latest.set('components.model.mapping', {})");
         expect(model).not.to.include("latest.unset('components.model.mapping')");
-        expect(states).to.include('`data.states.${stateKey}.defaultState`, false');
+        expect(states).to.include('state.defaultState = false');
+        expect(states).not.to.include('set(`data.states.${stateKey}.defaultState`');
+        expect(states).not.to.include('set(`data.states.${transition.to}.defaultState`');
         expect(states).not.to.include('unset(`data.states.${stateKey}.defaultState`)');
         expect(params).to.include('`data.transitions.${transitionKey}.conditions.${conditionKey}.parameterName`,');
         expect(params).not.to.include(

@@ -2,6 +2,7 @@ import { Menu, MenuItem } from '@playcanvas/pcui';
 import { GltfExporter, UsdzExporter } from 'playcanvas';
 
 import { formatShortcut } from '../../common/utils';
+import { addTimelineMenuItem } from '../timeline/menu';
 
 editor.once('load', () => {
     let entity = null; // the entity that was clicked on to open the context menu
@@ -98,6 +99,9 @@ editor.once('load', () => {
             }
         };
 
+        const getParent = () => items[0];
+        const newItems = editor.call('menu:entities:new', getParent);
+        addTimelineMenuItem(newItems, getParent);
         menuData.push({
             text: 'New Entity',
             onIsEnabled: isOneSelected,
@@ -105,9 +109,7 @@ editor.once('load', () => {
             onSelect: () => {
                 editor.call('entities:new', { parent: items[0] });
             },
-            items: editor.call('menu:entities:new', () => {
-                return items[0];
-            })
+            items: newItems
         });
 
         menuData.push({

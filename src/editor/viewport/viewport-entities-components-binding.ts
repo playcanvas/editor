@@ -1,6 +1,8 @@
 import type { Application, Entity } from 'playcanvas';
 import { BoundingBox, Vec3 } from 'playcanvas';
 
+import { addViewportAnim, assignAnimGraph, detachPreviousGraph, unsetAnimGraph } from './anim-state-graph';
+
 editor.once('load', () => {
     // converts the data to runtime types
     const runtimeComponentData = function (component: string, data: Record<string, unknown>): Record<string, unknown> {
@@ -87,7 +89,14 @@ editor.once('load', () => {
                 }
             }
 
-            if (callSetter) {
+            if (component === 'anim' && property === 'stateGraphAsset') {
+                assignAnimGraph(
+                    entity.anim!,
+                    value as number | null,
+                    () => editor.call('viewport:render'),
+                    obj.get('components.anim.masks')
+                );
+            } else if (callSetter) {
                 entity[component][property] = editor.call('components:convertValue', component, property, value);
             }
 
@@ -96,7 +105,7 @@ editor.once('load', () => {
         }
 
         // subscribe to changes
-        obj.on('*:set', (path: string, value: unknown) => {
+        obj.on('*:set', (path: string, value: unknown, previous) => {
             if (obj._silent || !path.startsWith('components')) {
                 return;
             }
@@ -113,6 +122,10 @@ editor.once('load', () => {
             // ignore script component
             if (component === 'script') {
                 return;
+            }
+
+            if (component === 'anim') {
+                detachPreviousGraph(entity.anim, property, previous, obj.get('components.anim.stateGraphAsset'));
             }
 
             if (!entity[component]) {
@@ -132,7 +145,8 @@ editor.once('load', () => {
                     if (!app) {
                         return;
                     } // webgl not available
-                    app.systems[component].addComponent(entity, data);
+                    if (component === 'anim') addViewportAnim(entity, data);
+                    else app.systems[component].addComponent(entity, data);
 
                     // render
                     editor.call('viewport:render');
@@ -178,7 +192,7 @@ editor.once('load', () => {
         obj.on('*:insert', onInsertOrRemove);
         obj.on('*:remove', onInsertOrRemove);
 
-        obj.on('*:unset', (path: string) => {
+        obj.on('*:unset', (path: string, previous) => {
             if (obj._silent || !path.startsWith('components')) {
                 return;
             }
@@ -193,6 +207,11 @@ editor.once('load', () => {
             const property = parts[2];
 
             if (component === 'script') {
+                return;
+            }
+
+            if (component === 'anim' && unsetAnimGraph(entity.anim, property, previous)) {
+                editor.call('viewport:render');
                 return;
             }
 

@@ -26,6 +26,7 @@ const SCENE = location.pathname.match(/^\/editor\/scene\/(\d+)/)?.[1] ?? '';
 const settings = { ...PROJECT_SETTINGS, id: PROJECT_SETTINGS_ID } as unknown as EditorConfig['project']['settings'];
 
 export const DEFAULT_CONFIG: EditorConfig = {
+    features: { timeline: true },
     version,
     self: {
         id: USER_ID,

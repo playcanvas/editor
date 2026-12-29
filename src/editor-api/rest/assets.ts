@@ -107,6 +107,7 @@ export type AssetPasteData = {
 };
 
 export type AssetUpdateData = {
+    timelineBase?: string;
     /**
      * The name of the asset
      */
@@ -592,6 +593,7 @@ export const assetUpdate = (assetId: string, data: AssetUpdateData, pipeline: As
     }
 
     // update fields
+    if (data.timelineBase !== undefined) form.append('timelineBase', data.timelineBase);
     assetUpdateFields(form, data, pipeline);
 
     return Ajax.put({
