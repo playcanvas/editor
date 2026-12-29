@@ -7,6 +7,8 @@ import type { History } from '@/editor-api';
 import type { Attribute } from '../inspector/attribute.type.d';
 import { AttributesInspector } from '../inspector/attributes-inspector';
 
+import type { AnimStateGraphData } from './data';
+
 const CLASS_ANIMSTATEGRAPH = 'asset-animstategraph-inspector';
 const CLASS_ANIMSTATEGRAPH_LAYER = `${CLASS_ANIMSTATEGRAPH}-layer`;
 const CLASS_ANIMSTATEGRAPH_LAYER_SELECT = `${CLASS_ANIMSTATEGRAPH_LAYER}-select`;
@@ -25,6 +27,16 @@ const ANIM_SCHEMA = {
         TRANSITION_FROM_ANY: 3
     }
 };
+
+// Imported graphs can have several DEFAULT_STATE flags. Playback follows START.
+function startTransition(data: AnimStateGraphData, layerKey: string) {
+    for (const id of data.layers[layerKey].transitions ?? []) {
+        const edge = data.transitions[id];
+        if (edge && data.states[edge.from]?.name === 'START') {
+            return edge;
+        }
+    }
+}
 
 type AnimStateGraphLayersArgs = {
     assets?: ObserverList;
@@ -261,18 +273,16 @@ class AnimStateGraphLayers extends Panel {
     }
 
     _updateDefaultStateSelect(defaultStateSelect: SelectInput, layerKey: string) {
-        const states = this._assets[0].get(`data.layers.${layerKey}.states`);
+        const data = this._assets[0].get('data');
+        const states = data.layers[layerKey].states;
         if (!states) {
             return;
         }
         defaultStateSelect.options = states
             .map((stateKey) => {
-                const state = this._assets[0].get('data.states')[stateKey];
+                const state = data.states[stateKey];
                 if (!state) {
                     return {};
-                }
-                if (state.nodeType === ANIM_SCHEMA.NODE.DEFAULT_STATE) {
-                    defaultStateSelect.value = stateKey;
                 }
                 return {
                     v: stateKey,
@@ -283,6 +293,8 @@ class AnimStateGraphLayers extends Panel {
             .filter((option) => {
                 return option.nodeType === ANIM_SCHEMA.NODE.STATE || option.nodeType === ANIM_SCHEMA.NODE.DEFAULT_STATE;
             });
+        const edge = startTransition(data, layerKey);
+        defaultStateSelect.value = edge ? String(edge.to) : null;
     }
 
     _onDragEnd(inspector: unknown, sortedNewId: number, sortedOldId: number) {
@@ -437,25 +449,28 @@ class AnimStateGraphLayers extends Panel {
             const stateNamePathRegex = /^data\.states\.\d*\.name$/;
             this._assetEvents.push(
                 this._assets[0].on('*:set', (path) => {
-                    if (path.match(stateNamePathRegex) || path === `data.layers.${layerKey}.states`) {
+                    if (
+                        path.match(stateNamePathRegex) ||
+                        path === `data.layers.${layerKey}.states` ||
+                        /^data\.transitions\.\d+\.to$/.test(path)
+                    ) {
                         this._updateDefaultStateSelect(attributesInspector.getField('defaultState'), layerKey);
                     }
                 })
             );
             attributesInspector.getField('defaultState').on('change', (value) => {
                 const data = this._assets[0].get('data');
+                const edge = startTransition(data, layerKey);
+                if (!edge || value === null || value === undefined || String(edge.to) === String(value)) {
+                    return;
+                }
                 data.layers[layerKey].states.forEach((stateKey) => {
                     if (data.states[stateKey] && data.states[stateKey].nodeType === ANIM_SCHEMA.NODE.DEFAULT_STATE) {
                         data.states[stateKey].nodeType = ANIM_SCHEMA.NODE.STATE;
                     }
                 });
                 data.states[value].nodeType = ANIM_SCHEMA.NODE.DEFAULT_STATE;
-                data.layers[layerKey].transitions.forEach((transitionKey) => {
-                    const transition = data.transitions[transitionKey];
-                    if (transition && transition.defaultTransition) {
-                        transition.to = Number(value);
-                    }
-                });
+                edge.to = Number(value);
                 this._assets[0].set('data', data);
             });
 

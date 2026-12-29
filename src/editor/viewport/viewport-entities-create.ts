@@ -2,6 +2,8 @@ import { Entity } from 'playcanvas';
 
 import type { EntityObserver } from '@/editor-api';
 
+import { addViewportAnim } from './anim-state-graph';
+
 editor.once('load', () => {
     const app = editor.call('viewport:app');
 
@@ -120,7 +122,8 @@ editor.once('load', () => {
                     components[key].enabled = false;
                 }
 
-                app.systems[key].addComponent(entity, components[key]);
+                if (key === 'anim') addViewportAnim(entity, components[key]);
+                else app.systems[key].addComponent(entity, components[key]);
             } else if (!unknowns[key]) {
                 unknowns[key] = true;
                 console.log(`unknown component "${key}", in entity ${obj.get('resource_id')}`);

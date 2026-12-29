@@ -4,6 +4,8 @@ import { StandardMaterial, Vec2, Vec4 } from 'playcanvas';
 
 import { formatter as f } from '@/common/utils';
 
+import { refreshAnimStateGraph } from './anim-state-graph';
+
 editor.once('load', () => {
     const app = editor.call('viewport:app');
     if (!app) {
@@ -52,7 +54,8 @@ editor.once('load', () => {
             editor.call('viewport:render');
         });
         // render on asset data change
-        assetEngine.on('change', () => {
+        assetEngine.on('change', (changed: Asset, field: string) => {
+            refreshAnimStateGraph(changed, field);
             editor.call('viewport:render');
         });
 
