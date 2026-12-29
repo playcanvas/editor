@@ -208,6 +208,12 @@ editor.once('load', () => {
             if (component) {
                 let textureName = component;
                 if (component === 'light') {
+                    // During scene switches the Observer can precede the engine component.
+                    if (!this._link.entity.light) {
+                        if (this.entity) this.entityDelete();
+                        this.dirty = true;
+                        return;
+                    }
                     textureName += `-${this._link.entity.light.type}`;
                 }
 

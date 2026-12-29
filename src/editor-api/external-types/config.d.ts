@@ -190,6 +190,9 @@ export type EditorBlankConfig = {
 };
 
 export type EditorConfig = {
+    features?: {
+        timeline?: boolean;
+    };
     version: string;
     /**
      * A notice the server shows above the Editor, such as planned maintenance. Absent when there is none.

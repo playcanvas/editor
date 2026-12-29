@@ -4,7 +4,9 @@ import type { Entity, Layer } from 'playcanvas';
 import { Defer } from '@/common/defer';
 import type { EntityObserver } from '@/editor-api';
 
+import { continuousEuler } from './continuous-euler';
 import { initEngineGizmo, releaseEngineGizmo } from './gizmo-engine';
+import { createTransformEdit } from './transform-edit';
 
 type GizmoNodeTransform = {
     position: number[];
@@ -174,7 +176,7 @@ const selection = (): EntityObserver[] => {
 
 const getTRS = (observer: EntityObserver): GizmoNodeTransform => {
     const position: number[] = observer.entity.getLocalPosition().toArray();
-    const rotation: number[] = observer.entity.getLocalEulerAngles().toArray();
+    const rotation = continuousEuler(observer.entity.getLocalEulerAngles().toArray(), observer.get('rotation'));
     const scale: number[] = observer.entity.getLocalScale().toArray();
     observer.set('position', position);
     observer.set('rotation', rotation);
@@ -213,15 +215,18 @@ const initGizmo = <T extends TransformGizmo>(gizmo: T, historyName: string) => {
     });
 
     // track history
+    const edit = createTransformEdit(gizmo);
     const cache: GizmoNodeTransform[] = [];
     gizmo.on(TransformGizmo.EVENT_TRANSFORMSTART, () => {
         const observers = selection();
         if (!observers.length) {
             return;
         }
-        for (let i = 0; i < observers.length; i++) {
-            cache[i] = getTRS(observers[i]);
-            observers[i].history.enabled = false;
+        if (!edit.begin(observers)) {
+            for (let i = 0; i < observers.length; i++) {
+                cache[i] = getTRS(observers[i]);
+                observers[i].history.enabled = false;
+            }
         }
 
         editor.call('viewport:pick:state', false);
@@ -229,6 +234,7 @@ const initGizmo = <T extends TransformGizmo>(gizmo: T, historyName: string) => {
         editor.emit('gizmo:transform:drag', true);
     });
     gizmo.on(TransformGizmo.EVENT_TRANSFORMMOVE, () => {
+        if (edit.move()) return;
         const observers = selection();
         if (!observers.length) {
             return;
@@ -239,6 +245,7 @@ const initGizmo = <T extends TransformGizmo>(gizmo: T, historyName: string) => {
         }
     });
     gizmo.on(TransformGizmo.EVENT_TRANSFORMEND, () => {
+        if (edit.end()) return;
         const observers = selection();
         if (!observers.length) {
             return;

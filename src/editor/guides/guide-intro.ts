@@ -3,6 +3,8 @@ import type { Observer } from '@playcanvas/observer';
 import { backend } from '@/common/backend';
 import { config } from '@/editor/config';
 
+import { bubbleTimeline } from '../timeline/guide';
+
 editor.once('load', () => {
     const nextDelay = 500;
 
@@ -270,6 +272,10 @@ editor.once('load', () => {
             delay += nextDelay;
         }
 
+        if (document.getElementById('layout-timeline') && showBubble('timeline', bubbleTimeline, delay)) {
+            delay += nextDelay;
+        }
+
         if (showBubble('assets', bubbleAssets, delay)) {
             delay += nextDelay;
         }
@@ -364,6 +370,7 @@ editor.once('load', () => {
 
         [
             'hierarchy',
+            'timeline',
             'assets',
             'store',
             'dashboard',

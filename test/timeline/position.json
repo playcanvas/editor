@@ -1,0 +1,12 @@
+{
+    "keys": [
+        {
+            "tick": 240000,
+            "transform": { "position": { "x": 0 } }
+        },
+        {
+            "tick": 720000,
+            "transform": { "position": { "x": 4 } }
+        }
+    ]
+}

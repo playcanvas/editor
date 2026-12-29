@@ -39,6 +39,7 @@ import {
     partOf,
     storeClone,
     storeList,
+    syncTimelineAsset,
     templateInstance,
     textureCompress
 } from './assets';
@@ -1017,8 +1018,10 @@ const messenger = (port: MessagePort, msg: string) => {
  * @param body - The message payload, i.e. everything after the `fs` prefix.
  */
 const fs = async (body: string) => {
-    const { op, ids: targets, to } = JSON.parse(body) as { op: string; ids: number[]; to: number | null };
+    const message = JSON.parse(body);
+    if (message.op === 'timeline') return syncTimelineAsset(message);
 
+    const { op, ids: targets, to } = message as { op: string; ids: number[]; to: number | null };
     if (op === 'delete') {
         await assetDelete(targets);
     } else if (op === 'move') {

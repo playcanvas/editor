@@ -14,6 +14,7 @@ import { peek, submitAt } from './store';
 import { ustar } from './tar';
 import { initTemplateJobs, templateUpdate } from './template-jobs';
 import { decodeTga } from './tga';
+import { createTimelineAssets } from './timeline-assets';
 import type { RestReply } from './worker-client';
 
 // item id, sharedb doc id and unique id are all the same number here; starts above the seeded ids
@@ -2149,6 +2150,9 @@ export const assetUpdate = async (id: number, form: Form): Promise<RestReply> =>
     }
 
     const d = entry.doc.data;
+    const conflict = timelineAssets.checkUpdate(id, entry, form.timelineBase);
+    if (conflict) return conflict;
+
     const ops: object[] = [];
     const name = str(form, 'name');
 
@@ -2703,3 +2707,6 @@ export const assetMove = async (ids: number[], to: number | null) => {
         }
     }
 };
+
+const timelineAssets = createTimelineAssets({ assets, fetchScenes, textOf, insert, assetDelete });
+export const syncTimelineAsset = timelineAssets.sync;

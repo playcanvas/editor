@@ -455,3 +455,6 @@ import './templates/migrations/fix-corrupted-instances';
 
 // plugins
 import './plugins/plugins';
+
+// timeline
+import './timeline/panel';
