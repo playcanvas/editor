@@ -98,6 +98,11 @@ editor.once('load', () => {
             icons: ['&#58120;']
         },
         {
+            buttons: ['Esc'],
+            title: 'Clear Selection',
+            icons: ['&#57650;']
+        },
+        {
             buttons: ['Shift', '$+', 'X'],
             title: 'Previous Selection',
             icons: ['&#57671;']

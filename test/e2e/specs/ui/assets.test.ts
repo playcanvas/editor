@@ -83,6 +83,29 @@ test.describe('assets', () => {
         expect(await assets.currentFolderId()).toBe(null);
     });
 
+    test('Escape dismisses the color picker without clearing the asset selection', async ({ editorPage }) => {
+        const assets = new AssetsPanel(editorPage);
+        const inspector = new Inspector(editorPage);
+        const material = await assets.create('createMaterial', { name: uniqueName('mat') });
+        await assets.select(material.name);
+
+        const diffuse = inspector.panel(inspector.assetType('material'), 'DIFFUSE');
+        await inspector.expand(diffuse);
+        await inspector.openColorPicker(diffuse, 'Color');
+        // Leave the hex input so Escape reaches the picker's hotkey.
+        await editorPage.keyboard.press('Enter');
+        await inspector.closeColorPicker();
+        expect(await assets.selectedIds()).toEqual([material.id]);
+
+        const other = await assets.create('createMaterial', { name: uniqueName('mat') });
+        await assets.addToSelection(other.name);
+        expect((await assets.selectedIds()).sort()).toEqual([material.id, other.id].sort());
+        await editorPage.keyboard.press('Escape');
+        await expect(assets.gridItem(material.name)).not.toHaveClass(SELECTED);
+        await expect(assets.gridItem(other.name)).not.toHaveClass(SELECTED);
+        expect(await assets.selectedIds()).toEqual([]);
+    });
+
     test('delete asset', async ({ editorPage }) => {
         const assets = new AssetsPanel(editorPage);
         const doomed = await assets.create('createText', { name: txt(), text: 'delete me' });

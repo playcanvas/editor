@@ -93,6 +93,26 @@ test.describe('viewport', () => {
         await cleared();
     });
 
+    test('Escape clears the viewport selection in one undoable step', async ({ editorPage }) => {
+        const toolbar = new Toolbar(editorPage);
+        const hierarchy = new HierarchyPanel(editorPage);
+        const a = await makeBox(editorPage, hierarchy, CLEAR_A);
+        const b = await makeBox(editorPage, hierarchy, CLEAR_B);
+        await toolbar.render();
+
+        await hierarchy.select(a.name);
+        const multiple = await hierarchy.armSelection([a.id, b.id]);
+        await toolbar.clickViewport(await toolbar.screenPointOf(b.id), ['ControlOrMeta']);
+        await multiple();
+
+        await editorPage.keyboard.press('Escape');
+        await expect(hierarchy.selectedRows()).toHaveCount(0);
+
+        const restored = await hierarchy.armSelection([a.id, b.id]);
+        await new EditorShell(editorPage).undo();
+        await restored();
+    });
+
     test('box select', async ({ editorPage }) => {
         const toolbar = new Toolbar(editorPage);
         const hierarchy = new HierarchyPanel(editorPage);

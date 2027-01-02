@@ -267,6 +267,39 @@ editor.once('load', () => {
         });
     });
 
+    // Menus handle Escape on the target and pickers in other hotkeys. Both can be gone by our turn.
+    const dismissals = new WeakSet<KeyboardEvent>();
+    const onKeyDown = (evt: KeyboardEvent) => {
+        if (evt.key !== 'Escape') {
+            return;
+        }
+        const popup = '.pcui-overlay:not(.pcui-hidden), .pcui-menu:not(.pcui-hidden), .pcui-select-input.pcui-open';
+        if (editor.call('picker:isOpen') || document.querySelector(popup)) {
+            dismissals.add(evt);
+        }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+
+    editor.call('hotkey:register', 'viewport:pick:clear', {
+        key: 'Escape',
+        callback: (evt: KeyboardEvent) => {
+            if (evt.repeat || evt.defaultPrevented || evt.isComposing || evt.metaKey || dismissals.has(evt)) {
+                return;
+            }
+            // A focused control can consume Escape by blurring itself.
+            const target = evt.target as HTMLElement;
+            if (target !== document.activeElement || target.isContentEditable || target.matches('select')) {
+                return;
+            }
+            if (!picking || mouseDown || editor.call('drop:active') || editor.call('viewport:canvas').hidden) {
+                return;
+            }
+            if (editor.api.globals.selection.count) {
+                editor.emit('viewport:pick:clear');
+            }
+        }
+    });
+
     editor.on('scene:unload', () => {
         // this is needed to clear the picker layer composition
         // from any mesh instances that are no longer there...
